@@ -22,6 +22,10 @@ function cableRouteColor(from,to) {
     if(types.every(type=>modules.includes(type)))return '#38bdf8';
     return '#22c55e';
 }
+const maxAnimatedSelection = 16;
+const maxAnimatedRoutes = 8;
+const maxDotsPerRoute = 6;
+
 function drawCableRoute(ctx, points, color, lineWidth, round, animate) {
     if (!points?.length) return;
     ctx.lineCap = round ? 'round' : 'butt';
@@ -34,7 +38,7 @@ function drawCableRoute(ctx, points, color, lineWidth, round, animate) {
     const zoom=Math.max(.01,scale), radius=Math.min(lineWidth*.26,1.45/zoom);
     const segments=points.slice(1).map((point,index)=>Math.hypot(point.x-points[index].x,point.y-points[index].y));
     const total=segments.reduce((sum,length)=>sum+length,0);
-    const spacing=Math.max(42/zoom,total/90);
+    const spacing=Math.max(42/zoom,total/maxDotsPerRoute);
     let distance=globalTime*14/zoom%spacing;
     ctx.save();
     ctx.fillStyle='rgba(255,255,255,.82)';
@@ -209,6 +213,7 @@ function animationLoop(timestamp) {
         const floor=floors[currentFloorIndex];
         const modal=document.querySelector('.modal[data-modal-open="true"],.app-dialog-backdrop:not([hidden])');
         if(floor&&!document.hidden&&!planReducedMotion.matches&&!modal&&!isOverviewMode&&isSystemReady&&!isExporting&&!isPanning&&
+            activeDeviceIds.size<=maxAnimatedSelection&&
             (activeDeviceIds.size>0 || floor.showConnections && floor.cables.length &&
                 (selectedTool==='cableTool' || activeTrunkEdit?.floor===floor || draggedHandle)))requestRedraw();
     }
@@ -300,7 +305,7 @@ function drawDevice(ctx, dev, skipSelection = false, theme = 'dark', options = {
         }
         if (selected) {
             ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,.8)' : '#52525b';
-            ctx.rotate(planReducedMotion.matches ? 0 : globalTime * .16);
+            if (!planReducedMotion.matches && activeDeviceIds.size <= maxAnimatedSelection) ctx.rotate(globalTime * .16);
             ctx.lineWidth = 1.5 * sMult;
             ctx.lineCap = 'round';
             for (const start of [0, Math.PI]) {
@@ -314,7 +319,8 @@ function drawDevice(ctx, dev, skipSelection = false, theme = 'dark', options = {
 
     ctx.save(); ctx.translate(dev.x, dev.y); ctx.rotate((dev.rotation || 0) * Math.PI / 180);
     const customShapes = !options.defaultIcon && typeof getCustomDeviceShapes === 'function' ? getCustomDeviceShapes(dev.type) : null;
-    const cadDrawn = dev.cadSymbol === true && drawCadSymbol(ctx, dev.type, sMult, theme);
+    const cadSymbol = dev.cadSymbol === true || window.goomDrawingSymbols && !options.defaultIcon && !options.portableCapture;
+    const cadDrawn = cadSymbol && drawCadSymbol(ctx, dev.type, sMult, theme);
     if (cadDrawn) {
         // The rest of the drawing routine still renders the original device address.
     } else if (customShapes?.length) {
@@ -446,6 +452,8 @@ function drawFloorData(ctx, floor, skipSelection = false, theme = getPlanTheme(f
     if (floor.showConnections) {
         const devicesById=new Map(floor.devices.map(device=>[device.id,device]));
         const cablePaint=getCablePaintPlan(floor);
+        let animatedRoutes=!isExporting&&!skipSelection&&!planReducedMotion.matches&&activeDeviceIds.size<=maxAnimatedSelection
+            ? maxAnimatedRoutes : 0;
         floor.cables.forEach(c => {
             const d1=devicesById.get(c.fromId),d2=devicesById.get(c.toId);
             if(!d1 || !d2) return;
@@ -462,11 +470,13 @@ function drawFloorData(ctx, floor, skipSelection = false, theme = getPlanTheme(f
                 const color=c.kind==='trunk'?trunkStyle.color:(!isOwnPlanEntity(c)&&c.routeColor)||cableRouteColor(d1,d2);
                 const routeWidth=c.kind==='trunk'?trunkStyle.width:4;
                 const lineWidth=isExporting||skipSelection?routeWidth:Math.max(routeWidth,2/Math.max(.01,scale));
-                const animate=!isExporting&&!skipSelection&&!planReducedMotion.matches&&(
+                const points=cablePaint.byCableId.get(c.id);
+                const animate=animatedRoutes>0&&points?.length>1&&(
                     selectedTool==='cableTool'||activeDeviceIds.has(d1.id)||activeDeviceIds.has(d2.id)||
                     draggedHandle?.cable===c||activeTrunkEdit?.floor===floor&&activeTrunkEdit.edges.has(c.id));
+                if(animate)animatedRoutes--;
                 const isTrunk=c.kind==='trunk';
-                drawCableRoute(ctx,cablePaint.byCableId.get(c.id),color,lineWidth,
+                drawCableRoute(ctx,points,color,lineWidth,
                     isTrunk&&d1.type==='trunkJunction'&&d2.type==='trunkJunction',animate);
                 if (isOwnPlanEntity(c) && c.kind!=='trunk' && !isExporting && !skipSelection && (selectedTool === 'cableTool' || activeDeviceIds.has(d1.id) || activeDeviceIds.has(d2.id) || (draggedHandle && draggedHandle.cable === c))) {
                     drawHandles(ctx, c, color);

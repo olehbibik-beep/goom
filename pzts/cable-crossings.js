@@ -13,7 +13,7 @@ function getCableSymbolMask(device) {
     const shapes = own ? window.getCustomDeviceShapes?.(device.type) : null;
     const asset = own ? window.epsSymbolAssets?.get(device.type) || window.skSymbolAssets?.get(device.type) : null;
     const referenceSize = symbol?.size || 14;
-    const key = own ? device.type + ':' + (device.cadSymbol === true) : 'foreign-fallback';
+    const key = own ? device.type + ':' + (device.cadSymbol === true || !!window.goomDrawingSymbols) : 'foreign-fallback';
     const cache = symbol ? foreignCableSymbolMasks : nativeCableSymbolMasks;
     const cacheKey = symbol || key;
     if (symbol?.ops.some(op => op[0] === 'image' && !sharedSymbolImages.get(op[1])?.naturalWidth)) return null;

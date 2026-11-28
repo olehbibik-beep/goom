@@ -76,12 +76,13 @@ function drawForeignPlanDevice(context,device,skipLabels=false){
 
 function sanitizeForeignLegends(legends){return Array.isArray(legends)?legends.slice(0,8).filter(l=>l&&GOOM_APPLICATIONS.has(l.ownerApplication)&&Number.isFinite(l.x)&&Number.isFinite(l.y)&&Array.isArray(l.entries)).map(l=>({...l,entries:l.entries.slice(0,100).filter(e=>e&&typeof e.type==='string'&&typeof e.label==='string').map(e=>({...e,label:e.label.slice(0,160)}))})):[];}
 const floorLegendSymbolKey = ({type, cadSymbol}) => cadSymbol === true ? 'cad:' + type : type;
-function floorLegendSymbols(floor, application) {
+function floorLegendSymbols(floor, application, drawing = false) {
     const symbols = new Map();
     for (const device of floor.devices || []) {
         if ((device.ownerApplication || APP_PRODUCT) !== application
             || ['textNode', 'deactivated', 'trunkJunction'].includes(device.type)) continue;
-        symbols.set(floorLegendSymbolKey(device), device);
+        const symbol = drawing && getCadSymbolSpec(device.type) ? {...device, cadSymbol:true} : device;
+        symbols.set(floorLegendSymbolKey(symbol), symbol);
     }
     if (floor.cables?.some(cable => cable.kind === 'trunk' && (cable.ownerApplication || APP_PRODUCT) === application)) {
         symbols.set('trunkTool', {type:'trunkTool'});

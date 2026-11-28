@@ -10,7 +10,7 @@ async function printPlanDirect(){
         return;
     }
     const printedProjectName = projectName;
-    planExportBusy=true;container.setAttribute('aria-busy','true');const endPrint=window.startGoomBusy?.();
+    planExportBusy=true;const endPrint=window.startGoomBusy?.();
     try{
         await window.goomBusyPaint?.();clearPrintPage();
         const printPage = document.getElementById('printPage');
@@ -51,7 +51,7 @@ async function printPlanDirect(){
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
         window.print();
     }catch(error){console.error(error);clearPrintPage();showAppAlert(error.message,tr('Ошибка печати'));}
-    finally{endPrint?.();planExportBusy=false;container.removeAttribute('aria-busy');}
+    finally{endPrint?.();planExportBusy=false;}
 }
 function clearPrintPage(){
     document.getElementById('printPage').replaceChildren();

@@ -72,6 +72,8 @@
 
 
 body > .goom-busy-whale { z-index: 10009; background: #0c11163d; pointer-events: auto; }
+#canvasContainer > .goom-busy-whale { z-index: 30; }
+body:has(> #startupLoading:not([hidden])) .goom-busy-whale { display:none; }
 #cloudProjectsModal { justify-content: center; }
 #cloudProjectsModal .cloud-projects-content { flex: 0 1 auto; min-width: 0; width: min(620px, 100%); max-width: 100%; margin: auto; overflow-wrap: anywhere; }
 

@@ -1,6 +1,6 @@
 // A floor annotation in world coordinates; the same vectors are used on screen and on paper.
 const legendDeviceTypes = new Set(APP_PRODUCT === 'EPS' ? Object.keys(EPS_DEVICE_LABELS) : APP_PRODUCT === 'CCTV' ? Object.keys(CCTV_DEVICE_LABELS) :
-    ['panel','expander','abax','keypad','pir','pir_wl','magnet','magnet_wl','glassbreak','panic','siren', ...NEW_TOOLBAR_DEVICE_TYPES]);
+    ['panel','expander','abax','keypad','pir','pir_wl','magnet','magnet_wl','glassbreak','panic','siren', ...NEW_TOOLBAR_DEVICE_TYPES, ...Object.keys(ADDITIONAL_DEVICE_LABELS)]);
 legendDeviceTypes.add('floorPassage');
 legendDeviceTypes.add('trunkTool');
 let selectedProjectLegend = null;
@@ -72,7 +72,7 @@ function projectLegendLayout(floor) {
     const language = getGoomLanguage();
     const iconsReady = typeof sanitizeIconShapes === 'function';
     const toolbarReady = typeof toolbarMenuTypes !== 'undefined';
-    const symbols = floorLegendSymbols(floor, APP_PRODUCT);
+    const symbols = floorLegendSymbols(floor, APP_PRODUCT, window.goomDrawingSymbols);
     const symbolKeys = JSON.stringify([...symbols.keys()]);
     const cached = projectLegendLayouts.get(legend);
     if (cached?.language === language && cached.snapshot === legend.entries && cached.symbolKeys === symbolKeys

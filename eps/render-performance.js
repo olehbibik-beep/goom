@@ -63,12 +63,11 @@ function animatePlanCamera(next){
     };
     wheelFrame=requestAnimationFrame(step);
 }
+let endPlanLoading;
 function syncPlanLoading(){
-    const spinner=document.getElementById('planLoading');
     const active=!isSystemReady&&floors.length>0;
-    if(spinner.hidden===active)spinner.hidden=!active;
-    if(active)container.setAttribute('aria-busy','true');
-    else if(typeof planExportBusy==='undefined'||!planExportBusy)container.removeAttribute('aria-busy');
+    if(active&&!endPlanLoading)endPlanLoading=window.startGoomBusy(container);
+    else if(!active&&endPlanLoading){endPlanLoading();endPlanLoading=undefined;}
 }
 new MutationObserver(()=>{
     if(document.querySelector('.modal[data-modal-open="true"],.app-dialog-backdrop:not([hidden])'))cancelWheelCamera();

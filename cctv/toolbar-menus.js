@@ -2,6 +2,7 @@ function previewLockedToolbarMenu(menu){
     if (isFreeToolbarMenu(menu)) { applyToolbarMenu(menu, false); return; }
     const locked = true;
     displayedToolbarMenu = menu;
+    window.goomDrawingSymbols = false;
     selectedTool = 'select';
     activeDeviceIds.clear();
     const types=new Set([...menu.deviceTypes,'floorPassage','trunkTool']);
@@ -9,6 +10,7 @@ function previewLockedToolbarMenu(menu){
     toolbarMenuDeviceButtons.forEach(button=>{button.hidden=!types.has(button.dataset.type);button.innerHTML=toolbarMenuButtonContent(button.dataset.type,menu);button.classList.remove('active');});
     document.getElementById('textTools').hidden=!types.has('textNode');document.getElementById('deviceSetTools').dataset.previewLocked=String(locked);
     const button=document.getElementById('btnCycleToolbarMenu');button.dataset.menuId=menu.id;button.classList.remove('pro-lock');button.setAttribute('data-project-locked','false');button.title=tr('Pro nástroje: pouze náhled');document.getElementById('activeToolbarMenuName').textContent=window.goomPlanLabel(menu.name)+(locked?' 🔒':'');window.goomRefreshDeviceStrip?.();
+    requestRedraw();
 }
 document.addEventListener('click',event=>{if(document.getElementById('deviceSetTools').dataset.previewLocked==='true'&&event.target.closest('#deviceSelector .device-btn:not([data-type="floorPassage"]):not([data-type="trunkTool"]),#btnCameraPicker')){event.preventDefault();event.stopImmediatePropagation();window.requestProUpgrade?.();}},true);
 // Preserve native artwork and text for every tool across palette previews.
@@ -289,6 +291,7 @@ function applyToolbarMenu(menu, persist = true) {
     if (!menu) return;
     if (!isFreeToolbarMenu(menu) && !canEditToolbarMenus()) { previewLockedToolbarMenu(menu); return; }
     const drawingChanged = isDrawingToolbarMenu(displayedToolbarMenu) !== isDrawingToolbarMenu(menu);
+    window.goomDrawingSymbols = isDrawingToolbarMenu(menu);
     document.getElementById('deviceSetTools').dataset.previewLocked='false';
     const cycleButton = document.getElementById('btnCycleToolbarMenu');
     activeToolbarMenuId = menu.id;

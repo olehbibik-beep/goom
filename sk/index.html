@@ -510,7 +510,7 @@
                     </button>
                 </div>
                 <div class="setting-col">
-                    <button id="togglePlanGrid" class="grid-toggle" type="button" aria-pressed="false" title="Zobrazit mřížku nad výkresem" aria-label="Zapnout mřížku">
+                    <button id="togglePlanGrid" class="grid-toggle" type="button" aria-pressed="true" title="Выключить сетку" aria-label="Выключить сетку">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M4 4h16v16H4zM9.33 4v16M14.67 4v16M4 9.33h16M4 14.67h16"></path>
                         </svg>
@@ -531,11 +531,11 @@
             </div>
         </div>
 
-        <div class="arrow-tab" id="arrowTabBtn" title="Zobrazit / Skrýt panel nástrojů">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-        </div>
+        <button type="button" class="arrow-tab open" id="arrowTabBtn" aria-expanded="true" aria-controls="devicePalette" title="Zobrazit / Skrýt panel nástrojů">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
 
-        <div class="sliding-row-container">
+        <div class="sliding-row-container open" id="devicePalette">
             <div class="toolbar-row" style="padding: 10px 20px; justify-content: center;">
                 <div class="device-selector-group" id="deviceSelector">
 
@@ -591,8 +591,8 @@
     </div>
 
     <div class="help-container">
-        <button id="helpBtn" class="help-btn" title="Klávesové zkratky (Nápověda)">?</button>
-        <div id="helpPanel" class="help-panel">
+        <button id="helpBtn" class="help-btn" type="button" aria-expanded="false" aria-controls="helpPanel" title="Klávesové zkratky (Nápověda)">?</button>
+        <div id="helpPanel" class="help-panel" inert>
             <span class="help-item"><span class="help-key">S / D</span> Podržet: otočit doprava / doleva</span>
             <span class="help-item"><span class="help-key">Ctrl+Z</span> Zpět</span>
             <span class="help-item"><span class="help-key">Del</span> Smazat</span>
@@ -604,9 +604,6 @@
         <div id="emptyProjectShortcut" hidden><button id="emptyProjectKey" type="button" aria-label="Vytvořit nový projekt">F</button><span>—</span><span>Vytvořit nový projekt</span></div>
         <canvas id="blueprintCanvas"></canvas>
         <div id="tabletRotationHandles" class="tablet-rotation-handles" hidden><button type="button" data-rotate-direction="-1" aria-label="Otočit doleva"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M24 24A11 11 0 1 0 7 10M7 3v7h7"/></svg></button><button type="button" data-rotate-direction="1" aria-label="Otočit doprava"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 24A11 11 0 1 1 25 10M25 3v7h-7"/></svg></button></div>
-        <div id="planLoading" class="plan-loading" role="status" aria-label="Načítání projektu..." hidden>
-            <div class="plan-loading-disc" aria-hidden="true"><img src="Logo.png" alt=""></div>
-        </div>
     </div>
 
     <div class="footer" id="appFooter">
@@ -801,14 +798,13 @@
         <div class="modal-content main-menu-content">
             <div class="main-menu-layout">
                 <div class="main-menu-brand">
-                    <button type="button" id="btnOpenFeedback" class="main-menu-feedback" aria-haspopup="dialog">
+                    <button type="button" id="btnOpenFeedback" class="main-menu-feedback" aria-haspopup="dialog" title="Zpětná vazba">
                         <img class="main-menu-brand-logo" src="Logo2.png?v=20261115-35" alt="">
-                        <span>Zpětná vazba</span>
                     </button>
 
                 </div>
                 <div class="main-menu-actions">
-                <button id="btnMenuNew" class="btn-cad" style="width: 100%; justify-content: flex-start; background: #ef4444; color: #ffffff; font-weight: bold;">
+                <button id="btnMenuNew" class="btn-cad" title="Nový projekt" style="width: 100%; justify-content: flex-start; background: #ef4444; color: #ffffff; font-weight: bold;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
                     Nový projekt
                 </button>
@@ -822,7 +818,7 @@
                 <button id="btnMenuPhoto" class="btn-cad" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 5 2-2h4l2 2h4a2 2 0 0 1 2 2v12H2V7a2 2 0 0 1 2-2Z"/><circle cx="12" cy="12" r="4"/></svg><span>Foto</span></button>
                 </div>
                 <div class="plan-output-actions">
-                <button id="btnMenuSave" class="btn-cad" style="width: 100%; justify-content: flex-start;">
+                <button id="btnMenuSave" class="btn-cad" title="Uložit / Export" style="width: 100%; justify-content: flex-start;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                     Uložit / Export
                 </button>
@@ -1089,6 +1085,6 @@
         <button type="button" data-tablet-action="delete" class="tool-danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v7m4-7v7"/></svg></button>
         <button type="button" data-tablet-action="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-5 5 5 5M4 9h9a6 6 0 0 1 6 6v2"/></svg></button>
     </div>
-    <script src="bootstrap.js?v=20261128-cable-flow-18"></script>
+    <script src="bootstrap.js?v=20261128-editor-controls-19"></script>
 </body>
 </html>

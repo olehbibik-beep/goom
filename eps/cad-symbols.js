@@ -11,10 +11,28 @@ const cadCatalog = {
         sk_access_point: ['AP', 'circle'], sk_outlet: ['RJ45', 'outlet'], sk_fiber_outlet: ['FO', 'outlet'] }
 };
 
+const productDeviceCatalog = typeof EPS_CATALOG !== 'undefined' ? EPS_CATALOG :
+    typeof SK_CATALOG !== 'undefined' ? SK_CATALOG : [];
+const additionalCadSymbols = APP_PRODUCT === 'PZTS' ? {
+    abax: ['RF', 'box'], pir_wl: ['PIR+', 'direction'], magnet_wl: ['MK+', 'contact'],
+    panic: ['SOS', 'circle'], acs_module: ['ACM', 'box']
+} : APP_PRODUCT === 'CCTV' ? {
+    cctv_doorbell: ['DB', 'box'], acs_reader: ['ACS', 'box'],
+    cctv_antenna: ['ANT', 'direction'], cctv_receiver: ['RX', 'box']
+} : Object.fromEntries(productDeviceCatalog.map(({type,code,kind}) =>
+    [type,[code,['detector','flame','wireless'].includes(kind) ? 'circle' : 'box']]));
+
+function getCadSymbolSpec(type) {
+    const stock = cadCatalog[APP_PRODUCT];
+    if (stock && Object.hasOwn(stock,type)) return stock[type];
+    if (Object.hasOwn(additionalCadSymbols,type)) return additionalCadSymbols[type];
+    return null;
+}
+
 function drawCadSymbol(ctx, type, scale, theme) {
-    const catalog = cadCatalog[APP_PRODUCT];
-    if (!catalog || !Object.hasOwn(catalog, type)) return false;
-    const [label, shape] = catalog[type];
+    const symbol = getCadSymbolSpec(type);
+    if (!symbol) return false;
+    const [label, shape] = symbol;
     ctx.save();
     ctx.scale(scale, scale);
     ctx.strokeStyle = ctx.fillStyle = theme === 'dark' ? '#f1f5f9' : '#171e25';

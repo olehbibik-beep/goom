@@ -153,7 +153,9 @@ if (planGridToggle) {
     planGridToggle.addEventListener('click', () => {
         const enabled = planGridToggle.getAttribute('aria-pressed') !== 'true';
         planGridToggle.setAttribute('aria-pressed', String(enabled));
-        planGridToggle.setAttribute('aria-label', enabled ? tr('Выключить сетку') : tr('Включить сетку'));
+        const label = enabled ? tr('Выключить сетку') : tr('Включить сетку');
+        planGridToggle.setAttribute('aria-label', label);
+        planGridToggle.title = label;
         requestRedraw();
     });
 }
@@ -222,8 +224,19 @@ document.getElementById('btnSaveDetectionSettings').addEventListener('click',()=
     wallSettingsSession=null;detectionSettingsModal.style.display='none';saveStateToHistory();triggerAutoSave();requestRedraw();
 });
 
-let hBtn = document.getElementById('helpBtn');
-if(hBtn) hBtn.addEventListener('click', () => { document.getElementById('helpPanel').classList.toggle('open'); });
+const helpButton = document.getElementById('helpBtn');
+const helpPanel = document.getElementById('helpPanel');
+function setHelpPanelOpen(open) {
+    helpButton.setAttribute('aria-expanded', String(open));
+    helpPanel.inert = !open;
+    helpPanel.classList.toggle('open', open);
+}
+helpButton.addEventListener('click', () => setHelpPanelOpen(!helpPanel.classList.contains('open')));
+document.addEventListener('pointerdown', event => {
+    if (helpPanel.classList.contains('open') && !helpPanel.contains(event.target) && !helpButton.contains(event.target)) {
+        setHelpPanelOpen(false);
+    }
+}, true);
 
 document.getElementById('deviceSelector').addEventListener('click', (e) => {
     const btn = e.target.closest('.device-btn');
@@ -517,8 +530,7 @@ window.addEventListener('keydown', (e) => {
 
         let modalClosed = false;
         document.querySelectorAll('.modal').forEach(m => { if (m.style.display === 'flex' || m.style.display === 'block') { m.style.display = 'none'; modalClosed = true; } });
-        let hPanel = document.getElementById('helpPanel');
-        if (hPanel && hPanel.classList.contains('open')) { hPanel.classList.remove('open'); modalClosed = true; }
+        if (helpPanel.classList.contains('open')) { setHelpPanelOpen(false); modalClosed = true; }
         if (modalClosed) { editingDevice = null; pendingTextFloor = null; return; }
         clearDetectorSearchHighlight();
         selectedTool = 'select';
@@ -1417,12 +1429,11 @@ const arrowTabBtn = document.getElementById('arrowTabBtn');
 const slidingMenu = document.querySelector('.sliding-row-container');
 
 if (arrowTabBtn && slidingMenu) {
-    let newArrowBtn = arrowTabBtn.cloneNode(true);
-    arrowTabBtn.parentNode.replaceChild(newArrowBtn, arrowTabBtn);
-    
-    newArrowBtn.addEventListener('click', () => {
-        slidingMenu.classList.toggle('open');
-        newArrowBtn.classList.toggle('open');
+    arrowTabBtn.addEventListener('click', () => {
+        const open = slidingMenu.classList.toggle('open');
+        arrowTabBtn.classList.toggle('open', open);
+        arrowTabBtn.setAttribute('aria-expanded', String(open));
+        slidingMenu.inert = !open;
     });
 }
 
