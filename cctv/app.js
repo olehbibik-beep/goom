@@ -954,7 +954,7 @@ window.addEventListener('pointerup', (e) => {
                 if (['pir', 'pir_wl'].includes(selectedTool)) {
                     tempDev.pirRangePixels = floor.pirRangePixels;
                 }
-                if (isDrawingToolbarMenu(displayedToolbarMenu) && Object.hasOwn(cadCatalog[APP_PRODUCT], tempDev.type)) tempDev.cadSymbol = true;
+                if (window.goomDrawingSymbols && getCadSymbolSpec(tempDev.type)) tempDev.cadSymbol = true;
                 placePlanDevice(floor, tempDev);
                 saveStateToHistory();
             } else { activeDeviceIds.clear(); }

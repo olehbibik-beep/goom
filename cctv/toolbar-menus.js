@@ -72,7 +72,7 @@ const drawingToolbarMenu = {
         rotation: 0, color: '#171e25', stroke: 12
     }]]))
 };
-const isFreeToolbarMenu = menu => menu?.id === 'default' || isDrawingToolbarMenu(menu);
+const isFreeToolbarMenu = menu => menu?.id === 'default';
 const builtInToolbarMenus = [defaultToolbarMenu, proToolbarMenu, drawingToolbarMenu];
 const isBuiltInToolbarMenu = menu => builtInToolbarMenus.some(preset => preset.id === menu.id);
 const isPremiumToolbarId = id => typeof id === 'string' && id.startsWith('shared-');

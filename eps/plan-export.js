@@ -158,7 +158,7 @@ async function exportPlanFile(format){
     planExportBusy=true;const endOutput=window.startGoomBusy?.();
     const floor=floors[currentFloorIndex],options=planOutputOptions(floor);
     const buttons=[...document.querySelectorAll('#saveModal button:not(:disabled)')];buttons.forEach(b=>b.disabled=true);
-    const status=document.getElementById('outputStatus');status.textContent=tr('Příprava výstupu…');saveModal.setAttribute('aria-busy','true');
+    const status=document.getElementById('outputStatus');status.textContent='';saveModal.setAttribute('aria-busy','true');
     try{
         await window.goomBusyPaint?.();
         await new Promise(requestAnimationFrame);

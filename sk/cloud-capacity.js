@@ -15,7 +15,7 @@
         gauge.dataset.state=loading?'loading':failed?'error':free===null?'empty':'ready';
         const value=gauge.querySelector('.capacity-value');value.replaceChildren(document.createTextNode(used===null?'—':`${used} / ${cloudProjectLimit}`));const label=document.createElement('small');label.textContent=ui('Obsazeno','Used','Belegt','Занято','Zajęte');value.append(label);gauge.dataset.used=used===null?'':String(used);gauge.dataset.free=free===null?'':String(free);
         const caption=!allowed?ui('Cloud je součástí Pro.','Cloud is included with Pro.','Cloud ist in Pro enthalten.','Cloud входит в Pro.','Cloud jest dostępny w Pro.')
-            :loading?ui('Načítání…','Loading…','Wird geladen…','Загружаем…','Wczytywanie…')
+            :loading?''
             :failed?ui('Kapacitu nelze načíst. Zkuste to znovu.','Could not load capacity. Try again.','Kapazität konnte nicht geladen werden. Erneut versuchen.','Не удалось загрузить квоту. Попробуйте ещё раз.','Nie można wczytać limitu. Spróbuj ponownie.')
             :ui('Volná místa pro projekty','Free project slots','Freie Projektplätze','Свободные места для проектов','Wolne miejsca na projekty')+` ${free===null?'—':free} / ${cloudProjectLimit} · `+APP_PRODUCT;
         info.textContent=caption;
@@ -28,13 +28,14 @@
         if(owner!==user?.uid){owner=user?.uid;used=null;}
         if(!user||!window.hasCloudAccess?.()){used=null;loading=false;failed=false;render();return;}
         loading=true;failed=false;render();
+        const end=document.getElementById('userAccountModal').style.display==='flex'?window.startGoomBusy(card):null;
         try{
             const db=await getCloudDatabase(user.uid),collection=getCloudProjectCollection(db,user.uid);
             const snapshot=await collection.limit(cloudProjectLimit+2).get({source:'server'});let count=0;
             snapshot.forEach(doc=>{if(doc.id!==cloudListLock)count++;});
             if(current===revision&&window.getFirebaseUser()?.uid===user.uid)used=count;
         }catch{if(current===revision){used=null;failed=true;}}
-        finally{if(current===revision){loading=false;render();}}
+        finally{end?.();if(current===revision){loading=false;render();}}
     };
     document.addEventListener('goom-account-changed',()=>{used=null;revision++;render();if(document.getElementById('userAccountModal').style.display==='flex')void window.refreshCloudCapacity();});
     document.addEventListener('goom-cloud-projects-changed',()=>void window.refreshCloudCapacity());

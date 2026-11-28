@@ -27,7 +27,7 @@
     for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,()=>{active=-1;});
     canvas.onkeydown=event=>{if(event.key==='Tab'||pending)return;const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(!moves[event.key])return;event.preventDefault();if(active<0)active=0;const d=moves[event.key];corners[active]=[Math.max(0,Math.min(canvas.width-1,corners[active][0]+d[0]*(event.shiftKey?10:1))),Math.max(0,Math.min(canvas.height-1,corners[active][1]+d[1]*(event.shiftKey?10:1)))];draw();};
     add.onclick=async()=>{if(pending||!allowed()||!image||floors[currentFloorIndex]!==floor||uid!==window.getFirebaseUser?.()?.uid||window.isGoomReadOnly?.())return;
-        const attempt=sequence;pending=true;add.disabled=true;const endPhoto=window.startGoomBusy?.();status.textContent=tr('Zpracování fotografie…');
+        const attempt=sequence;pending=true;add.disabled=true;const endPhoto=window.startGoomBusy?.();status.textContent='';
         try{await window.goomBusyPaint?.();const points=corners.map(p=>[p[0]/canvas.width,p[1]/canvas.height]);
             const result=rectifyPhotoPlan(image,points,document.getElementById('photoPlanClean').checked),imgData=result.toDataURL('image/png'),loaded=await loadPlanImage(imgData);
             if(!allowed()||attempt!==sequence||modal.style.display!=='flex'||floors[currentFloorIndex]!==floor||uid!==window.getFirebaseUser?.()?.uid)return;

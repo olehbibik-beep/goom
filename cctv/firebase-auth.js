@@ -11,6 +11,7 @@ let firebaseAuthReadyPromise;
 let verifiedFirebaseUser = null;
 let pendingAuthCheck = null;
 let authCheckGeneration = 0;
+let endAuthBusy;
 const localFirebaseClients = new WeakSet();
 const firebaseScriptLoads = new Map();
 
@@ -33,7 +34,9 @@ function updateGoogleSignInButton(user, message = '', checking = false) {
     signInButton.hidden = Boolean(user);
     signInButton.style.display = user ? 'none' : 'flex';
     signInButton.disabled = checking;
-    signInButton.innerHTML = checking ? tr('Проверяем вход…') : GOOGLE_SIGNIN_HTML;
+    signInButton.innerHTML = GOOGLE_SIGNIN_HTML;
+    if (checking && !endAuthBusy) endAuthBusy = window.startGoomBusy(document.getElementById('welcomeModal'));
+    else if (!checking && endAuthBusy) { endAuthBusy(); endAuthBusy = undefined; }
     document.getElementById('btnWelcomeContinue').hidden = !user;
     document.getElementById('btnWelcomeProfile').hidden = !user;
     document.getElementById('welcomeEmailActions').hidden = Boolean(user);
@@ -43,8 +46,8 @@ function updateGoogleSignInButton(user, message = '', checking = false) {
         ? tr`Вы вошли как ${user.displayName || user.email || tr('Google-пользователь')}`
         : '';
     const feedback = document.getElementById('googleAuthMessage');
-    feedback.textContent = message;
-    feedback.hidden = !message;
+    feedback.textContent = checking ? '' : message;
+    feedback.hidden = !feedback.textContent;
     feedback.dataset.state = checking ? 'checking' : 'error';
 }
 
@@ -75,7 +78,7 @@ function verifyFirebaseSession(user) {
         publishFirebaseSession(null);
         return Promise.resolve(null);
     }
-    updateGoogleSignInButton(null, tr('Проверяем сохранённую сессию…'), true);
+    updateGoogleSignInButton(null, '', true);
     const check = { user };
     check.promise = (async () => {
         try {
@@ -223,7 +226,7 @@ if (btnGoogleSignIn) {
     });
 }
 
-updateGoogleSignInButton(null, tr('Подключаем сервис входа…'), true);
+updateGoogleSignInButton(null, '', true);
 
 const btnGoogleSignOut = document.getElementById('btnGoogleSignOut');
 if (btnGoogleSignOut) {

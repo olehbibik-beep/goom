@@ -67,7 +67,7 @@
         const state=renderMap(context,{center,zoom,layer}),loading=state.pending.size>0;
         if(loading&&!endMapBusy)endMapBusy=window.startGoomBusy?.(preview.parentElement);else if(!loading&&endMapBusy){endMapBusy();endMapBusy=null;}
         add.disabled=saving||loading||state.failed||!state.count;preview.dataset.zoom=String(zoom);preview.dataset.layer=layer;
-        message(state.failed?tr('Mapu nelze načíst. Zkuste jinou oblast nebo mapu otevřete znovu.'):loading?tr('Načítání mapy…'):'');
+        message(!loading&&state.failed?tr('Mapu nelze načíst. Zkuste jinou oblast nebo mapu otevřete znovu.'):'');
         document.getElementById('satelliteZoomIn').disabled=zoom>=21;document.getElementById('satelliteZoomOut').disabled=zoom<=2;
     }
     async function renderA4(view,sequence){

@@ -59,12 +59,15 @@
         await window.openAccountPanel();
         let returnMessage = '';
         if (params.get('checkout') === 'success' && params.get('session_id')) {
-            returnMessage = 'Ověřujeme platbu. PROJECT se aktivuje po potvrzení úhrady.';
-            byId('accountProStatus').textContent = tr('Ověřujeme platbu. PROJECT se aktivuje po potvrzení úhrady.');
+            returnMessage = window.goomUI('Platba čeká na potvrzení.', 'Payment is pending confirmation.',
+                'Die Zahlung wartet auf Bestätigung.', 'Платёж ожидает подтверждения.', 'Płatność oczekuje na potwierdzenie.');
+            byId('accountProStatus').textContent = '';
+            const end = window.startGoomBusy(byId('userAccountModal'));
             try {
                 await window.callProBilling('confirmProCheckout', { sessionId: params.get('session_id') });
                 await window.refreshUserAccount();
-            } catch { byId('accountProStatus').textContent = tr('Ověřujeme platbu. PROJECT se aktivuje po potvrzení úhrady.'); }
+            } catch { /* A payment that could not be confirmed remains pending. */ }
+            finally { end(); }
         } else returnMessage = 'Platba byla zrušena. Váš účet zůstává beze změny.';
         const clean = new URL(location.href);
         clean.searchParams.delete('checkout'); clean.searchParams.delete('session_id');

@@ -11,8 +11,50 @@
 #projectUpgradeHint[hidden]{display:none!important}.app-brand-name{white-space:nowrap}
 .goom-site-link{display:inline-block;color:#d6dacd;font-size:22px;font-weight:750;text-decoration:none;margin:0 0 18px;white-space:nowrap;letter-spacing:-.02em}.goom-site-link:hover{color:#c5ed86}.main-menu-brand{display:flex;flex-direction:column;align-items:center;justify-content:center}
 .device-strip-progress{height:2px;position:absolute;inset:auto 0 0;overflow:hidden;pointer-events:none}.device-strip-progress[hidden]{display:none!important}.device-strip-progress span{display:block;height:100%;background:#51565e;border-radius:999px;will-change:transform}
-:root{--program-menu-start:#354525;--program-menu-end:#1d211d}:root[data-goom-product="CCTV"]{--program-menu-start:#42314f;--program-menu-end:#211d26}:root[data-goom-product="EPS"]{--program-menu-start:#522621;--program-menu-end:#211c1e}:root[data-goom-product="SK"]{--program-menu-start:#16465c;--program-menu-end:#1b252d}
+:root {
+  --program-menu-start:#354525;
+  --program-menu-end:#1d211d;
+  --program-accent:#b5e875;
+  --program-accent-strong:#92c952;
+  --program-accent-light:#d0efa6;
+  --program-ink:#253414;
+  --program-focus:#4b8521;
+  --toolbar-tab-width:78px;
+}
+:root[data-goom-product="CCTV"] {
+  --program-menu-start:#42314f; --program-menu-end:#211d26;
+  --program-accent:#c9b7e4; --program-accent-strong:#a991c6; --program-accent-light:#e2d3f3;
+  --program-ink:#272036; --program-focus:#8051bc;
+}
+:root[data-goom-product="EPS"] {
+  --program-menu-start:#522621; --program-menu-end:#211c1e;
+  --program-accent:#ff9a88; --program-accent-strong:#f27463; --program-accent-light:#ffb5a6;
+  --program-ink:#411911; --program-focus:#b83e31;
+}
+:root[data-goom-product="SK"] {
+  --program-menu-start:#16465c; --program-menu-end:#1b252d;
+  --program-accent:#8bdcf4; --program-accent-strong:#53badf; --program-accent-light:#b5e9f8;
+  --program-ink:#132b37; --program-focus:#087b9e;
+}
 #mainMenuModal .main-menu-content{background:linear-gradient(110deg,var(--program-menu-start),var(--program-menu-end) 68%)}
+#arrowTabBtn { width:var(--toolbar-tab-width); background:var(--program-accent); color:var(--program-ink); }
+#arrowTabBtn.open { background:var(--program-accent-strong); }
+#arrowTabBtn:hover { background:var(--program-accent-light); }
+#arrowTabBtn svg { width:28px; }
+.toolbar .app-title { margin-left:calc(var(--toolbar-tab-width) + 8px); }
+:is(.goom-site-link:hover, .main-menu-feedback:hover, #feedbackEmail, #feedbackStatus:not([data-error="true"]),
+    #togglePlanGrid[aria-pressed="true"], .toolbar-icon-button[aria-pressed="true"]) { color:var(--program-accent); }
+:is(#btnLogo, #arrowTabBtn, .main-menu-feedback, #btnFeedbackSend):focus-visible { outline-color:var(--program-accent-light); }
+:is(#btnMenuNew, #btnFeedbackSend, #btnWelcomeContinue, #btnSaveDetectionSettings,
+    #btnAccountCloudProjects, #onboardingNext) {
+  background:var(--program-accent) !important;
+  color:var(--program-ink) !important;
+}
+:is(#btnMenuNew, #btnFeedbackSend, #btnWelcomeContinue, #btnSaveDetectionSettings,
+    #btnAccountCloudProjects, #onboardingNext):hover:not(:disabled) { background:var(--program-accent-light) !important; }
+#feedbackForm label[hidden] { display:none; }
+#feedbackDialog[aria-busy="true"] { min-height:240px; }
+#feedbackDialog > .goom-busy-whale { background:#1b1c1ed1; border-radius:inherit; }
 
 @media(min-width:701px) and (max-height:620px){
  #welcomeModal .welcome-card{height:calc(100dvh - 32px)!important;min-height:0!important}
@@ -103,7 +145,7 @@ body:has(> #startupLoading:not([hidden])) .goom-busy-whale { display:none; }
 #deviceSelector #btnToggleConnections { gap:5px; padding-inline:5px !important; background:transparent !important; }
 #deviceSelector #btnToggleConnections:hover { background:#e4e6ea !important; }
 #deviceSelector :is(#btnCycleToolbarMenu, #btnToggleConnections, .ui-select-trigger, .device-btn):focus-visible {
-  outline:2px solid #0369a1;
+  outline:2px solid var(--program-focus);
   outline-offset:-2px;
 }
 #deviceSelector .device-set-window { position:relative; width:100%; height:100%; }

@@ -5,7 +5,9 @@
 
     function syncWhale() {
         const body = document.body;
-        const scope = scopes.has(body) ? body : [...scopes.keys()].findLast(node => node.isConnected);
+        const active = [...scopes.keys()].filter(node => node.isConnected);
+        const topDialog = active.findLast(node => node.matches('dialog[open]'));
+        const scope = topDialog || (scopes.has(body) ? body : active.at(-1));
         if (!scope) {
             whale?.remove();
             return;
