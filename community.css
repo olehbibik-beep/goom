@@ -44,3 +44,28 @@
     #communityStats .community-stat-content { left: 22% !important; right: 22% !important; width: auto; }
     #communityStats .community-stat-content strong { font-size: clamp(21px, 4vw, 42px); }
 }
+
+#communityStats .community-gauge { pointer-events: none; }
+#communityStats .community-gauge .gauge-track { stroke: #424a4c; stroke-width: 3; }
+#communityStats .community-gauge .gauge-band { stroke: none; }
+
+#heroDotted .site-header nav { gap: 4px; }
+#heroDotted .site-header nav a {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 4px;
+}
+#heroDotted .site-header nav a:where(:hover, :focus-visible) {
+    background: #343d37;
+    color: #c8f595;
+}
+.hero-cinematic .site-header,
+main :is(.editors-section, .support-section, .format-details article, .steps article, .faq details, .motion-toggle, .reviews-section),
+main .reviews-section :is(input, textarea, select),
+.site-footer { border: 0; }
+@media (max-width: 650px) {
+    #heroDotted .site-header nav { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    #heroDotted .site-header nav a { padding-inline: 7px; min-height: 34px; }
+}
