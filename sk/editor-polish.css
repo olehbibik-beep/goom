@@ -12,7 +12,7 @@
 #projectUpgradeHint[hidden]{display:none!important}.app-brand-name{white-space:nowrap}
 .goom-site-link{display:inline-block;color:#d6dacd;font-size:22px;font-weight:750;text-decoration:none;margin:0 0 18px;white-space:nowrap;letter-spacing:-.02em}.goom-site-link:hover{color:#c5ed86}.main-menu-brand{display:flex;flex-direction:column;align-items:center;justify-content:center}
 #deviceSelector .device-set-tools{flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none!important;touch-action:pan-x;-webkit-overflow-scrolling:touch}#deviceSelector .device-set-tools::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
-.device-strip-progress{height:3px;width:100%;position:relative;background:transparent;overflow:hidden;margin-top:2px;pointer-events:none}.device-strip-progress[hidden]{display:none!important}.device-strip-progress span{display:block;height:3px;background:#34383d;border-radius:999px;will-change:transform}
+.device-strip-progress{height:3px;position:absolute;inset:auto 0 0;overflow:hidden;pointer-events:none}.device-strip-progress[hidden]{display:none!important}.device-strip-progress span{display:block;height:3px;background:#34383d;border-radius:999px;will-change:transform}
 :root{--program-menu-start:#354525;--program-menu-end:#1d211d}:root[data-goom-product="CCTV"]{--program-menu-start:#42314f;--program-menu-end:#211d26}:root[data-goom-product="EPS"]{--program-menu-start:#522621;--program-menu-end:#211c1e}:root[data-goom-product="SK"]{--program-menu-start:#16465c;--program-menu-end:#1b252d}
 #mainMenuModal .main-menu-content{background:linear-gradient(110deg,var(--program-menu-start),var(--program-menu-end) 68%)}
 
@@ -75,12 +75,17 @@ body > .goom-busy-whale { z-index: 10009; background: #0c11163d; pointer-events:
 #cloudProjectsModal { justify-content: center; }
 #cloudProjectsModal .cloud-projects-content { flex: 0 1 auto; min-width: 0; width: min(620px, 100%); max-width: 100%; margin: auto; overflow-wrap: anywhere; }
 
-#deviceSelector { width:min(1800px, max(60%, min(100%, 640px))); max-width:100%; grid-template-columns:32px clamp(70px,8vw,128px) clamp(90px,10vw,135px) minmax(0,1fr) 128px; }
-#deviceSelector #activeToolbarMenuName { justify-self:stretch; margin:0; border-radius:5px; display:block; overflow:hidden; text-overflow:ellipsis; }
+#deviceSelector { --palette-row-height:44px; width:min(1800px, max(60%, min(100%, 640px))); max-width:100%; grid-template-columns:32px clamp(70px,8vw,128px) clamp(90px,10vw,135px) minmax(0,1fr) 128px; grid-template-rows:var(--palette-row-height); }
+#deviceSelector #activeToolbarMenuName { justify-self:stretch; margin:0; border-radius:5px; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #deviceSelector > .ui-select { min-width:0; }
 #deviceSelector > .ui-select .ui-select-trigger { min-width:0; width:100%; }
-#deviceSelector .device-set-window { width:100%; }
+#deviceSelector .device-set-window { position:relative; width:100%; height:100%; }
+#deviceSelector .device-set-tools { box-sizing:border-box; height:100%; padding-bottom:4px; }
+#deviceSelector .device-set-tools > .device-btn > :is(svg,img) { max-height:34px; }
 #deviceSelector #btnToggleConnections { min-width:0; justify-content:center; }
+@media(pointer:coarse) {
+  #deviceSelector { --palette-row-height:50px; }
+}
 @media(max-width:900px) {
   #deviceSelector { grid-template-columns:28px clamp(62px,13vw,100px) clamp(80px,15vw,110px) minmax(0,1fr) 36px; }
   #deviceSelector #btnToggleConnections { padding:4px !important; min-width:0; width:36px; }

@@ -56,7 +56,7 @@ async function prepareSharedProject(data){
     await Promise.all(prepared.flatMap(f=>f.devices).flatMap(d=>(d.portableSymbol?.ops||[]).filter(op=>op[0]==='image').map(async op=>{if(sharedSymbolImages.has(op[1]))return;const image=new Image();sharedSymbolImages.set(op[1],image);image.src=op[1];await image.decode().catch(()=>{});} )));
     return prepared;
 }
-function drawForeignPlanDevice(context,device){
+function drawForeignPlanDevice(context,device,skipLabels=false){
     const symbol=device.portableSymbol;
     if(device.type==='textNode'){const size=Number(device.textSize)||13;context.save();context.fillStyle='#8b9caa';context.font=`${size}px sans-serif`;context.fillText(String(device.manualName||''),device.x,device.y);context.restore();return;}
     context.save();context.translate(device.x,device.y);context.rotate((device.rotation||0)*Math.PI/180);
@@ -66,6 +66,7 @@ function drawForeignPlanDevice(context,device){
         for(const op of symbol.ops){if(op[0]==='property')context[op[1]]=op[2];else if(op[0]==='image'){const image=sharedSymbolImages.get(op[1]);if(image?.complete&&image.naturalWidth)context.drawImage(image,...op.slice(2));}else if(typeof context[op[0]]==='function')context[op[0]](...op.slice(1));}
     }else{context.strokeStyle='#8b9caa';context.lineWidth=2;context.strokeRect(-13,-13,26,26);context.fillStyle='#8b9caa';context.font='9px sans-serif';context.fillText(device.ownerApplication||'',-12,4);}
     context.restore();
+    if(skipLabels)return;
     const label=symbol?.address,number=(label?.prefix||'')+(label?.number||'');
     context.save();context.textAlign='left';context.textBaseline='middle';context.font='bold 11px sans-serif';
     if(number){const w=context.measureText(number).width;context.fillStyle='#17191c';context.fillRect(device.x+17,device.y+13,w+8,18);context.fillStyle='#fff';context.fillText(number,device.x+21,device.y+22);}

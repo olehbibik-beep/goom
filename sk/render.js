@@ -23,13 +23,35 @@ function cableRouteColor(from,to) {
     if(types.every(type=>modules.includes(type)))return '#38bdf8';
     return '#22c55e';
 }
-function drawCableRoute(ctx, cable, from, to, color, lineWidth) {
-    const points = getCableRoute(cable, from, to);
-    ctx.lineCap = cable.kind === 'trunk' ? 'round' : 'butt';
+function drawCableRoute(ctx, points, color, lineWidth, round, animate) {
+    if (!points?.length) return;
+    ctx.lineCap = round ? 'round' : 'butt';
     ctx.beginPath();
     ctx.moveTo(points[0].x, points[0].y);
     for (const point of points.slice(1)) ctx.lineTo(point.x, point.y);
     ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.stroke();
+
+    if (!animate) return;
+    const zoom=Math.max(.01,scale), radius=Math.min(lineWidth*.26,1.45/zoom);
+    const segments=points.slice(1).map((point,index)=>Math.hypot(point.x-points[index].x,point.y-points[index].y));
+    const total=segments.reduce((sum,length)=>sum+length,0);
+    const spacing=Math.max(42/zoom,total/90);
+    let distance=globalTime*14/zoom%spacing;
+    ctx.save();
+    ctx.fillStyle='rgba(255,255,255,.82)';
+    ctx.beginPath();
+    for (let i=0;i<segments.length;i++) {
+        const length=segments[i], a=points[i], b=points[i+1];
+        while (distance<length) {
+            const t=distance/length, x=a.x+t*(b.x-a.x), y=a.y+t*(b.y-a.y);
+            ctx.moveTo(x+radius,y);
+            ctx.arc(x,y,radius,0,Math.PI*2);
+            distance+=spacing;
+        }
+        distance-=length;
+    }
+    ctx.fill();
+    ctx.restore();
 }
 
 function drawHandles(ctx, obj, color) {
@@ -187,8 +209,9 @@ function animationLoop(timestamp) {
         const elapsed=lastRenderTime?Math.min(100,timestamp-lastRenderTime):33;lastRenderTime=timestamp;globalTime+=elapsed*.0024;
         const floor=floors[currentFloorIndex];
         const modal=document.querySelector('.modal[data-modal-open="true"],.app-dialog-backdrop:not([hidden])');
-        if(floor&&!document.hidden&&!planReducedMotion.matches&&!modal&&!isOverviewMode&&isSystemReady&&!isExporting&&!isPanning&&!isDragging&&
-            activeDeviceIds.size>0)requestRedraw();
+        if(floor&&!document.hidden&&!planReducedMotion.matches&&!modal&&!isOverviewMode&&isSystemReady&&!isExporting&&!isPanning&&
+            (activeDeviceIds.size>0 || floor.showConnections && floor.cables.length &&
+                (selectedTool==='cableTool' || activeTrunkEdit?.floor===floor || draggedHandle)))requestRedraw();
     }
     requestAnimationFrame(animationLoop);
 }
@@ -227,7 +250,7 @@ function hitTestPlanTextNode(device, x, y, labelScale) {
 
 function drawDevice(ctx, dev, skipSelection = false, theme = 'dark', options = {}) {
     if(dev.type==='trunkJunction'){if(!skipSelection&&!isExporting&&showTrunkHandle(dev))drawInfrastructureDevice(ctx,dev,16,options);return;}
-    if(!options.portableCapture&&!isOwnPlanEntity(dev)){drawForeignPlanDevice(ctx,dev);return;}
+    if(!options.portableCapture&&!isOwnPlanEntity(dev)){drawForeignPlanDevice(ctx,dev,options.skipLabels);return;}
     if(isInfrastructureDevice(dev)||dev.type==='trunkTool'){drawInfrastructureDevice(ctx,dev,options.baseSize??Number(document.getElementById('deviceSizeSlider').value),options);return;}
     let slider = document.getElementById('deviceSizeSlider');
     let baseSize = options.baseSize ?? ((slider && slider.value) ? parseInt(slider.value) : 16);
@@ -442,7 +465,12 @@ function drawFloorData(ctx, floor, skipSelection = false, theme = getPlanTheme(f
                 const color=c.kind==='trunk'?trunkStyle.color:(!isOwnPlanEntity(c)&&c.routeColor)||cableRouteColor(d1,d2);
                 const routeWidth=c.kind==='trunk'?trunkStyle.width:4;
                 const lineWidth=isExporting||skipSelection?routeWidth:Math.max(routeWidth,2/Math.max(.01,scale));
-                drawCableRoute(ctx, c, d1, d2, color, lineWidth);
+                const animate=!isExporting&&!skipSelection&&!planReducedMotion.matches&&(
+                    selectedTool==='cableTool'||activeDeviceIds.has(d1.id)||activeDeviceIds.has(d2.id)||
+                    draggedHandle?.cable===c||activeTrunkEdit?.floor===floor&&activeTrunkEdit.edges.has(c.id));
+                const isTrunk=c.kind==='trunk';
+                drawCableRoute(ctx,cablePaint.byCableId.get(c.id),color,lineWidth,
+                    isTrunk&&d1.type==='trunkJunction'&&d2.type==='trunkJunction',animate);
                 if (isOwnPlanEntity(c) && c.kind!=='trunk' && !isExporting && !skipSelection && (selectedTool === 'cableTool' || activeDeviceIds.has(d1.id) || activeDeviceIds.has(d2.id) || (draggedHandle && draggedHandle.cable === c))) {
                     drawHandles(ctx, c, color);
                 }
