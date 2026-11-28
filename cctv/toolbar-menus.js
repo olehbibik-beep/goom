@@ -1,6 +1,5 @@
 function previewLockedToolbarMenu(menu){
     if (isFreeToolbarMenu(menu)) { applyToolbarMenu(menu, false); return; }
-    const locked = true;
     displayedToolbarMenu = menu;
     window.goomDrawingSymbols = false;
     selectedTool = 'select';
@@ -8,8 +7,8 @@ function previewLockedToolbarMenu(menu){
     const types=new Set([...menu.deviceTypes,'floorPassage','trunkTool']);
     updateCctvDrawingTools(menu, types);
     toolbarMenuDeviceButtons.forEach(button=>{button.hidden=!types.has(button.dataset.type);button.innerHTML=toolbarMenuButtonContent(button.dataset.type,menu);button.classList.remove('active');});
-    document.getElementById('textTools').hidden=!types.has('textNode');document.getElementById('deviceSetTools').dataset.previewLocked=String(locked);
-    const button=document.getElementById('btnCycleToolbarMenu');button.dataset.menuId=menu.id;button.classList.remove('pro-lock');button.setAttribute('data-project-locked','false');button.title=tr('Pro nástroje: pouze náhled');document.getElementById('activeToolbarMenuName').textContent=window.goomPlanLabel(menu.name)+(locked?' 🔒':'');window.goomRefreshDeviceStrip?.();
+    document.getElementById('textTools').hidden=!types.has('textNode');document.getElementById('deviceSetTools').dataset.previewLocked='true';
+    const button=document.getElementById('btnCycleToolbarMenu');button.dataset.menuId=menu.id;button.classList.remove('pro-lock');button.setAttribute('data-project-locked','false');button.title=tr('Pro nástroje: pouze náhled');document.getElementById('activeToolbarMenuName').textContent=window.goomPlanLabel(menu.name);window.goomRefreshDeviceStrip?.();
     requestRedraw();
 }
 document.addEventListener('click',event=>{if(document.getElementById('deviceSetTools').dataset.previewLocked==='true'&&event.target.closest('#deviceSelector .device-btn:not([data-type="floorPassage"]):not([data-type="trunkTool"]),#btnCameraPicker')){event.preventDefault();event.stopImmediatePropagation();window.requestProUpgrade?.();}},true);

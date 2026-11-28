@@ -1,6 +1,6 @@
 (() => {
     // Change this version whenever publishing application files together.
-    const version = "20261128-editor-controls-19";
+    const version = "20261128-palette-preview-21";
     let started = false;
     let pdfLoading = null;
     let pdfAttempt = 0;
