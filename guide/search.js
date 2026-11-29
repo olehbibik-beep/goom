@@ -1,19 +1,25 @@
 (() => {
     const search = document.getElementById('guideSearch');
-    const topics = [...document.querySelectorAll('[data-feature]')];
     const groups = [...document.querySelectorAll('[data-topic-section]')];
     const tags = [...document.querySelectorAll('.quick-tags button')];
     const normalize = value => value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
-    search.addEventListener('input', () => {
+    function filter() {
+        const topics = [...document.querySelectorAll('[data-feature]')];
         for (const tag of tags) tag.setAttribute('aria-pressed', String(search.value === tag.dataset.term));
         const terms = normalize(search.value).trim().split(/\s+/).filter(Boolean);
         const matches = text => terms.every(term => normalize(text).includes(term));
         for (const topic of topics) topic.hidden = !matches(
             topic.querySelector('h3').textContent + ' ' + topic.querySelector('p').textContent + ' ' + topic.dataset.search
         );
-        for (const group of groups) group.hidden = !group.querySelector('[data-feature]:not([hidden])');
-        document.getElementById('guideEmpty').hidden = topics.some(topic => !topic.hidden);
-    });
+        for (const group of groups) {
+            const add = group.querySelector('.community-add-card');
+            if (add) add.hidden = terms.length > 0;
+            group.hidden = !group.querySelector('[data-feature]:not([hidden]), .community-add-card:not([hidden])');
+        }
+        document.getElementById('guideEmpty').hidden = terms.length === 0 || topics.some(topic => !topic.hidden);
+    }
+    search.addEventListener('input', filter);
+    document.addEventListener('goom-community-cards-changed',filter);
     for (const tag of tags) tag.onclick = () => {
         search.value = search.value === tag.dataset.term ? '' : tag.dataset.term;
         search.dispatchEvent(new Event('input'));
