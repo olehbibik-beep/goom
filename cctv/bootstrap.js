@@ -1,6 +1,6 @@
 (() => {
     // Change this version whenever publishing application files together.
-    const version = "20261128-editor-theme-22";
+    const version = "20261129-vector-export-23";
     let started = false;
     let pdfLoading = null;
     let pdfAttempt = 0;

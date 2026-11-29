@@ -1,5 +1,14 @@
 let planExportBusy = false;
 const planPrintURLs = [];
+const planImageExportMaxPixels = 48000000;
+const planImageExportMaxSide = 12000;
+const planPdfFonts = [
+    ['LiberationSans-Regular.ttf', 'normal'],
+    ['LiberationSans-Bold.ttf', 'bold'],
+    ['LiberationSans-Italic.ttf', 'italic'],
+    ['LiberationSans-BoldItalic.ttf', 'bolditalic']
+];
+let planPdfResources;
 async function printPlanDirect(){
     if(!isSystemReady||planExportBusy)return;
     const printFloors = floors.filter(floor => floor.image
@@ -131,9 +140,21 @@ function openPlanOutput(){
 }
 async function makePlanOutput(floor,options=planOutputOptions(floor),svg=false){
     const layout=planOutputLayout(floor,options);
-    const width=Math.round(layout.widthMM/25.4*options.dpi),height=Math.round(layout.heightMM/25.4*options.dpi);
+    let width=Math.round(layout.widthMM/25.4*options.dpi),height=Math.round(layout.heightMM/25.4*options.dpi);
     if(width*height>PLAN_MAX_PIXELS)throw new Error(tr('Výstup je příliš velký.'));
-    const image = await rasterizePlanOutputSource(floor, width, layout.bounds);
+    const {bounds, widthMM, heightMM, margin}=layout;
+    const contentScale=Math.min(width*(1-2*margin/widthMM)/bounds.width, height*(1-2*margin/heightMM)/bounds.height);
+    // Keep the normal paper size and add pixels on large sheets up to the memory limit.
+    const detailScale=Math.max(1,Math.min(1/contentScale,
+        planImageExportMaxSide/Math.max(width,height), Math.sqrt(planImageExportMaxPixels/(width*height))));
+    if(options.imageDetail){
+        width=Math.floor(width*detailScale);
+        height=Math.floor(height*detailScale);
+    }
+    const image = await rasterizePlanOutputSource(floor, width, bounds, {
+        contentScale:contentScale*(options.vectorPdf||options.imageDetail?detailScale:1),
+        rasterizeSvg:options.vectorPdf
+    });
     if (!window.hasProAccess?.()) await emptyCanvasLogo.decode().catch(() => {});
     if(svg){
         const target=new SVGPlanContext(width,height);drawPlanOutput(target,floor,layout,image);
@@ -142,11 +163,59 @@ async function makePlanOutput(floor,options=planOutputOptions(floor),svg=false){
     const raster=document.createElement('canvas');raster.width=width;raster.height=height;
     drawPlanOutput(raster.getContext('2d'),floor,layout,image);return {raster,layout};
 }
-function rasterizePlanOutputSource(floor, width, bounds) {
+function rasterizePlanOutputSource(floor, width, bounds, {contentScale=width/bounds.width,rasterizeSvg=false}={}) {
     if (!floor.image) return;
-    const requestedWidth = width * floor.image.width / bounds.width;
+    const requestedWidth = contentScale * floor.image.width;
     if (floor.pdfSource) return rasterizePlanPdf(floor, requestedWidth);
-    if (floor.rasterSource) return rasterizePlanImage(floor, requestedWidth);
+    // SVG sources remain images in the browser. Rasterize them before handing the generated PDF markup to the converter.
+    if (floor.rasterSource || rasterizeSvg && /^data:image\/svg\+xml[;,]/i.test(floor.image.src)) {
+        return rasterizePlanImage(floor, requestedWidth);
+    }
+}
+
+async function getPlanPdfResources(){
+    await window.planLibrariesReady;
+    if(!window.jspdf?.jsPDF)throw new Error(tr('Knihovna PDF není dostupná.'));
+    if(!planPdfResources){
+        const library=import(new URL('vendor/svg2pdf/svg2pdf.umd.min.js?v=2.5.0',document.baseURI).href);
+        const fonts=Promise.all(planPdfFonts.map(async([file,style])=>{
+            const response=await fetch(new URL('vendor/pdfjs/standard_fonts/'+file,document.baseURI));
+            if(!response.ok)throw new Error(tr('Knihovna PDF není dostupná.'));
+            const uri=await fileDataURL(await response.blob());
+            return {file,style,data:uri.slice(uri.indexOf(',')+1)};
+        }));
+        planPdfResources=Promise.all([library,fonts]).catch(error=>{planPdfResources=null;throw error;});
+    }
+    const [,fonts]=await planPdfResources;
+    return fonts;
+}
+
+async function makePlanPdf(output){
+    const fonts=await getPlanPdfResources();
+    const {widthMM,heightMM,landscape,options}=output.layout;
+    const pdf=new window.jspdf.jsPDF({
+        orientation:landscape?'landscape':'portrait',unit:'mm',format:options.paper,
+        compress:true,putOnlyUsedFonts:true
+    });
+    const fontFamily='Liberation Sans';
+    for(const font of fonts){
+        pdf.addFileToVFS(font.file,font.data);
+        pdf.addFont(font.file,fontFamily,font.style);
+    }
+    const svg=new DOMParser().parseFromString(output.svg,'image/svg+xml').documentElement;
+    svg.setAttribute('width',widthMM);
+    svg.setAttribute('height',heightMM);
+    for(const text of svg.querySelectorAll('text')){
+        const {fontSize,fontWeight,fontStyle}=text.style;
+        text.removeAttribute('style');
+        text.setAttribute('font-family',fontFamily);
+        text.setAttribute('font-size',fontSize);
+        text.setAttribute('font-weight',fontWeight==='bold'||Number(fontWeight)>=600?'bold':'normal');
+        if(fontStyle==='italic')text.setAttribute('font-style','italic');
+        text.setAttribute('alignment-baseline',text.getAttribute('dominant-baseline'));
+    }
+    await pdf.svg(svg);
+    return pdf;
 }
 function downloadPlanBlob(blob,extension,floor){
     const url=URL.createObjectURL(blob),link=document.createElement('a');
@@ -157,23 +226,22 @@ async function exportPlanFile(format){
     if(planExportBusy||!isSystemReady||!floors[currentFloorIndex])return;
     planExportBusy=true;const endOutput=window.startGoomBusy?.();
     const floor=floors[currentFloorIndex],options=planOutputOptions(floor);
+    options.imageDetail=format==='png'||format==='jpeg';
+    options.vectorPdf=format==='pdf';
     const buttons=[...document.querySelectorAll('#saveModal button:not(:disabled)')];buttons.forEach(b=>b.disabled=true);
     const status=document.getElementById('outputStatus');status.textContent='';saveModal.setAttribute('aria-busy','true');
     try{
         await window.goomBusyPaint?.();
         await new Promise(requestAnimationFrame);
-        const result=format==='dxf'?makePlanDXF(floor,options):await makePlanOutput(floor,options,format==='svg');
+        const result=format==='dxf'?makePlanDXF(floor,options):await makePlanOutput(floor,options,format==='svg'||format==='pdf');
         if(format==='dxf')downloadPlanBlob(new Blob([result.dxf],{type:'application/dxf;charset=utf-8'}),'dxf',floor);
         else if(format==='svg')downloadPlanBlob(new Blob([result.svg],{type:'image/svg+xml;charset=utf-8'}),'svg',floor);
         else if(format==='pdf'){
-            await window.planLibrariesReady;
-            if(!window.jspdf?.jsPDF)throw new Error(tr('Knihovna PDF není dostupná.'));
-            const pdf=new jspdf.jsPDF({orientation:result.layout.landscape?'landscape':'portrait',unit:'mm',format:options.paper,compress:true});
-            pdf.addImage(result.raster.toDataURL('image/png'),'PNG',0,0,result.layout.widthMM,result.layout.heightMM,undefined,'FAST');
+            const pdf=await makePlanPdf(result);
             pdf.save((projectName||'projekt')+'-'+floor.name+'.pdf');
         }else{
             const mime=format==='jpeg'?'image/jpeg':'image/png';
-            const blob=await new Promise(resolve=>result.raster.toBlob(resolve,mime,.96));
+            const blob=await new Promise(resolve=>result.raster.toBlob(resolve,mime,1));
             if(!blob)throw new Error(tr('Výstup nelze uložit.'));downloadPlanBlob(blob,format==='jpeg'?'jpg':'png',floor);
         }
         status.textContent=tr('Výstup je připraven.');
