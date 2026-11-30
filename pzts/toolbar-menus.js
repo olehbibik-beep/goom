@@ -60,7 +60,7 @@ const proToolbarMenu = {
         ])];
     }))
 };
-const drawingTypes = Object.keys(cadCatalog[APP_PRODUCT]).filter(type => validToolbarMenuTypes.has(type));
+const drawingTypes = toolbarMenuTypes.map(({type}) => type).filter(type => getCadSymbolSpec(type));
 const drawingToolbarMenu = {
     id: 'drawing',
     get name() { return drawingToolbarMenuName(); },

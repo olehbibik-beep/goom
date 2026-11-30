@@ -319,7 +319,7 @@ function drawDevice(ctx, dev, skipSelection = false, theme = 'dark', options = {
 
     ctx.save(); ctx.translate(dev.x, dev.y); ctx.rotate((dev.rotation || 0) * Math.PI / 180);
     const customShapes = !options.defaultIcon && typeof getCustomDeviceShapes === 'function' ? getCustomDeviceShapes(dev.type) : null;
-    const cadSymbol = dev.cadSymbol === true || window.goomDrawingSymbols && !options.defaultIcon && !options.portableCapture;
+    const cadSymbol = options.defaultIcon || options.portableCapture ? dev.cadSymbol === true : Boolean(window.goomDrawingSymbols);
     const cadDrawn = cadSymbol && drawCadSymbol(ctx, dev.type, sMult, theme);
     if (cadDrawn) {
         // The rest of the drawing routine still renders the original device address.

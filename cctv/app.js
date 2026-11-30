@@ -238,9 +238,7 @@ document.addEventListener('pointerdown', event => {
     }
 }, true);
 
-document.getElementById('deviceSelector').addEventListener('click', (e) => {
-    const btn = e.target.closest('.device-btn');
-    if (!btn?.dataset.type) return;
+function selectPlanTool(btn) {
     
     document.querySelectorAll('.device-btn').forEach(b => b.classList.remove('active')); 
     btn.classList.add('active');
@@ -257,6 +255,13 @@ document.getElementById('deviceSelector').addEventListener('click', (e) => {
     stopDeviceRotation();
     activeDeviceIds.clear();
     requestRedraw();
+}
+
+document.getElementById('deviceSelector').addEventListener('click', event => {
+    const button = event.target.closest('.device-btn[data-type]');
+    if (!button) return;
+    if (Object.hasOwn(CCTV_CAMERAS, button.dataset.type)) openCameraPlacement(button);
+    else selectPlanTool(button);
 });
 
 let bToggleConnections = document.getElementById('btnToggleConnections');
@@ -941,8 +946,7 @@ window.addEventListener('pointerup', (e) => {
                 
                 let tempDev = { id: newId, x: snap.x, y: snap.y, type: selectedTool, manualName: "", loopId: loopId, rotation: 0, manualNumber: null };
                 if (APP_PRODUCT === 'CCTV' && Object.hasOwn(CCTV_CAMERAS, selectedTool)) {
-                    Object.assign(tempDev, isDrawingToolbarMenu(displayedToolbarMenu)
-                        ? {megapixels: 4, lensId: tempDev.type === "cctv_ptz" ? "" : "2.8"} : cameraPlacementOptions);
+                    Object.assign(tempDev, cameraPlacementOptions.get(selectedTool) || defaultCameraPlacement(selectedTool));
                 }
                 if (selectedTool === 'plainText' || selectedTool === 'textNode') {
                     tempDev.type = 'textNode';
@@ -954,7 +958,6 @@ window.addEventListener('pointerup', (e) => {
                 if (['pir', 'pir_wl'].includes(selectedTool)) {
                     tempDev.pirRangePixels = floor.pirRangePixels;
                 }
-                if (window.goomDrawingSymbols && getCadSymbolSpec(tempDev.type)) tempDev.cadSymbol = true;
                 placePlanDevice(floor, tempDev);
                 saveStateToHistory();
             } else { activeDeviceIds.clear(); }

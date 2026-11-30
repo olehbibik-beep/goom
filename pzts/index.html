@@ -458,7 +458,7 @@
     <link rel="stylesheet" href="ui-theme.css?v=20261125-drawing-15">
 <link rel="stylesheet" href="editor-experience.css?v=20261125-drawing-15">
 <script src="silent-video.js?v=20261125-drawing-15"></script>
-<link rel="stylesheet" href="editor-polish.css?v=20261129-vector-export-23">
+<link rel="stylesheet" href="editor-polish.css?v=20261130-auth-symbols-24">
 <link rel="canonical" href="https://goom.cz/pzts/">
 </head>
 <body>
@@ -469,7 +469,7 @@
             <p id="deviceSupportMessage">Pro práci s projekty použijte tablet, notebook nebo počítač.</p>
         </section>
     </div>
-    <div id="startupLoading" class="plan-loading startup-loading" role="status" aria-label="Načítání aplikace…">
+    <div id="startupLoading" class="plan-loading startup-loading" hidden role="status" aria-label="Načítání aplikace…">
         <div class="plan-loading-disc" aria-hidden="true"><img src="Logo.png" alt="" fetchpriority="high"></div>
     </div>
 
@@ -625,6 +625,9 @@
                 <div id="welcomeAuthBlock" class="welcome-actions">
                     <h1 class="welcome-heading">Vítejte!</h1>
                     <p class="welcome-description">Přihlaste se a pokračujte ke svým projektům.</p>
+                    <details id="welcomeAuthChooser" class="welcome-auth-chooser">
+                        <summary id="btnWelcomeAuth">Přihlásit se</summary>
+                        <div id="welcomeAuthMethods" class="welcome-actions">
                     <button id="btnGoogleSignIn" class="btn-cad welcome-auth-button" type="button" aria-label="Přihlásit se nebo registrovat přes Google">
                         Pokračovat s Google
                     </button>
@@ -632,6 +635,8 @@
                         <button id="btnEmailSignIn" class="btn-cad welcome-auth-button" type="button">Přihlásit se e-mailem</button>
                         <button id="btnEmailRegister" class="auth-link" type="button">Vytvořit účet</button>
                     </div>
+                        </div>
+                    </details>
                     <p id="googleAuthMessage" role="status" aria-live="polite" hidden></p>
                     <div id="googleAuthStatus" class="welcome-auth-status" aria-live="polite">
                         <div class="pro-name"><span id="googleAuthUser"></span><span id="welcomeProBadge" class="pro-badge" hidden>PROJECT</span></div>
@@ -685,7 +690,7 @@
             </div>
             
             <div class="welcome-art-space">
-                <img src="Hi.png?v=20261114-loading-27" fetchpriority="high" decoding="async" alt="" aria-hidden="true">
+                <img src="Hi.png?v=20261114-loading-27" fetchpriority="low" decoding="async" alt="" aria-hidden="true">
                 <video muted id="welcomeIntroVideo" playsinline preload="none" aria-hidden="true" hidden></video>
                 <div class="welcome-intro">
                     <button id="btnIntroPlay" class="welcome-intro-play" type="button" title="Přehrát úvodní video" aria-label="Přehrát úvodní video"></button>
@@ -1080,6 +1085,16 @@
         <button type="button" data-tablet-action="delete" class="tool-danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v7m4-7v7"/></svg></button>
         <button type="button" data-tablet-action="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-5 5 5 5M4 9h9a6 6 0 0 1 6 6v2"/></svg></button>
     </div>
-    <script src="bootstrap.js?v=20261129-vector-export-23"></script>
+    <script>
+    document.getElementById('welcomeAuthMethods').addEventListener('click', event => {
+        const method = event.target.closest('button');
+        if (!method || window.goomAuthControlsReady || !window.isGoomDeviceSupported()) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.queuedWelcomeMethod = method.id;
+        document.getElementById('startupLoading').hidden = false;
+    }, true);
+    </script>
+    <script src="bootstrap.js?v=20261130-auth-symbols-24"></script>
 </body>
 </html>

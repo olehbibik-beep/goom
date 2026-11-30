@@ -36,7 +36,12 @@ function recordSharedSymbol(device,size=Number(document.getElementById('deviceSi
 function snapshotPlanDevice(device){
     const ownerApplication=device.ownerApplication||APP_PRODUCT;
     const snapshot={...device,ownerApplication};
-    if(isOwnPlanEntity(device)&&device.type!=='textNode')snapshot.portableSymbol=recordSharedSymbol(device);
+    if (isOwnPlanEntity(device)) {
+        // Store the current artwork for other editors. Our live palette controls the same device when reopened here.
+        if (window.goomDrawingSymbols && getCadSymbolSpec(device.type)) snapshot.cadSymbol = true;
+        else delete snapshot.cadSymbol;
+        if (device.type !== 'textNode') snapshot.portableSymbol = recordSharedSymbol(snapshot);
+    }
     return snapshot;
 }
 async function prepareSharedProject(data){
@@ -76,12 +81,14 @@ function drawForeignPlanDevice(context,device,skipLabels=false){
 
 function sanitizeForeignLegends(legends){return Array.isArray(legends)?legends.slice(0,8).filter(l=>l&&GOOM_APPLICATIONS.has(l.ownerApplication)&&Number.isFinite(l.x)&&Number.isFinite(l.y)&&Array.isArray(l.entries)).map(l=>({...l,entries:l.entries.slice(0,100).filter(e=>e&&typeof e.type==='string'&&typeof e.label==='string').map(e=>({...e,label:e.label.slice(0,160)}))})):[];}
 const floorLegendSymbolKey = ({type, cadSymbol}) => cadSymbol === true ? 'cad:' + type : type;
-function floorLegendSymbols(floor, application, drawing = false) {
+function floorLegendSymbols(floor, application, drawing = Boolean(window.goomDrawingSymbols)) {
     const symbols = new Map();
     for (const device of floor.devices || []) {
         if ((device.ownerApplication || APP_PRODUCT) !== application
             || ['textNode', 'deactivated', 'trunkJunction'].includes(device.type)) continue;
-        const symbol = drawing && getCadSymbolSpec(device.type) ? {...device, cadSymbol:true} : device;
+        const savedCad = device.cadSymbol === true;
+        const cad = application === APP_PRODUCT ? Boolean(drawing && getCadSymbolSpec(device.type)) : savedCad;
+        const symbol = cad === savedCad ? device : {...device, cadSymbol:cad};
         symbols.set(floorLegendSymbolKey(symbol), symbol);
     }
     if (floor.cables?.some(cable => cable.kind === 'trunk' && (cable.ownerApplication || APP_PRODUCT) === application)) {

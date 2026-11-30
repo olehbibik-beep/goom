@@ -1,6 +1,6 @@
 (() => {
     // Change this version whenever publishing application files together.
-    const version = "20261129-vector-export-23";
+    const version = "20261130-auth-symbols-24";
     let started = false;
     let pdfLoading = null;
     let pdfAttempt = 0;
@@ -23,13 +23,14 @@
         }
         return pdfLoading;
     };
-    function loadScript(src) {
+    function loadScript(src, ordered = false) {
         return new Promise((resolve, reject) => {
             const script = document.createElement('script');
             const timer = setTimeout(() => {
                 script.remove();
                 reject(new Error(tr('Не удалось загрузить приложение. Обновите страницу и попробуйте снова.')));
             }, 12000);
+            script.async = !ordered;
             script.src = src;
             script.onload = () => { clearTimeout(timer); resolve(); };
             script.onerror = () => { clearTimeout(timer); reject(new Error(tr('Не удалось загрузить приложение. Обновите страницу и попробуйте снова.'))); };
@@ -55,11 +56,21 @@
                 ] : [])
             ].map(promise => promise.catch(error => console.warn('Библиотека импорта/экспорта недоступна:', error)));
             window.planLibrariesReady = Promise.all(libraries);
-            for (const name of ['modal-ui', 'busy-ui', 'sk-catalog', 'config', 'editor-polish', 'sk-runtime', 'map-vector-tiles', 'map-buildings', 'shared-symbols', 'shared-project', 'infrastructure-tools', 'state', 'project-legend', 'engine', 'storage', 'dialogs', 'cable-crossings', 'render', 'map-contours', 'plan-renderer', 'plan-geometry', 'render-performance', 'mobile-viewer', 'editor-interactions', 'editor-session', 'building-overview', 'svg-context', 'dxf-context', 'plan-export', 'app', 'drawing-files', 'satellite-map', 'photo-plan', 'experience-i18n', 'guide-steps', 'onboarding', 'help-guide', 'project-readiness', 'idle-break', 'firebase-auth', 'project-activity', 'editor-usage', 'account-experience', 'account-profile', 'pro-billing', 'firebase-sync', 'cloud-capacity', 'cad-symbols', 'icon-editor', 'toolbar-menus', 'select-controls', 'tablet-tools', 'feedback', 'welcome-intro']) {
-                if (name === 'state' && window.goomProduct === 'CCTV') await loadScript(`cctv.js?v=${version}`);
-                if(name==='icon-editor')await window.skAssetsReady;
-                await loadScript(`${name}.js?v=${version}`);
+            const scripts = ['modal-ui', 'busy-ui', 'sk-catalog', 'config', 'editor-polish', 'sk-runtime', 'map-vector-tiles', 'map-buildings', 'shared-symbols', 'shared-project', 'infrastructure-tools', 'state', 'project-legend', 'engine', 'storage', 'dialogs', 'cable-crossings', 'render', 'map-contours', 'plan-renderer', 'plan-geometry', 'render-performance', 'mobile-viewer', 'editor-interactions', 'editor-session', 'building-overview', 'svg-context', 'dxf-context', 'plan-export', 'app', 'drawing-files', 'satellite-map', 'photo-plan', 'experience-i18n', 'guide-steps', 'onboarding', 'help-guide', 'project-readiness', 'idle-break', 'firebase-auth', 'project-activity', 'editor-usage', 'account-experience', 'account-profile', 'pro-billing', 'firebase-sync', 'cloud-capacity', 'cad-symbols', 'icon-editor', 'toolbar-menus', 'select-controls', 'tablet-tools', 'feedback', 'welcome-intro'];
+            if (window.goomProduct === 'CCTV') scripts.splice(scripts.indexOf('state'), 0, 'cctv');
+            const loadEditorScripts = names => Promise.all(names.map(name => loadScript(`${name}.js?v=${version}`, true)));
+            const iconEditor = scripts.indexOf('icon-editor');
+            // Ordered classic scripts fetch in parallel without changing dependency order.
+            await loadEditorScripts(scripts.slice(0, iconEditor));
+            window.goomAuthControlsReady = true;
+            if (window.queuedWelcomeMethod) {
+                const method = window.queuedWelcomeMethod;
+                delete window.queuedWelcomeMethod;
+                startup.hidden = true;
+                document.getElementById(method)?.click();
             }
+            await (window.epsAssetsReady || window.skAssetsReady);
+            await loadEditorScripts(scripts.slice(iconEditor));
             const editorReady = firstSession.then(() => Promise.all([window.localProjectStartup, window.initialEditorResume]));
             await withFirebaseTimeout(FIREBASE_CONFIG.apiKey ? editorReady : window.localProjectStartup).catch(() => {});
             await new Promise(requestAnimationFrame);

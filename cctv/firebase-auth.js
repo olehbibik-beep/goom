@@ -31,8 +31,9 @@ const GOOGLE_SIGNIN_HTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fi
 function updateGoogleSignInButton(user, message = '', checking = false) {
     const signInButton = document.getElementById('btnGoogleSignIn');
     if (!signInButton) return;
-    signInButton.hidden = Boolean(user);
-    signInButton.style.display = user ? 'none' : 'flex';
+    const chooser = document.getElementById('welcomeAuthChooser');
+    chooser.hidden = Boolean(user);
+    if (user) chooser.open = false;
     signInButton.disabled = checking;
     signInButton.innerHTML = GOOGLE_SIGNIN_HTML;
     if (checking && !endAuthBusy) endAuthBusy = window.startGoomBusy(document.getElementById('welcomeModal'));
@@ -64,7 +65,8 @@ function publishFirebaseSession(user, message = '') {
     updateGoogleSignInButton(user, message);
     if (!user) {
         document.getElementById('cloudProjectsModal').style.display = 'none';
-        showWelcomeScreen();
+        // A late signed-out result must not discard an e-mail form the visitor already opened.
+        if (document.getElementById('welcomeModal').dataset.step !== 'email') showWelcomeScreen();
     }
     document.dispatchEvent(new CustomEvent('goom-auth-state-changed', { detail: { user } }));
 }
@@ -199,7 +201,7 @@ if (btnGoogleSignIn) {
     btnGoogleSignIn.addEventListener('click', async event => {
         const button = event.currentTarget;
         button.disabled = true;
-        button.textContent = tr('Вход выполняется...');
+        const finish = window.startGoomBusy(document.getElementById('welcomeModal'));
         try {
             if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
                 throw new Error(tr('Для входа через Google нужен HTTPS или localhost. Откройте {0}', 'https://cctv.five.surf/'));
@@ -220,13 +222,14 @@ if (btnGoogleSignIn) {
                 showAppAlert(guidance, tr('Не удалось войти через Google'));
             }
         } finally {
+            finish();
             button.disabled = false;
             if (!pendingAuthCheck) updateGoogleSignInButton(window.getFirebaseUser(), document.getElementById('googleAuthMessage').textContent);
         }
     });
 }
 
-updateGoogleSignInButton(null, '', true);
+updateGoogleSignInButton(null);
 
 const btnGoogleSignOut = document.getElementById('btnGoogleSignOut');
 if (btnGoogleSignOut) {
@@ -297,6 +300,7 @@ document.getElementById('emailAuthForm').addEventListener('submit', async event 
     if (register && accountType === 'company' && !window.isValidCompanyIco(ico)) {
         feedback.textContent = tr('Zadejte platné osmimístné IČO.'); feedback.hidden = false; return;
     }
+    const finish = window.startGoomBusy(document.getElementById('welcomeModal'));
     submit.disabled = true;
     let accountCreated = false;
     try {
@@ -326,6 +330,7 @@ document.getElementById('emailAuthForm').addEventListener('submit', async event 
             showAppAlert(tr('Účet je založen, ale údaje se nepodařilo uložit. Doplňte je v nastavení účtu.'));
         } else { feedback.textContent = emailAuthError(error); feedback.hidden = false; }
     } finally {
+        finish();
         window.pendingAccountRegistration = null;
         submit.disabled = false;
     }

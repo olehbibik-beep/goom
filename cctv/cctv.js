@@ -1,4 +1,5 @@
-let cameraPlacementOptions = { megapixels: 4, lensId: '2.8' };
+const cameraPlacementOptions = new Map();
+const defaultCameraPlacement = type => ({megapixels:4,lensId:type === 'cctv_ptz' ? '' : '2.8'});
 
 function readCameraFields(prefix) {
     const resolution = Number(document.getElementById(`${prefix}Resolution`).value);
@@ -18,8 +19,7 @@ function setCameraEditFields(device) {
 
 (() => {
     const tools = document.getElementById('deviceSetTools');
-    const presetTools = document.getElementById('cameraPresetTools');
-    const picker = document.getElementById('btnCameraPicker');
+    const divider = tools.querySelector('.menu-divider');
     for (const [type, label] of Object.entries(CCTV_DEVICE_LABELS)) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -27,8 +27,11 @@ function setCameraEditFields(device) {
         button.dataset.type = type;
         button.title = label;
         button.setAttribute('aria-label', label);
-        if (Object.hasOwn(CCTV_CAMERAS, type)) presetTools.append(button);
-        else tools.insertBefore(button, picker);
+        if (Object.hasOwn(CCTV_CAMERAS, type)) {
+            button.setAttribute('aria-haspopup','dialog');
+            button.setAttribute('aria-controls','cameraSettingsModal');
+        }
+        tools.insertBefore(button, divider);
     }
 
     for (const prefix of ['newCamera', 'editCamera']) {
@@ -47,9 +50,7 @@ function setCameraEditFields(device) {
     const cards = [...form.querySelectorAll('[data-camera-type]')];
     const lensInput = document.getElementById('newCameraLens');
     const summary = document.getElementById('cameraLensSummary');
-    const defaultLens = type => type === 'cctv_ptz' ? '' : '2.8';
-    let lastType = 'cctv_bullet';
-    let cameraType = lastType;
+    let cameraButton;
 
     function syncCameraOptions() {
         form.querySelectorAll('.camera-options input').forEach(input => {
@@ -84,48 +85,35 @@ function setCameraEditFields(device) {
     }
 
     function updateSummary() {
+        if (!cameraButton) return;
+        document.getElementById('cameraPickerTitle').textContent = window.goomUI(
+            'Nastavení kamery', 'Camera settings', 'Kameraeinstellungen', 'Настройки камеры', 'Ustawienia kamery'
+        );
         const lens = getCameraLens(lensInput.value);
-        const angle = getCameraLensAngle(cameraType, lensInput.value);
+        const angle = getCameraLensAngle(cameraButton.dataset.type, lensInput.value);
         const angleText = tr('Zorný úhel na výkresu: {0}°', angle);
         summary.textContent = lens ? `${angleText}\n${tr('Katalogové dosahy při 4 MP: {0} m', lens.ranges.join(' / '))}` : angleText;
     }
 
-    function selectType(type) {
-        cameraType = type;
-        cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.cameraType === type)));
-        updateSummary();
-    }
-
     function closePicker() {
         modal.style.display = 'none';
-        picker.focus();
+        cameraButton?.focus();
+        cameraButton = null;
     }
 
-    picker.addEventListener('click', () => {
-        const available = cards.filter(card => {
-            const presetButton = presetTools.querySelector(`[data-type="${card.dataset.cameraType}"]`);
-            card.hidden = presetButton.hidden;
-            return !card.hidden;
-        });
-        const card = available.find(item => item.dataset.cameraType === lastType) ?? available[0];
-        if (!card) return;
-        const type = card.dataset.cameraType;
-        document.getElementById('newCameraResolution').value = String(cameraPlacementOptions.megapixels);
-        lensInput.value = type === lastType ? cameraPlacementOptions.lensId : defaultLens(type);
-        selectType(type);
+    window.openCameraPlacement = button => {
+        cameraButton = button;
+        const type = button.dataset.type;
+        const {megapixels,lensId} = cameraPlacementOptions.get(type) || defaultCameraPlacement(type);
+        for (const card of cards) card.hidden = card.dataset.cameraType !== type;
+        document.getElementById('newCameraResolution').value = String(megapixels);
+        lensInput.value = lensId;
+        updateSummary();
         syncCameraOptions();
         window.refreshGoomSelects?.();
         modal.style.display = 'flex';
-        card.focus();
-    });
-
-    cards.forEach(card => card.addEventListener('click', () => {
-        const type = card.dataset.cameraType;
-        if (lensInput.value === defaultLens(cameraType)) lensInput.value = defaultLens(type);
-        selectType(type);
-        syncCameraOptions();
-        window.refreshGoomSelects?.();
-    }));
+        form.querySelector('input:checked')?.focus();
+    };
     lensInput.addEventListener('change', updateSummary);
     window.addEventListener('goom-language-changed', updateSummary);
     document.getElementById('btnCameraSettingsCancel').addEventListener('click', closePicker);
@@ -140,15 +128,9 @@ function setCameraEditFields(device) {
     });
     form.addEventListener('submit', event => {
         event.preventDefault();
-        if (presetTools.querySelector(`[data-type="${cameraType}"]`).hidden) return;
-        cameraPlacementOptions = readCameraFields('newCamera');
-        lastType = cameraType;
-        selectedTool = cameraType;
-        window.tabletPanMode = false;
-        stopDeviceRotation();
-        activeDeviceIds.clear();
-        document.querySelectorAll('#deviceSelector .device-btn.active').forEach(button => button.classList.remove('active'));
-        picker.classList.add('active');
+        if (!cameraButton || cameraButton.hidden) return;
+        cameraPlacementOptions.set(cameraButton.dataset.type, readCameraFields('newCamera'));
+        selectPlanTool(cameraButton);
         closePicker();
         requestRedraw();
     });

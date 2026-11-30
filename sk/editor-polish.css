@@ -54,7 +54,6 @@
     #btnAccountCloudProjects, #onboardingNext):hover:not(:disabled) { background:var(--program-accent-light) !important; }
 #feedbackForm label[hidden] { display:none; }
 #feedbackDialog[aria-busy="true"] { min-height:240px; }
-#feedbackDialog > .goom-busy-whale { background:#1b1c1ed1; border-radius:inherit; }
 
 @media(min-width:701px) and (max-height:620px){
  #welcomeModal .welcome-card{height:calc(100dvh - 32px)!important;min-height:0!important}
@@ -101,8 +100,23 @@
 #drawingImportLabel { font-size: clamp(10px, 1.2vw, 13px); white-space: normal; }
 
 
-body > .goom-busy-whale { z-index: 10009; background: #0c11163d; pointer-events: auto; }
-#canvasContainer > .goom-busy-whale { z-index: 30; }
+.startup-loading,
+body > .goom-busy-whale,
+dialog > .goom-busy-whale { position:fixed; inset:0; z-index:1000002; background:#080c10bd; border-radius:0; }
+.goom-busy-whale[data-blocking] { pointer-events:auto; }
+dialog:has(> .goom-busy-whale)::backdrop { background:#080c10bd; }
+#welcomeModal .welcome-auth-chooser { width:100%; }
+#btnWelcomeAuth {
+    display:flex; align-items:center; justify-content:center; min-height:42px;
+    padding:9px 16px; border-radius:7px; font-weight:750; cursor:pointer;
+    color:#121619; background:var(--program-accent-strong, #92c952);
+    list-style:none;
+}
+#btnWelcomeAuth::-webkit-details-marker { display:none; }
+#btnWelcomeAuth:hover { filter:brightness(1.08); }
+#btnWelcomeAuth:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+#welcomeAuthMethods { padding-top:10px; }
+#welcomeAuthChooser[open] #btnWelcomeAuth { filter:brightness(.94); }
 body:has(> #startupLoading:not([hidden])) .goom-busy-whale { display:none; }
 #cloudProjectsModal { justify-content: center; }
 #cloudProjectsModal .cloud-projects-content { flex: 0 1 auto; min-width: 0; width: min(620px, 100%); max-width: 100%; margin: auto; overflow-wrap: anywhere; }

@@ -7,8 +7,7 @@
         const body = document.body;
         const active = [...scopes.keys()].filter(node => node.isConnected);
         const topDialog = active.findLast(node => node.matches('dialog[open]'));
-        const scope = topDialog || (scopes.has(body) ? body : active.at(-1));
-        if (!scope) {
+        if (!active.length) {
             whale?.remove();
             return;
         }
@@ -19,6 +18,8 @@
             whale.setAttribute('aria-label',tr('Zpracování…'));
             whale.innerHTML='<span class="busy-whale-mark"><img src="Logo.png" alt=""></span>';
         }
+        const scope = topDialog || body;
+        whale.toggleAttribute('data-blocking', scopes.has(body) || active.some(node => node.id === 'welcomeModal'));
         if (whale.parentElement !== scope) scope.append(whale);
     }
 
