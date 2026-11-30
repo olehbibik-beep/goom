@@ -469,16 +469,16 @@ function drawFloorData(ctx, floor, skipSelection = false, theme = getPlanTheme(f
                 if (d1.type === 'textNode') arrowEnd = true; if (d2.type === 'textNode') arrowStart = true;
                 drawDirectLeaderLine(ctx, d1.x, d1.y, d2.x, d2.y, color, lineWidth, arrowStart, arrowEnd);
             } else {
-                const trunkStyle=getTrunkRouteStyle(c);
-                const color=c.kind==='trunk'?trunkStyle.color:(!isOwnPlanEntity(c)&&c.routeColor)||cableRouteColor(d1,d2);
-                const routeWidth=c.kind==='trunk'?trunkStyle.width:4;
+                const isTrunk=c.kind==='trunk';
+                const trunkStyle=isTrunk?getTrunkRouteStyle(c):null;
+                const color=trunkStyle?.color??((!isOwnPlanEntity(c)&&c.routeColor)||cableRouteColor(d1,d2));
+                const routeWidth=trunkStyle?.width??4;
                 const lineWidth=isExporting||skipSelection?routeWidth:Math.max(routeWidth,2/Math.max(.01,scale));
                 const points=cablePaint.byCableId.get(c.id);
                 const animate=animatedRoutes>0&&points?.length>1&&(
                     selectedTool==='cableTool'||activeDeviceIds.has(d1.id)||activeDeviceIds.has(d2.id)||
                     draggedHandle?.cable===c||activeTrunkEdit?.floor===floor&&activeTrunkEdit.edges.has(c.id));
                 if(animate)animatedRoutes--;
-                const isTrunk=c.kind==='trunk';
                 drawCableRoute(ctx,points,color,lineWidth,
                     isTrunk&&d1.type==='trunkJunction'&&d2.type==='trunkJunction',animate);
                 if (isOwnPlanEntity(c) && c.kind!=='trunk' && !isExporting && !skipSelection && (selectedTool === 'cableTool' || activeDeviceIds.has(d1.id) || activeDeviceIds.has(d2.id) || (draggedHandle && draggedHandle.cable === c))) {

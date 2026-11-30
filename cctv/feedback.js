@@ -4,7 +4,7 @@
     const message = document.getElementById('feedbackMessage');
     const status = document.getElementById('feedbackStatus');
     const send = document.getElementById('btnFeedbackSend');
-    const close = document.getElementById('btnFeedbackClose');
+    const intro = document.getElementById('feedbackIntro');
     const label = form.querySelector('label[for=feedbackMessage]');
     const retry = document.createElement('button');
     retry.type = 'button';
@@ -15,6 +15,15 @@
 
     let uid, revision = 0, state, operation, endCheck, endSend;
     let failed = false;
+    let pressedOutside = false;
+    const drafts = new Map();
+    const draftKey = account => `goom-feedback-draft:${APP_PRODUCT}:${account}`;
+    const writeIntro = () => {
+        intro.textContent = window.goomUI('Napište přímo vývojářům GooM.', 'Write directly to the GooM developers.',
+            'Schreiben Sie direkt an das GooM-Entwicklungsteam.', 'Напишите напрямую разработчикам GooM.', 'Napisz bezpośrednio do twórców GooM.');
+    };
+    writeIntro();
+    window.addEventListener('goom-language-changed',writeIntro);
     const canSend = user => Boolean(user?.email && user.emailVerified);
     const submitted = () => state?.submittedToday === true || state?.canSubmit === false;
     const today = () => window.goomUI(
@@ -36,11 +45,20 @@
         const blocked = submitted();
         message.hidden = label.hidden = send.hidden = blocked || Boolean(endCheck) || failed;
         message.disabled = send.disabled = Boolean(endCheck || endSend) || !enabled || blocked;
-        close.disabled = Boolean(endSend);
         retry.hidden = !failed;
         retry.textContent = tr('Obnovit údaje');
         if (!enabled) show(tr('Pro odeslání zprávy se přihlaste s ověřeným e-mailem.'), true);
         else if (blocked) show(today());
+    }
+
+    function saveDraft(text) {
+        if (!uid) return;
+        if (text) drafts.set(uid,text);
+        else drafts.delete(uid);
+        try {
+            if (text) sessionStorage.setItem(draftKey(uid),text);
+            else sessionStorage.removeItem(draftKey(uid));
+        } catch { /* The open editor still keeps the draft in memory. */ }
     }
 
     function resetAccount(user) {
@@ -53,6 +71,10 @@
         state = operation = undefined;
         failed = false;
         message.value = '';
+        if (uid) {
+            try { message.value = sessionStorage.getItem(draftKey(uid)) || drafts.get(uid) || ''; }
+            catch { message.value = drafts.get(uid) || ''; }
+        }
     }
 
     async function check() {
@@ -85,7 +107,16 @@
         dialog.showModal();
         void check();
     });
-    close.onclick = () => dialog.close();
+    const outsideDialog = event => {
+        if (event.target !== dialog) return false;
+        const bounds = dialog.getBoundingClientRect();
+        return event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom;
+    };
+    dialog.addEventListener('pointerdown', event => { pressedOutside = outsideDialog(event); });
+    dialog.addEventListener('click', event => {
+        if (pressedOutside && outsideDialog(event) && !endSend) dialog.close();
+        pressedOutside = false;
+    });
     retry.onclick = () => void check();
     dialog.addEventListener('close', () => {
         if (dialog.open) return;
@@ -94,9 +125,15 @@
         endSend?.();
         endCheck = endSend = undefined;
     });
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.isComposing || !dialog.open) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!endSend) dialog.close();
+    }, true);
     dialog.addEventListener('cancel', event => { if (endSend) event.preventDefault(); });
     dialog.addEventListener('keydown', event => event.stopPropagation());
-    message.oninput = () => show('');
+    message.oninput = () => { saveDraft(message.value); show(''); };
     document.addEventListener('goom-account-changed', () => { if (dialog.open) void check(); });
 
     form.addEventListener('submit', async event => {
@@ -118,6 +155,7 @@
             if (generation !== revision || window.getFirebaseUser()?.uid !== user.uid) return;
             state = result;
             message.value = '';
+            saveDraft('');
             operation = undefined;
             show(today());
         } catch {

@@ -455,11 +455,11 @@
 
 
     </style>
-    <link rel="stylesheet" href="ui-theme.css?v=20261130-menu-account-27">
+    <link rel="stylesheet" href="ui-theme.css?v=20261130-route-feedback-28">
 <link rel="stylesheet" href="editor-experience.css?v=20261125-drawing-15">
 <link rel="stylesheet" href="sk-theme.css?v=20261125-drawing-15">
 <script src="silent-video.js?v=20261125-drawing-15"></script>
-<link rel="stylesheet" href="editor-polish.css?v=20261130-menu-account-27">
+<link rel="stylesheet" href="editor-polish.css?v=20261130-route-feedback-28">
 <link rel="canonical" href="https://goom.cz/sk/">
 </head>
 <body>
@@ -808,8 +808,8 @@
             </div>
     </aside>
 
-    <div id="mainMenuModal" class="modal">
-        <div class="modal-content main-menu-content">
+    <div id="mainMenuModal" class="modal" role="dialog" aria-modal="true" aria-label="Nabídka">
+        <div class="modal-content main-menu-content" data-simple-dialog>
             <div class="main-menu-layout">
                 <div class="main-menu-brand">
                     <button type="button" id="btnOpenFeedback" class="main-menu-feedback" aria-haspopup="dialog" title="Zpětná vazba">
@@ -1008,13 +1008,13 @@
         </div>
     </div>
 
-    <dialog id="feedbackDialog" class="app-dialog-card" aria-labelledby="feedbackTitle">
+    <dialog id="feedbackDialog" class="app-dialog-card" data-simple-dialog aria-labelledby="feedbackTitle" aria-describedby="feedbackIntro">
         <form id="feedbackForm">
-            <header class="feedback-heading">
-                <button id="btnFeedbackClose" type="button" class="icon-editor-close" aria-label="Zavřít">×</button>
-                <h2 id="feedbackTitle" class="app-dialog-title">Zpětná vazba</h2>
+            <header class="feedback-heading" id="feedbackReply">
+                <h2 id="feedbackTitle" data-user-content>GooM Team</h2>
+                <p id="feedbackIntro" data-user-content>Napište přímo vývojářům GooM.</p>
+                <a id="feedbackEmail" href="mailto:support@goom.cz" data-user-content>support@goom.cz</a>
             </header>
-            <p class="feedback-reply" id="feedbackReply"><span data-user-content>Team GooM</span> · <a id="feedbackEmail" href="mailto:support@goom.cz" data-user-content>support@goom.cz</a></p>
             <label for="feedbackMessage">Vaše zpráva</label>
             <textarea id="feedbackMessage" class="app-dialog-input" rows="4" maxlength="800" required></textarea>
             <p id="feedbackStatus" role="status" hidden></p>
@@ -1109,6 +1109,6 @@
         document.getElementById('startupLoading').hidden = false;
     }, true);
     </script>
-    <script src="bootstrap.js?v=20261130-menu-account-27"></script>
+    <script src="bootstrap.js?v=20261130-route-feedback-28"></script>
 </body>
 </html>

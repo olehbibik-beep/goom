@@ -61,13 +61,32 @@ function nearestTrunkPoint(floor,p,allowed=null){let best=null;const nodes=new M
 function updateTrunkJunctions(floor){
  const byId=new Map(floor.devices.map(d=>[d.id,d]));for(const node of floor.devices)if(node.attachedCableId&&isOwnPlanEntity(node)){const c=floor.cables.find(c=>c.id===node.attachedCableId),a=byId.get(c?.fromId),b=byId.get(c?.toId);if(a&&b){const t=Math.max(0,Math.min(1,Number(node.attachedT)||0));node.x=a.x+(b.x-a.x)*t;node.y=a.y+(b.y-a.y)*t;}}
 }
-function getTrunkRouteStyle(cable=null){const shapes=Array.isArray(customDeviceIcons?.trunkTool)?customDeviceIcons.trunkTool:[];const source=cable&&!isOwnPlanEntity(cable)?cable.routeStyle:shapes.find(s=>s&&(s.routeWidth||s.routeColor));return{color:/^#[a-f0-9]{6}$/i.test(source?.routeColor||source?.color)?source.routeColor||source.color:'#38bdf8',width:Math.max(2,Math.min(24,Number(source?.routeWidth??source?.width)||8.5))};}
+function normalizeTrunkRouteStyle(style) {
+    const color = style?.routeColor || style?.color;
+    return {
+        color: /^#[a-f0-9]{6}$/i.test(color) ? color : '#38bdf8',
+        width: Math.max(2, Math.min(24, Number(style?.routeWidth ?? style?.width) || 8.5))
+    };
+}
+function trunkRouteStyleFromShapes(shapes) {
+    const shape = Array.isArray(shapes) ? shapes.find(item => item && (item.routeColor || item.routeWidth)) : null;
+    return normalizeTrunkRouteStyle({color:shape?.routeColor, width:shape?.routeWidth});
+}
+function getTrunkRouteStyle(cable = null) {
+    if (cable && !isOwnPlanEntity(cable)) return normalizeTrunkRouteStyle(cable.routeStyle);
+    return trunkRouteStyleFromShapes(window.goomDrawingSymbols ? [] : customDeviceIcons?.trunkTool);
+}
+function trunkRouteSwatch(style) {
+    const {color,width} = style;
+    return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" fill="none" stroke="${color}" stroke-width="${Math.max(1,width / 2.5)}" stroke-linecap="round"/></svg>`;
+}
 function drawInfrastructureDevice(context,device,baseSize,options={}){
- const size=(baseSize||16)/14;context.save();context.translate(device.x,device.y);context.strokeStyle=/^#[a-f0-9]{6}$/i.test(options.routeStyle?.color)?options.routeStyle.color:'#38bdf8';context.fillStyle=context.strokeStyle;context.lineWidth=2*size;context.beginPath();
+ const route = device.type === 'trunkTool' ? (options.routeStyle ? normalizeTrunkRouteStyle(options.routeStyle) : getTrunkRouteStyle()) : null;
+ const size=(baseSize||16)/14;context.save();context.translate(device.x,device.y);context.strokeStyle=route?.color||'#38bdf8';context.fillStyle=context.strokeStyle;context.lineWidth=2*size;context.beginPath();
  if(device.type==='trunkJunction'){context.arc(0,0,5/Math.max(.01,scale),0,Math.PI*2);context.fillStyle='#fff';context.fill();context.lineWidth=1.8/Math.max(.01,scale);context.stroke();}
+ else if(route){context.moveTo(-13*size,0);context.lineTo(13*size,0);context.lineWidth=Math.max(1,route.width/2.5)*size;context.lineCap='round';context.stroke();}
  else{const shapes=!options.defaultIcon&&typeof getCustomDeviceShapes==='function'?getCustomDeviceShapes(device.type):null;context.save();context.rotate((device.rotation||0)*Math.PI/180);
   if(shapes?.length){context.scale(.1*size,.1*size);context.translate(-200,-200);for(const shape of shapes)drawEditorShape(context,shape);}
-  else if(device.type==='trunkTool'){context.beginPath();context.moveTo(-13*size,0);context.lineTo(13*size,0);context.lineWidth=(options.routeStyle?.width?Math.min(10,Math.max(2,options.routeStyle.width)):5)*size;context.stroke();context.lineWidth=1.5*size;for(const x of [-6,6]){context.beginPath();context.moveTo(x*size,-6*size);context.lineTo(x*size,6*size);context.stroke();}}
   else{context.arc(0,0,11*size,0,Math.PI*2);context.stroke();context.beginPath();context.moveTo(-6*size,6*size);context.lineTo(6*size,-6*size);context.moveTo(0,-6*size);context.lineTo(6*size,-6*size);context.lineTo(6*size,0);context.stroke();}context.restore();
   if(!options.skipLabels){if(device.targetFloorName){context.font=10*size+'px sans-serif';context.textAlign='center';context.fillText(device.targetFloorName,0,23*size);}if(device.manualName){context.font=10*size+'px sans-serif';context.textAlign='center';context.fillText(device.manualName,0,(device.targetFloorName?37:23)*size);}}
  }context.restore();

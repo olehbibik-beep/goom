@@ -75,10 +75,14 @@
     reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) contentAnimation?.cancel(); });
 })();
 
-// Every editor dialog shares the same left close button and right aligned title.
+// Standard editor dialogs share the same left close button and right aligned title.
 (() => {
+    const projectMenu = document.getElementById('mainMenuModal');
+    const labelProjectMenu = () => projectMenu.setAttribute('aria-label',tr('Nabídka'));
+    labelProjectMenu();
+    window.addEventListener('goom-language-changed',labelProjectMenu);
     function normalize(){
-        document.querySelectorAll('.modal-content:not(.welcome-card),.app-dialog-card').forEach(card=>{
+        document.querySelectorAll('.modal-content:not(.welcome-card,[data-simple-dialog]),.app-dialog-card:not([data-simple-dialog])').forEach(card=>{
             if(card.dataset.dialogStyled)return;const root=card.closest('.modal,.app-dialog-backdrop,dialog');if(!root)return;card.dataset.dialogStyled='true';
             let title=card.querySelector('.modal-title,h2,.app-dialog-title');
             if(!title){title=document.createElement('h2');title.textContent=tr('Nabídka');card.prepend(title);}

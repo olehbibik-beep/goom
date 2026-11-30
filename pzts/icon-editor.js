@@ -185,6 +185,10 @@ function refreshCustomDeviceIcons(toolbarIcons = typeof getActiveToolbarMenu ===
     iconEditorDeviceTypes.forEach(([type]) => {
         const button = document.querySelector(`#deviceSelector .device-btn[data-type="${type}"]`);
         if (!button) return;
+        if (type === 'trunkTool') {
+            button.innerHTML = trunkRouteSwatch(trunkRouteStyleFromShapes(toolbarIcons.trunkTool));
+            return;
+        }
         const dataUrl = getCustomDeviceIconDataUrl(type, toolbarIcons);
         button.innerHTML = dataUrl
             ? `<img src="${dataUrl}" alt="" style="width:24px;height:24px;object-fit:contain;">`
@@ -680,10 +684,47 @@ iconShapeScrollButtons.forEach(button => button.addEventListener('click', () => 
 iconShapeList.addEventListener('scroll', updateIconShapeScroll, { passive: true });
 new ResizeObserver(updateIconShapeScroll).observe(iconShapeList);
 
-// The same tool behavior is used by every palette; artwork and line style are editable.
+// Set the actual route style and use it for the live sample.
 (() => {
- const field=document.createElement('fieldset');field.id='trunkLineProperties';field.hidden=true;field.className='icon-editor-route-properties';field.innerHTML='<legend></legend><label><span id="trunkLineColorLabel"></span><input id="trunkLineColor" type="color" value="#38bdf8"></label><label><span id="trunkLineWidthLabel"></span><input id="trunkLineWidth" type="number" min="2" max="24" step="0.5" value="8.5"></label>';document.getElementById('iconEditorColorPalette').parentElement.append(field);
- window.refreshTrunkStyleEditor=()=>{field.hidden=iconEditorTarget.value!=='trunkTool';if(field.hidden)return;const ui=window.goomUI;field.querySelector('legend').textContent=ui('Vzhled hlavní trasy','Main-route appearance','Darstellung der Haupttrasse','Вид магистрали','Wygląd trasy głównej');document.getElementById('trunkLineColorLabel').textContent=ui('Barva čáry','Line colour','Linienfarbe','Цвет линии','Kolor linii');document.getElementById('trunkLineWidthLabel').textContent=ui('Tloušťka čáry','Line width','Linienstärke','Толщина линии','Grubość linii');const style=iconEditorShapes.find(s=>s.routeWidth||s.routeColor)||{};document.getElementById('trunkLineColor').value=style.routeColor||'#38bdf8';document.getElementById('trunkLineWidth').value=style.routeWidth||8.5;field.querySelectorAll('input').forEach(input=>input.disabled=!canChangeIcon());};
- function change(){if(!canChangeIcon()||iconEditorTarget.value!=='trunkTool')return;const color=document.getElementById('trunkLineColor').value,width=Number(document.getElementById('trunkLineWidth').value);if(!Number.isFinite(width)||width<2||width>24)return;if(!iconEditorShapes.length)iconEditorShapes.push({kind:'stockIcon',stockType:'trunkTool',x:200,y:200,size:300,color:'#38bdf8',rotation:0,stroke:6});iconEditorShapes[0].routeColor=color;iconEditorShapes[0].routeWidth=width;pushIconEditorHistory();saveIconEditorChanges();redrawIconEditor();}
- field.addEventListener('input',change);window.addEventListener('goom-language-changed',()=>window.refreshTrunkStyleEditor());
+    const layout = iconEditorModal.querySelector('.icon-editor-layout');
+    const field = document.createElement('fieldset');
+    field.id = 'trunkLineProperties';
+    field.hidden = true;
+    field.className = 'icon-editor-route-properties';
+    field.innerHTML = `<legend></legend><div class="trunk-line-preview" aria-hidden="true"></div>
+        <label><span></span><input id="trunkLineColor" type="color"></label>
+        <label><span></span><input id="trunkLineWidth" type="number" min="2" max="24" step="0.5"></label>`;
+    layout.before(field);
+    const color = field.querySelector('#trunkLineColor');
+    const width = field.querySelector('#trunkLineWidth');
+    const preview = field.querySelector('.trunk-line-preview');
+
+    window.refreshTrunkStyleEditor = () => {
+        const isTrunk = iconEditorTarget.value === 'trunkTool';
+        layout.hidden = isTrunk;
+        field.hidden = !isTrunk;
+        if (!isTrunk) return;
+        const ui = window.goomUI;
+        field.querySelector('legend').textContent = ui('Vzhled hlavní trasy','Main-route appearance','Darstellung der Haupttrasse','Вид магистрали','Wygląd trasy głównej');
+        color.previousElementSibling.textContent = ui('Barva čáry','Line colour','Linienfarbe','Цвет линии','Kolor linii');
+        width.previousElementSibling.textContent = ui('Tloušťka čáry','Line width','Linienstärke','Толщина линии','Grubość linii');
+        const style = trunkRouteStyleFromShapes(iconEditorShapes);
+        color.value = style.color;
+        width.value = style.width;
+        color.disabled = width.disabled = !canChangeIcon();
+        preview.innerHTML = trunkRouteSwatch(style);
+    };
+    field.addEventListener('input', () => {
+        if (!canChangeIcon() || field.hidden || !width.checkValidity() || !width.value) return;
+        const value = width.valueAsNumber;
+        if (!iconEditorShapes.length) iconEditorShapes.push({kind:'stockIcon',stockType:'trunkTool',x:200,y:200,size:300,color:'#38bdf8',rotation:0,stroke:6});
+        const shape = iconEditorShapes.find(item => item.routeWidth || item.routeColor) || iconEditorShapes[0];
+        shape.routeColor = color.value;
+        shape.routeWidth = value;
+        pushIconEditorHistory();
+        saveIconEditorChanges();
+        redrawIconEditor();
+    });
+    width.addEventListener('blur', () => window.refreshTrunkStyleEditor());
+    window.addEventListener('goom-language-changed', () => window.refreshTrunkStyleEditor());
 })();

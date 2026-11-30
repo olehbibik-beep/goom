@@ -5,7 +5,7 @@ function previewLockedToolbarMenu(menu){
     selectedTool = 'select';
     activeDeviceIds.clear();
     const types=new Set([...menu.deviceTypes,'floorPassage','trunkTool']);
-    toolbarMenuDeviceButtons.forEach(button=>{button.hidden=!types.has(button.dataset.type);button.innerHTML=toolbarMenuButtonContent(button.dataset.type,menu);button.classList.remove('active');});
+    toolbarMenuDeviceButtons.forEach(button=>{button.hidden=!types.has(button.dataset.type);button.innerHTML=button.dataset.type==='trunkTool'?trunkRouteSwatch(getTrunkRouteStyle()):toolbarMenuButtonContent(button.dataset.type,menu);button.classList.remove('active');});
     document.getElementById('textTools').hidden=!types.has('textNode');document.getElementById('deviceSetTools').dataset.previewLocked='true';
     const button=document.getElementById('btnCycleToolbarMenu');button.dataset.menuId=menu.id;button.classList.remove('pro-lock');button.setAttribute('data-project-locked','false');button.title=tr('Pro nástroje: pouze náhled');document.getElementById('activeToolbarMenuName').textContent=window.goomPlanLabel(menu.name);window.goomRefreshDeviceStrip?.();
     requestRedraw();
@@ -332,6 +332,7 @@ function applyToolbarMenuIcons(menu = getActiveToolbarMenu()) {
 }
 
 function toolbarMenuButtonContent(type, menu) {
+    if (type === 'trunkTool') return trunkRouteSwatch(trunkRouteStyleFromShapes(menu.icons?.trunkTool));
     const iconDataUrl = menu.icons && Object.prototype.hasOwnProperty.call(menu.icons, type)
         ? getCustomDeviceIconDataUrl(type, menu.icons)
         : null;

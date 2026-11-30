@@ -97,10 +97,6 @@ body::after {
 .main-menu-feedback:hover { color: #aadc7f; }
 #feedbackDialog { padding: 18px; }
 #feedbackDialog::backdrop { background: rgba(0,0,0,.52); }
-.feedback-heading { display: flex; align-items: center; gap: 8px; }
-.feedback-heading .app-dialog-title { margin: 0; }
-.feedback-reply { color: #c4c4cc; font-size: 13px; overflow-wrap: anywhere; }
-.feedback-reply strong { color: #fff; }
 #feedbackForm label { display: block; margin: 14px 0 6px; font-size: 13px; }
 #feedbackMessage { margin: 0; min-height: 84px; max-height: 36dvh; resize: vertical; }
 #feedbackStatus { margin: 8px 0; color: #a8db7a; font-size: 13px; }
