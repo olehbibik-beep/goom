@@ -281,28 +281,13 @@
         } catch { /* Individual votes still report a failed request and can be retried. */ }
     }
 
-    function loadScript(src) {
-        return new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = src;
-            script.onload = resolve;
-            script.onerror = () => { script.remove(); reject(Error('Sign-in unavailable')); };
-            document.head.append(script);
-        });
-    }
-
     function initAuth() {
         initializing ||= (async () => {
-            const cdn = 'https://www.gstatic.com/firebasejs/10.14.1/';
-            if (!window.firebase) await loadScript(cdn+'firebase-app-compat.js');
-            if (!window.firebase.auth) await loadScript(cdn+'firebase-auth-compat.js');
-            if (!firebase.apps.length) firebase.initializeApp(window.GOOM_REVIEW_FIREBASE_CONFIG);
-            auth = firebase.auth();
-            await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+            auth = await window.getGoomSiteAuth();
             await new Promise(resolve => auth.onAuthStateChanged(account => {
                 user = account;
                 showAdmin(false);
-                accountButton.textContent = dialog.dataset[account ? 'logout' : 'login'];
+                accountButton.hidden = Boolean(account);
                 window.renderGoomAccountBadge(document.getElementById('communityAccountIdentity'),account);
                 if (account && dialog.open) dialog.close();
                 for (const card of cards.values()) paintCard(card, null, null);
@@ -334,11 +319,7 @@
         }
     }
 
-    accountButton.addEventListener('click', async () => {
-        if (!user) { openLogin(); return; }
-        try { await auth.signOut(); }
-        catch { openLogin(); status.textContent = dialog.dataset.loginError; }
-    });
+    accountButton.addEventListener('click', openLogin);
     document.getElementById('voteClose').onclick = () => dialog.close();
     document.getElementById('voteGoogle').onclick = () => void signIn(() => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()));
     emailForm.addEventListener('submit', event => {

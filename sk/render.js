@@ -198,6 +198,26 @@ let redrawRequested = false;
 const emptyCanvasLogo = new Image();
 emptyCanvasLogo.src = 'Logo.png';
 emptyCanvasLogo.onload = () => requestRedraw();
+let emptyCanvasMark;
+
+function drawEmptyCanvasLogo() {
+    if (!emptyCanvasLogo.naturalWidth) return;
+    const width = Math.round(Math.min(166,planCanvasWidth() * .3,planCanvasHeight() * .48) * canvasPixelRatio);
+    if (width < 1) return;
+    if (emptyCanvasMark?.width !== width) {
+        const mark = document.createElement('canvas');
+        mark.width = width;
+        mark.height = Math.max(1,Math.round(width * emptyCanvasLogo.naturalHeight / emptyCanvasLogo.naturalWidth));
+        const target = mark.getContext('2d');
+        target.imageSmoothingQuality = 'high';
+        target.drawImage(emptyCanvasLogo,0,0,mark.width,mark.height);
+        emptyCanvasMark = mark;
+    }
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.drawImage(emptyCanvasMark,Math.round((canvas.width - width) / 2),Math.round((canvas.height - emptyCanvasMark.height) / 2));
+    ctx.restore();
+}
 
 function requestRedraw() {
     if (!redrawRequested) {
@@ -538,11 +558,6 @@ function redraw() {
     const floor = floors[currentFloorIndex];
     if (!floor.image && !isExporting) {
         ctx.fillStyle = "#252529"; ctx.fillRect(0, 0, planCanvasWidth(), planCanvasHeight());
-        if (emptyCanvasLogo.complete && emptyCanvasLogo.naturalWidth > 0) {
-            const logoWidth = Math.min(180, planCanvasWidth() * 0.3);
-            const logoHeight = logoWidth * emptyCanvasLogo.naturalHeight / emptyCanvasLogo.naturalWidth;
-            ctx.drawImage(emptyCanvasLogo, (planCanvasWidth() - logoWidth) / 2, (planCanvasHeight() - logoHeight) / 2, logoWidth, logoHeight);
-        }
         const spacing = 28;
         for (let x = spacing / 2; x < planCanvasWidth(); x += spacing) {
             for (let y = spacing / 2; y < planCanvasHeight(); y += spacing) {
@@ -572,7 +587,11 @@ function redraw() {
         drawFreePlanWatermark(ctx, planCanvasWidth(), planCanvasHeight(), theme, document.getElementById('appFooter').offsetHeight);
     }
     ctx.translate(offsetX, offsetY); ctx.scale(scale, scale);
-    if(!floor.image){drawDetectedWalls(ctx,floor);drawPlanGrid(ctx,floor);}
+    if (!floor.image) {
+        drawDetectedWalls(ctx,floor);
+        drawPlanGrid(ctx,floor);
+        if (!isExporting) drawEmptyCanvasLogo();
+    }
     drawPIRCoverage(ctx, floor);
 
     if ((snapGuideX !== null || snapGuideY !== null) && !isExporting && isDragging) {

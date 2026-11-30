@@ -1,6 +1,6 @@
 (() => {
     // Change this version whenever publishing application files together.
-    const version = "20261130-route-feedback-28";
+    const version = "20261130-editor-polish-29";
     let started = false;
     let pdfLoading = null;
     let pdfAttempt = 0;

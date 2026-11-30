@@ -1,24 +1,302 @@
 (() => {
- const section=document.getElementById('reviews');if(!section)return;const $=id=>document.getElementById(id),base='https://europe-west1-pztsepscctv.cloudfunctions.net/';
- const words={cs:{title:'Zkušenosti z praxe',lead:'Co vám GooM usnadnil? Napište nám.',write:'Napsat komentář',program:'Program',text:'Váš komentář',hint:'Po schválení zveřejníme komentář, vaše jméno a zaznamenaný čas práce v GooM v okamžiku odeslání.',send:'Odeslat ke schválení',signIn:'Přihlásit se do GooM',google:'Pokračovat s Google',email:'E-mail',password:'Heslo',emailSign:'Přihlásit se e-mailem',signOut:'Odhlásit se',verify:'Nejprve ověřte svůj e-mail v účtu GooM.',required:'Pro komentář se přihlaste ověřeným účtem GooM.',sent:'Děkujeme. Komentář čeká na schválení administrátorem.',empty:'Buďte první, kdo se podělí o zkušenost.',failed:'Komentáře nyní nelze načíst. Zkuste to znovu.',retry:'Znovu načíst',more:'Další komentáře',busy:'Odesíláme…',error:'Komentář se nepodařilo odeslat. Zkuste to znovu.',cooldown:'Před dalším komentářem počkejte minutu.',snapshot:'Praxe při odeslání',level:'Úroveň',hours:'h',loginError:'Přihlášení se nezdařilo. Zkontrolujte údaje a zkuste to znovu.'},en:{title:'Experience from the field',lead:'How has GooM helped you? Share your experience.',write:'Leave a comment',program:'Program',text:'Your comment',hint:'After approval, your comment, name and recorded GooM usage time at submission will be public.',send:'Submit for approval',signIn:'Sign in to GooM',google:'Continue with Google',email:'Email',password:'Password',emailSign:'Sign in with email',signOut:'Sign out',verify:'First verify your email in your GooM account.',required:'Sign in with a verified GooM account to comment.',sent:'Thank you. Your comment is awaiting administrator approval.',empty:'Be the first to share your experience.',failed:'Comments are unavailable. Please try again.',retry:'Retry',more:'More comments',busy:'Submitting…',error:'Could not submit your comment. Please try again.',cooldown:'Please wait a minute before another comment.',snapshot:'Practice at submission',level:'Level',hours:'h',loginError:'Sign-in failed. Check your details and try again.'},de:{title:'Erfahrungen aus der Praxis',lead:'Wie hilft Ihnen GooM? Teilen Sie Ihre Erfahrung.',write:'Kommentar schreiben',program:'Programm',text:'Ihr Kommentar',hint:'Nach Freigabe werden Ihr Kommentar, Name und die bei der Einsendung erfasste GooM-Nutzungszeit veröffentlicht.',send:'Zur Freigabe senden',signIn:'Bei GooM anmelden',google:'Mit Google fortfahren',email:'E-Mail',password:'Passwort',emailSign:'Mit E-Mail anmelden',signOut:'Abmelden',verify:'Bitte zuerst die E-Mail im GooM-Konto bestätigen.',required:'Zum Kommentieren mit einem bestätigten GooM-Konto anmelden.',sent:'Danke. Ihr Kommentar wartet auf die Freigabe.',empty:'Teilen Sie als Erste Ihre Erfahrung.',failed:'Kommentare sind derzeit nicht verfügbar.',retry:'Erneut laden',more:'Weitere Kommentare',busy:'Wird gesendet…',error:'Kommentar konnte nicht gesendet werden. Bitte erneut versuchen.',cooldown:'Bitte eine Minute bis zum nächsten Kommentar warten.',snapshot:'Praxis bei Einsendung',level:'Stufe',hours:'Std.',loginError:'Anmeldung fehlgeschlagen. Angaben prüfen und erneut versuchen.'},ru:{title:'Опыт из практики',lead:'Чем GooM помог вам в работе? Поделитесь впечатлениями.',write:'Оставить комментарий',program:'Программа',text:'Ваш комментарий',hint:'После одобрения опубликуем комментарий, ваше имя и учтённое время работы в GooM на момент отправки.',send:'Отправить на проверку',signIn:'Войти в GooM',google:'Продолжить с Google',email:'Электронная почта',password:'Пароль',emailSign:'Войти по почте',signOut:'Выйти',verify:'Сначала подтвердите почту в аккаунте GooM.',required:'Для комментария войдите в подтверждённый аккаунт GooM.',sent:'Спасибо! Комментарий ожидает проверки администратором.',empty:'Поделитесь опытом первым.',failed:'Не удалось загрузить комментарии. Попробуйте ещё раз.',retry:'Повторить',more:'Ещё комментарии',busy:'Отправляем…',error:'Не удалось отправить комментарий. Попробуйте ещё раз.',cooldown:'Перед следующим комментарием подождите минуту.',snapshot:'Практика на момент отправки',level:'Уровень',hours:'ч',loginError:'Не удалось войти. Проверьте данные и попробуйте снова.'}};
- for(const[lang,extra]of Object.entries({cs:{myReview:'Váš komentář',published:'Váš komentář je zveřejněn. Děkujeme!',checking:'Ověřujeme stav komentáře…',stateError:'Stav komentáře nelze načíst. Zkuste to znovu.',limited:'Komentář byl zkontrolován. Další lze odeslat nejdříve za 24 hodin.'},en:{myReview:'Your review',published:'Your review is published. Thank you!',checking:'Checking your review status…',stateError:'Could not check your review status. Please retry.',limited:'Your review has been checked. Another review is allowed after 24 hours.'},de:{myReview:'Ihr Kommentar',published:'Ihr Kommentar ist veröffentlicht. Vielen Dank!',checking:'Kommentarstatus wird geprüft…',stateError:'Kommentarstatus nicht verfügbar. Bitte erneut versuchen.',limited:'Ihr Kommentar wurde geprüft. Ein weiterer Kommentar ist nach 24 Stunden möglich.'},ru:{myReview:'Ваш отзыв',published:'Ваш отзыв опубликован. Спасибо!',checking:'Проверяем статус отзыва…',stateError:'Не удалось проверить статус отзыва. Повторите попытку.',limited:'Отзыв рассмотрен. Следующий можно отправить не раньше чем через 24 часа.'}}))Object.assign(words[lang],extra);
- words.pl=window.GOOM_REVIEWS_POLISH;
- for(const[lang,previous]of Object.entries({cs:'Předchozí komentáře',en:'Previous comments',de:'Vorherige Kommentare',ru:'Предыдущие отзывы',pl:'Poprzednie opinie'}))words[lang].previous=previous;
- const tr=key=>(words[document.documentElement.lang]||words.cs)[key];let reviewPage=0;const reviewPageSize=6;let user=null,auth=null,sdkPromise=null,authReady=false,revision=0,posting=false,items=[],next=null,loading=false,loadError=false,submission=null,statusKey='',mine=null,checkingMine=false,mineFailed=false;
- function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
- function practice(seconds){const box=node('div',undefined,'review-practice'),hours=Math.max(0,seconds)/3600,marks=[0,1,5,15,40,100,250,500,1000];let level=marks.findLastIndex(n=>hours>=n),upper=marks[level+1]||marks[level]+1000;const percent=Math.max(0,Math.min(100,(level+(hours-marks[level])/(upper-marks[level]))/(marks.length-1)*100));const caption=tr('snapshot')+' · '+new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(hours)+' '+tr('hours')+' · '+tr('level')+' '+(level+1);box.append(node('small',caption));const track=node('div',undefined,'review-practice-track');track.setAttribute('role','meter');track.setAttribute('aria-label',caption);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(Math.round(percent)));const fill=node('span');fill.style.width=percent+'%';track.append(fill);box.append(track);return box;}
- function renderList(){const cards=items.slice(reviewPage*reviewPageSize,(reviewPage+1)*reviewPageSize).map(item=>{const card=node('article',undefined,'review-card'),head=node('header'),initial=node('span',String(item.authorName||'G').split(/\s+/).filter(Boolean).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase(),'review-avatar'),identity=node('div');identity.append(node('strong',item.authorName),practice(item.activeSeconds));head.append(initial,identity);const text=node('p',item.message,'review-message'),meta=node('small',item.application==='GOOM'?'GooM':item.application,'review-program');card.append(head,text,meta);return card;});$('reviewList').replaceChildren(...cards);$('reviewListEmpty').hidden=Boolean(items.length)||loading;$('reviewListEmpty').textContent=tr(loadError?'failed':'empty');$('reviewRetry').hidden=!loadError;$('reviewPagination').setAttribute('aria-label',tr('title'));$('reviewPagination').hidden=items.length<=reviewPageSize&&!next;$('reviewPrevious').disabled=loading||reviewPage===0;$('reviewMore').disabled=loading||((reviewPage+1)*reviewPageSize>=items.length&&!next);$('reviewPrevious').setAttribute('aria-label',tr('previous'));$('reviewMore').setAttribute('aria-label',tr('more'));$('reviewRange').textContent=items.length?(reviewPage*reviewPageSize+1)+'–'+Math.min((reviewPage+1)*reviewPageSize,items.length):'';}
- function render(){section.querySelectorAll('[data-review-i18n]').forEach(n=>n.textContent=tr(n.dataset.reviewI18n));$('reviewIdentity').textContent=user?(user.displayName||user.email||'GooM'):tr('required');$('reviewSignIn').hidden=Boolean(user);$('reviewSignOut').hidden=!user;$('reviewVerify').hidden=!user||user.emailVerified;const blocked=Boolean(user?.emailVerified&&(checkingMine||mineFailed||mine&&!mine.canSubmit));$('reviewForm').hidden=blocked;$('reviewFields').disabled=posting||!user?.emailVerified||blocked;$('reviewWriteTitle').textContent=tr(blocked?'myReview':'write');$('reviewStateRetry').hidden=!mineFailed;$('reviewSubmit').textContent=tr(posting?'busy':'send');const state=checkingMine?'checking':mineFailed?'stateError':mine&&!mine.canSubmit?'today':statusKey;$('reviewStatus').textContent=state?tr(state):'';$('reviewStatus').hidden=!state;renderList();}
- function script(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('SDK unavailable'));};document.head.append(s);});}
- async function initialize(){if(sdkPromise)return sdkPromise;sdkPromise=(async()=>{if(!window.firebase?.auth){await script('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');await script('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js');}if(!firebase.apps.length)firebase.initializeApp(window.GOOM_REVIEW_FIREBASE_CONFIG);auth=firebase.auth();await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);await new Promise(resolve=>{const unsub=auth.onAuthStateChanged(value=>{user=value;window.renderGoomAccountBadge($('siteAccountIdentity'),user);revision++;authReady=true;statusKey='';submission=null;mine=null;mineFailed=false;checkingMine=Boolean(user?.emailVerified);render();if(user?.emailVerified)void checkMine();resolve();});});return auth;})().catch(e=>{sdkPromise=null;throw e;});return sdkPromise;}
- async function load(more=false){if(loading)return;if(!more)reviewPage=0;loading=true;loadError=false;renderList();try{const url=new URL(base+'goomPublicReviews');if(more&&next)url.searchParams.set('cursor',JSON.stringify(next));const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error();const data=await response.json();if(!Array.isArray(data.reviews))throw Error();const known=new Set(more?items.map(i=>i.id):[]);items=(more?items:[]).concat(data.reviews.filter(i=>typeof i.id==='string'&&typeof i.authorName==='string'&&typeof i.message==='string'&&Number.isFinite(i.activeSeconds)&&!known.has(i.id)));next=data.cursor||null;}catch{loadError=true;}finally{loading=false;renderList();}}
- async function checkMine(){if(!user?.emailVerified)return;const gen=revision,account=user;checkingMine=true;mineFailed=false;render();try{const token=await account.getIdToken();const response=await fetch(base+'goomReviews',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({data:{action:'mine'}}),signal:AbortSignal.timeout(15000)}),result=await response.json();if(!response.ok||result.error)throw Error();if(gen===revision)mine=result.data??result.result;}catch{if(gen===revision)mineFailed=true;}finally{if(gen===revision){checkingMine=false;render();}}}
- for(const[lang,text]of Object.entries({cs:'Komentář za dnešek už byl odeslán. Další můžete odeslat zítra.',en:'Your feedback for today has been sent. You can send another tomorrow.',de:'Ihr Feedback für heute wurde gesendet. Ein weiteres ist morgen möglich.',ru:'Отзыв за сегодня уже отправлен. Следующий можно отправить завтра.',pl:'Dzisiejsza opinia została już wysłana. Kolejną możesz wysłać jutro.'}))Object.assign(words[lang],{today:text,sent:text,limited:text});
- $('reviewStateRetry').onclick=()=>void checkMine();
- $('reviewForm').addEventListener('submit',async event=>{event.preventDefault();if(posting||!user?.emailVerified)return;const uid=user.uid,gen=revision,message=$('reviewMessage').value.trim(),application='GOOM';if(message.length<3)return;const key=uid+application+message;if(submission?.key!==key)submission={key,operationId:crypto.randomUUID()};posting=true;statusKey='';render();try{const token=await user.getIdToken();if(gen!==revision)return;const response=await fetch(base+'goomReviews',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({data:{action:'submit',message,application,publishConsent:true,operationId:submission.operationId}}),signal:AbortSignal.timeout(20000)}),result=await response.json();if(!response.ok||result.error)throw Object.assign(Error(),{code:result.error?.status});if(gen!==revision||user?.uid!==uid)return;$('reviewForm').reset();submission=null;mine={...(result.data??result.result),canSubmit:false};statusKey='today';}catch(error){if(gen===revision)statusKey=error.code==='RESOURCE_EXHAUSTED'?'limited':'error';}finally{posting=false;render();}});
- $('reviewSignIn').addEventListener('click',()=>{$('reviewLogin').hidden=!$('reviewLogin').hidden;if(!$('reviewLogin').hidden)void initialize().catch(()=>{statusKey='loginError';render();});});
- $('reviewGoogle').addEventListener('click',async()=>{try{await initialize();await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());$('reviewLogin').hidden=true;}catch{statusKey='loginError';render();}});
- $('reviewEmailForm').addEventListener('submit',async e=>{e.preventDefault();const password=$('reviewPassword').value;try{await initialize();await auth.signInWithEmailAndPassword($('reviewEmail').value.trim(),password);$('reviewLogin').hidden=true;}catch{statusKey='loginError';render();}finally{$('reviewPassword').value='';}});
- $('reviewSignOut').addEventListener('click',async()=>{try{await auth?.signOut();}catch{statusKey='loginError';render();}});$('reviewPrevious').onclick=()=>{if(reviewPage>0){reviewPage--;renderList();}};$('reviewMore').onclick=async()=>{const target=(reviewPage+1)*reviewPageSize;if(target>=items.length&&next)await load(true);if(target<items.length){reviewPage++;renderList();}};$('reviewRetry').onclick=()=>void load();
- new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});void initialize().catch(()=>{});render();void load();
+    const words = {
+        cs: {
+            title:"Zkušenosti z praxe",
+            lead:"Co vám GooM usnadnil? Napište nám.",
+            write:"Napsat komentář",
+            text:"Váš komentář",
+            hint:"Po schválení zveřejníme komentář, vaše jméno a zaznamenaný čas práce v GooM v okamžiku odeslání.",
+            send:"Odeslat ke schválení",
+            verify:"Nejprve ověřte svůj e-mail v účtu GooM.",
+            empty:"Buďte první, kdo se podělí o zkušenost.",
+            failed:"Komentáře nyní nelze načíst. Zkuste to znovu.",
+            retry:"Znovu načíst",
+            more:"Další komentáře",
+            busy:"Odesíláme…",
+            error:"Komentář se nepodařilo odeslat. Zkuste to znovu.",
+            snapshot:"Praxe při odeslání",
+            level:"Úroveň",
+            hours:"h",
+            myReview:"Váš komentář",
+            checking:"Ověřujeme stav komentáře…",
+            stateError:"Stav komentáře nelze načíst. Zkuste to znovu.",
+            previous:"Předchozí komentáře",
+            today:"Komentář za dnešek už byl odeslán. Další můžete odeslat zítra.",
+            publicLead:"Zkušenosti uživatelů s editory GooM."
+        },
+        en: {
+            title:"Experience from the field",
+            lead:"How has GooM helped you? Share your experience.",
+            write:"Leave a comment",
+            text:"Your comment",
+            hint:"After approval, your comment, name and recorded GooM usage time at submission will be public.",
+            send:"Submit for approval",
+            verify:"First verify your email in your GooM account.",
+            empty:"Be the first to share your experience.",
+            failed:"Comments are unavailable. Please try again.",
+            retry:"Retry",
+            more:"More comments",
+            busy:"Submitting…",
+            error:"Could not submit your comment. Please try again.",
+            snapshot:"Practice at submission",
+            level:"Level",
+            hours:"h",
+            myReview:"Your review",
+            checking:"Checking your review status…",
+            stateError:"Could not check your review status. Please retry.",
+            previous:"Previous comments",
+            today:"Your feedback for today has been sent. You can send another tomorrow.",
+            publicLead:"What users say about the GooM editors."
+        },
+        de: {
+            title:"Erfahrungen aus der Praxis",
+            lead:"Wie hilft Ihnen GooM? Teilen Sie Ihre Erfahrung.",
+            write:"Kommentar schreiben",
+            text:"Ihr Kommentar",
+            hint:"Nach Freigabe werden Ihr Kommentar, Name und die bei der Einsendung erfasste GooM-Nutzungszeit veröffentlicht.",
+            send:"Zur Freigabe senden",
+            verify:"Bitte zuerst die E-Mail im GooM-Konto bestätigen.",
+            empty:"Teilen Sie als Erste Ihre Erfahrung.",
+            failed:"Kommentare sind derzeit nicht verfügbar.",
+            retry:"Erneut laden",
+            more:"Weitere Kommentare",
+            busy:"Wird gesendet…",
+            error:"Kommentar konnte nicht gesendet werden. Bitte erneut versuchen.",
+            snapshot:"Praxis bei Einsendung",
+            level:"Stufe",
+            hours:"Std.",
+            myReview:"Ihr Kommentar",
+            checking:"Kommentarstatus wird geprüft…",
+            stateError:"Kommentarstatus nicht verfügbar. Bitte erneut versuchen.",
+            previous:"Vorherige Kommentare",
+            today:"Ihr Feedback für heute wurde gesendet. Ein weiteres ist morgen möglich.",
+            publicLead:"Erfahrungen von Anwendern mit den GooM-Editoren."
+        },
+        ru: {
+            title:"Опыт из практики",
+            lead:"Чем GooM помог вам в работе? Поделитесь впечатлениями.",
+            write:"Оставить комментарий",
+            text:"Ваш комментарий",
+            hint:"После одобрения опубликуем комментарий, ваше имя и учтённое время работы в GooM на момент отправки.",
+            send:"Отправить на проверку",
+            verify:"Сначала подтвердите почту в аккаунте GooM.",
+            empty:"Поделитесь опытом первым.",
+            failed:"Не удалось загрузить комментарии. Попробуйте ещё раз.",
+            retry:"Повторить",
+            more:"Ещё комментарии",
+            busy:"Отправляем…",
+            error:"Не удалось отправить комментарий. Попробуйте ещё раз.",
+            snapshot:"Практика на момент отправки",
+            level:"Уровень",
+            hours:"ч",
+            myReview:"Ваш отзыв",
+            checking:"Проверяем статус отзыва…",
+            stateError:"Не удалось проверить статус отзыва. Повторите попытку.",
+            previous:"Предыдущие отзывы",
+            today:"Отзыв за сегодня уже отправлен. Следующий можно отправить завтра.",
+            publicLead:"Что пользователи говорят о редакторах GooM."
+        },
+        pl: {
+            title:"Doświadczenia z praktyki",
+            lead:"Jak GooM pomógł Ci w pracy? Podziel się opinią.",
+            write:"Napisz komentarz",
+            text:"Twój komentarz",
+            hint:"Po zatwierdzeniu opublikujemy komentarz, Twoje imię i zarejestrowany czas pracy w GooM w chwili wysłania.",
+            send:"Wyślij do zatwierdzenia",
+            verify:"Najpierw potwierdź e-mail na koncie GooM.",
+            empty:"Podziel się doświadczeniem jako pierwszy.",
+            failed:"Nie można wczytać komentarzy. Spróbuj ponownie.",
+            retry:"Spróbuj ponownie",
+            more:"Więcej komentarzy",
+            busy:"Wysyłanie…",
+            error:"Nie można wysłać komentarza. Spróbuj ponownie.",
+            snapshot:"Praktyka w chwili wysłania",
+            level:"Poziom",
+            hours:"h",
+            myReview:"Twoja opinia",
+            checking:"Sprawdzanie stanu opinii…",
+            stateError:"Nie można sprawdzić stanu opinii. Spróbuj ponownie.",
+            previous:"Poprzednie opinie",
+            today:"Dzisiejsza opinia została już wysłana. Kolejną możesz wysłać jutro.",
+            publicLead:"Opinie użytkowników o edytorach GooM."
+        },
+    };
+    const section = document.querySelector('.reviews-section');
+    if (!section) return;
+    const $ = id => document.getElementById(id);
+    const base = 'https://europe-west1-pztsepscctv.cloudfunctions.net/';
+    const tr = key => (words[document.documentElement.lang] || words.cs)[key];
+    const pageSize = 6;
+    let page = 0, items = [], next = null, loading = false, loadError = false;
+
+    function node(tag, text, cls) {
+        const element = document.createElement(tag);
+        if (text !== undefined) element.textContent = text;
+        if (cls) element.className = cls;
+        return element;
+    }
+
+    function practice(seconds) {
+        const box = node('div',undefined,'review-practice');
+        const hours = Math.max(0,seconds) / 3600;
+        const milestones = [0,1,5,15,40,100,250,500,1000];
+        const level = milestones.findLastIndex(mark => hours >= mark);
+        const upper = milestones[level + 1] || milestones[level] + 1000;
+        const percent = Math.min(100,(level + (hours - milestones[level]) / (upper - milestones[level])) / (milestones.length - 1) * 100);
+        const duration = new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1}).format(hours);
+        const caption = `${tr('snapshot')} · ${duration} ${tr('hours')} · ${tr('level')} ${level + 1}`;
+        const track = node('div',undefined,'review-practice-track');
+        track.setAttribute('role','meter');
+        track.setAttribute('aria-label',caption);
+        track.setAttribute('aria-valuemin','0');
+        track.setAttribute('aria-valuemax','100');
+        track.setAttribute('aria-valuenow',String(Math.round(percent)));
+        const fill = node('span');
+        fill.style.width = `${percent}%`;
+        track.append(fill);
+        box.append(node('small',caption),track);
+        return box;
+    }
+
+    function renderList() {
+        const cards = items.slice(page * pageSize,(page + 1) * pageSize).map(item => {
+            const card = node('article',undefined,'review-card');
+            const head = node('header');
+            const initials = (item.authorName.trim() || 'G').split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join('').toUpperCase();
+            const identity = node('div');
+            identity.append(node('strong',item.authorName),practice(item.activeSeconds));
+            head.append(node('span',initials,'review-avatar'),identity);
+            card.append(head,node('p',item.message,'review-message'),node('small',item.application === 'GOOM' ? 'GooM' : item.application,'review-program'));
+            return card;
+        });
+        $('reviewList').replaceChildren(...cards);
+        $('reviewListEmpty').hidden = Boolean(items.length) || loading;
+        $('reviewListEmpty').textContent = tr(loadError ? 'failed' : 'empty');
+        $('reviewRetry').hidden = !loadError;
+        $('reviewPagination').setAttribute('aria-label',tr('title'));
+        $('reviewPagination').hidden = items.length <= pageSize && !next;
+        $('reviewPrevious').disabled = loading || page === 0;
+        $('reviewMore').disabled = loading || ((page + 1) * pageSize >= items.length && !next);
+        $('reviewPrevious').setAttribute('aria-label',tr('previous'));
+        $('reviewMore').setAttribute('aria-label',tr('more'));
+        $('reviewRange').textContent = items.length ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize,items.length)}` : '';
+    }
+
+    async function load(more = false) {
+        if (loading) return;
+        if (!more) page = 0;
+        loading = true;
+        loadError = false;
+        renderList();
+        try {
+            const url = new URL(base + 'goomPublicReviews');
+            if (more && next) url.searchParams.set('cursor',JSON.stringify(next));
+            const response = await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(12000)});
+            if (!response.ok) throw new Error('Public reviews unavailable');
+            const data = await response.json();
+            if (!Array.isArray(data.reviews)) throw new Error('Invalid reviews');
+            const known = new Set(more ? items.map(item => item.id) : []);
+            items = (more ? items : []).concat(data.reviews.filter(item => typeof item.id === 'string' &&
+                typeof item.authorName === 'string' && typeof item.message === 'string' && Number.isFinite(item.activeSeconds) && !known.has(item.id)));
+            next = data.cursor || null;
+        } catch { loadError = true; }
+        finally { loading = false; renderList(); }
+    }
+
+    $('reviewPrevious').onclick = () => { if (page > 0) { page--; renderList(); } };
+    $('reviewMore').onclick = async () => {
+        const target = (page + 1) * pageSize;
+        if (target >= items.length && next) await load(true);
+        if (target < items.length) { page++; renderList(); }
+    };
+    $('reviewRetry').onclick = () => void load();
+
+    const compose = section.querySelector('.review-compose');
+    const form = $('reviewForm');
+    let user, revision = 0, mine, checking = false, checkFailed = false, posting = false, operation, status;
+
+    function renderComposer() {
+        if (!compose) return;
+        const verified = user?.emailVerified;
+        const submitted = mine?.canSubmit === false;
+        compose.hidden = !user;
+        form.hidden = !verified || checking || checkFailed || submitted;
+        $('reviewFields').disabled = form.hidden || posting;
+        $('reviewVerify').hidden = !user || verified;
+        $('reviewWriteTitle').textContent = tr(submitted ? 'myReview' : 'write');
+        $('reviewStateRetry').hidden = !checkFailed;
+        $('reviewSubmit').textContent = tr(posting ? 'busy' : 'send');
+        const state = submitted ? 'today' : checking ? 'checking' : checkFailed ? 'stateError' : status;
+        $('reviewStatus').textContent = state ? tr(state) : '';
+        $('reviewStatus').hidden = !state;
+    }
+
+    async function reviewRequest(account, data, timeout, generation) {
+        const token = await account.getIdToken();
+        if (generation !== revision) throw new Error('Account changed');
+        const response = await fetch(base + 'goomReviews',{
+            method:'POST', headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
+            body:JSON.stringify({data}), signal:AbortSignal.timeout(timeout)
+        });
+        const body = await response.json();
+        if (!response.ok || body.error) throw Object.assign(new Error('Review request failed'),{code:body.error?.status});
+        return body.data ?? body.result;
+    }
+
+    async function checkMine() {
+        if (!user?.emailVerified || checking) return;
+        const generation = revision;
+        checking = true;
+        checkFailed = false;
+        renderComposer();
+        try {
+            const response = await reviewRequest(user,{action:'mine'},15000,generation);
+            if (generation === revision) mine = response;
+        } catch { if (generation === revision) checkFailed = true; }
+        finally { if (generation === revision) { checking = false; renderComposer(); } }
+    }
+
+    if (compose) {
+        $('reviewStateRetry').onclick = () => void checkMine();
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (posting || form.hidden || !user?.emailVerified) return;
+            const message = $('reviewMessage').value.trim();
+            if (message.length < 3) return;
+            const generation = revision;
+            if (operation?.message !== message) operation = {message,id:crypto.randomUUID()};
+            posting = true;
+            status = undefined;
+            renderComposer();
+            try {
+                await reviewRequest(user,{action:'submit',message,application:'GOOM',publishConsent:true,operationId:operation.id},20000,generation);
+                if (generation !== revision) return;
+                form.reset();
+                operation = undefined;
+                mine = {canSubmit:false};
+            } catch (error) {
+                if (generation !== revision) return;
+                if (error.code === 'RESOURCE_EXHAUSTED') mine = {canSubmit:false};
+                else status = 'error';
+            } finally { if (generation === revision) { posting = false; renderComposer(); } }
+        });
+        window.getGoomSiteAuth().then(auth => auth.onAuthStateChanged(account => {
+            user = account;
+            revision++;
+            checking = checkFailed = posting = false;
+            mine = status = operation = undefined;
+            form.reset();
+            if (user?.emailVerified) void checkMine();
+            else renderComposer();
+        })).catch(() => {});
+    }
+
+    function renderLanguage() {
+        section.querySelectorAll('[data-review-i18n]').forEach(element => { element.textContent = tr(element.dataset.reviewI18n); });
+        renderComposer();
+        renderList();
+    }
+    new MutationObserver(renderLanguage).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+    renderLanguage();
+    void load();
 })();

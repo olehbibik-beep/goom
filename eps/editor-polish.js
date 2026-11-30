@@ -16,7 +16,36 @@
     brand();window.addEventListener('goom-language-changed',brand);
     new MutationObserver(brand).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
     const strip=document.getElementById('deviceSetTools');
-    if(strip){const track=document.createElement('div'),thumb=document.createElement('span');track.className='device-strip-progress';track.setAttribute('aria-hidden','true');track.append(thumb);strip.parentElement.append(track);let frame=0;const refresh=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{const max=strip.scrollWidth-strip.clientWidth;track.hidden=max<2;const width=track.clientWidth,handle=Math.min(36,Math.max(22,width*.06));thumb.style.width=handle+'px';thumb.style.transform='translateX('+(max>0?strip.scrollLeft/max*(width-handle):0)+'px)';});};strip.addEventListener('scroll',refresh,{passive:true});new ResizeObserver(refresh).observe(strip);new MutationObserver(refresh).observe(strip,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','style','class']});window.goomRefreshDeviceStrip=refresh;refresh();}
+    if (strip) {
+        const labels = {cs:'Posun nástrojů',en:'Scroll tools',de:'Werkzeuge scrollen',ru:'Прокрутка инструментов',pl:'Przewijanie narzędzi'};
+        const scrollbar = document.createElement('input');
+        scrollbar.className = 'device-strip-progress';
+        scrollbar.type = 'range';
+        scrollbar.min = '0';
+        scrollbar.step = 'any';
+        scrollbar.hidden = true;
+        scrollbar.setAttribute('aria-controls',strip.id);
+        strip.parentElement.append(scrollbar);
+        let frame;
+        const refresh = () => {
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = undefined;
+                const max = strip.scrollWidth - strip.clientWidth;
+                scrollbar.hidden = max < 2 || strip.clientWidth < 30;
+                scrollbar.max = Math.max(1,max);
+                scrollbar.value = strip.scrollLeft;
+                scrollbar.setAttribute('aria-label',labels[document.documentElement.lang] || labels.cs);
+            });
+        };
+        scrollbar.addEventListener('input', () => { strip.scrollLeft = scrollbar.valueAsNumber; });
+        strip.addEventListener('scroll',refresh,{passive:true});
+        new ResizeObserver(refresh).observe(strip);
+        new MutationObserver(refresh).observe(strip,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','style','class']});
+        window.addEventListener('goom-language-changed',refresh);
+        window.goomRefreshDeviceStrip = refresh;
+        refresh();
+    }
     document.addEventListener('wheel',event=>{
         if(event.ctrlKey||event.metaKey||!(event.target instanceof Element))return;
         const horizontal=event.target.closest('.toolbar-menu-preset-icons,.device-set-tools');
