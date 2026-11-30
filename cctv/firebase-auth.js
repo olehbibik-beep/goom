@@ -276,7 +276,8 @@ function setEmailAuthMode(mode) {
     showWelcomeScreen('email');
 }
 function updateEmailCompanyFields() {
-    const company = document.getElementById('emailAuthForm').dataset.mode === 'register' && document.getElementById('emailAccountType').value === 'company';
+    const company = document.getElementById('emailAuthForm').dataset.mode === 'register' && document.getElementById('emailAccountType').checked;
+    document.getElementById('emailAccountTypeValue').textContent = tr(company ? 'Firma' : 'Osobní účet');
     document.getElementById('emailIcoField').hidden = !company;
     document.getElementById('emailCompanyHelp').hidden = !company;
     document.getElementById('emailCompanyIco').required = company;
@@ -289,8 +290,8 @@ document.getElementById('emailAuthForm').addEventListener('submit', async event 
     const register = event.currentTarget.dataset.mode === 'register';
     const email = document.getElementById('emailAuthEmail').value.trim();
     const password = document.getElementById('emailAuthPassword').value;
-    const accountType = document.getElementById('emailAccountType').value;
-    const ico = document.getElementById('emailCompanyIco').value.trim();
+    const accountType = register && document.getElementById('emailAccountType').checked ? 'company' : 'personal';
+    const ico = accountType === 'company' ? document.getElementById('emailCompanyIco').value.trim() : '';
     const feedback = document.getElementById('emailAuthFeedback');
     const submit = document.getElementById('btnEmailAuthSubmit');
     feedback.hidden = true;
@@ -353,6 +354,7 @@ document.getElementById('btnEmailResetPassword').addEventListener('click', async
     feedback.hidden = false;
 });
 window.addEventListener('goom-language-changed', () => {
+    updateEmailCompanyFields();
     const feedback = document.getElementById('googleAuthMessage');
     updateGoogleSignInButton(window.getFirebaseUser(), tr(feedback.textContent), document.getElementById('btnGoogleSignIn').disabled);
 });

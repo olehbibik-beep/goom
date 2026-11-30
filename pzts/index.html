@@ -458,7 +458,7 @@
     <link rel="stylesheet" href="ui-theme.css?v=20261125-drawing-15">
 <link rel="stylesheet" href="editor-experience.css?v=20261125-drawing-15">
 <script src="silent-video.js?v=20261125-drawing-15"></script>
-<link rel="stylesheet" href="editor-polish.css?v=20261130-auth-symbols-24">
+<link rel="stylesheet" href="editor-polish.css?v=20261130-compact-registration-25">
 <link rel="canonical" href="https://goom.cz/pzts/">
 </head>
 <body>
@@ -621,7 +621,8 @@
                     <div class="welcome-brand">PZTS</div>
                     <p class="welcome-system-name">Poplachový zabezpečovací a tísňový systém</p>
                 </div>
-                <div class="welcome-step-content">
+                <div class="welcome-step-frame">
+                    <div class="welcome-step-content" id="welcomeStepContent">
                 <div id="welcomeAuthBlock" class="welcome-actions">
                     <h1 class="welcome-heading">Vítejte!</h1>
                     <p class="welcome-description">Přihlaste se a pokračujte ke svým projektům.</p>
@@ -654,7 +655,14 @@
                         <label>E-mail<input id="emailAuthEmail" class="account-input" type="email" name="email" autocomplete="email" required maxlength="254"></label>
                         <label id="emailPasswordField">Heslo<input id="emailAuthPassword" class="account-input" type="password" name="password" autocomplete="current-password" required minlength="8"></label>
                         <label id="emailConfirmField" hidden>Potvrdit heslo<input id="emailAuthConfirm" class="account-input" type="password" name="passwordConfirm" autocomplete="new-password"></label>
-                        <label id="emailTypeField" hidden>Typ účtu<select id="emailAccountType" class="account-input" name="accountType"><option value="personal">Osobní účet</option><option value="company">Firma</option></select></label>
+                        <div id="emailTypeField" hidden>
+                            <span>Typ účtu</span>
+                            <label class="email-account-switch">
+                                <input id="emailAccountType" name="accountType" type="checkbox" role="switch" value="company" aria-label="Firma">
+                                <span class="email-account-switch-track" aria-hidden="true"></span>
+                                <span id="emailAccountTypeValue" aria-hidden="true">Osobní účet</span>
+                            </label>
+                        </div>
                         <label id="emailIcoField" hidden>IČO<input id="emailCompanyIco" class="account-input" name="ico" inputmode="numeric" maxlength="8" placeholder="8 číslic včetně kontrolní číslice"></label>
                         <p id="emailCompanyHelp" class="welcome-description" hidden>Firemní údaje můžete upravit později. PROJECT je dostupné v uživatelském účtu.</p>
                         <p id="emailAuthFeedback" class="account-note" role="status" aria-live="polite" hidden></p>
@@ -685,6 +693,8 @@
                     </div>
                 </div>
 
+                    </div>
+                    <input class="welcome-scroll" type="range" min="0" max="1" step="any" value="0" aria-label="Posun formuláře" aria-orientation="vertical" aria-controls="welcomeStepContent" hidden>
                 </div>
                 <div class="welcome-copyright"><strong>GooM</strong><span>Special Edition</span><small>2026</small></div>
             </div>
@@ -1095,6 +1105,6 @@
         document.getElementById('startupLoading').hidden = false;
     }, true);
     </script>
-    <script src="bootstrap.js?v=20261130-auth-symbols-24"></script>
+    <script src="bootstrap.js?v=20261130-compact-registration-25"></script>
 </body>
 </html>

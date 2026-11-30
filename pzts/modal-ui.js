@@ -56,6 +56,29 @@
     roots.forEach(root => { root.classList.add('motion-surface'); sync(root); });
     let contentAnimation;
     const welcomeContent = document.querySelector('.welcome-step-content');
+    const welcomeFrame = welcomeContent.parentElement;
+    const welcomeScroll = welcomeFrame.querySelector('.welcome-scroll');
+    if (welcomeScroll) {
+        const scrollLabels = {
+            cs:'Posun formuláře', en:'Scroll form', de:'Formular scrollen', ru:'Прокрутка формы', pl:'Przewijanie formularza'
+        };
+        const updateScrollLabel = () => welcomeScroll.setAttribute('aria-label', scrollLabels[document.documentElement.lang] || scrollLabels.cs);
+        const updateScroll = () => {
+            const max = welcomeContent.scrollHeight - welcomeContent.clientHeight;
+            welcomeScroll.hidden = max < 2 || welcomeContent.clientHeight < 22;
+            welcomeScroll.max = Math.max(1,max);
+            welcomeScroll.value = welcomeContent.scrollTop;
+        };
+        welcomeFrame.dataset.compactScroll = '';
+        welcomeContent.addEventListener('scroll',updateScroll,{passive:true});
+        welcomeScroll.addEventListener('input', () => { welcomeContent.scrollTop = welcomeScroll.valueAsNumber; });
+        const observer = new ResizeObserver(updateScroll);
+        observer.observe(welcomeContent);
+        for (const child of welcomeContent.children) observer.observe(child);
+        window.addEventListener('goom-language-changed',updateScrollLabel);
+        updateScrollLabel();
+        updateScroll();
+    }
     function fadeWelcomeContent() {
         if (reducedMotion.matches || document.getElementById('welcomeModal').dataset.modalOpen !== 'true') return;
         const from = contentAnimation?.playState === 'running' ? Number(getComputedStyle(welcomeContent).opacity) : .25;

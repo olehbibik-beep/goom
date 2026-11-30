@@ -1,6 +1,6 @@
 (() => {
     // Change this version whenever publishing application files together.
-    const version = "20261130-auth-symbols-24";
+    const version = "20261130-compact-registration-25";
     let started = false;
     let pdfLoading = null;
     let pdfAttempt = 0;
