@@ -1,6 +1,6 @@
 (() => {
     // Change this version whenever publishing application files together.
-    const version = "20261130-menu-account-26";
+    const version = "20261130-menu-account-27";
     let started = false;
     let pdfLoading = null;
     let pdfAttempt = 0;

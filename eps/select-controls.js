@@ -138,7 +138,16 @@
         }
     }).observe(document.body, { childList: true, subtree: true });
     document.addEventListener('pointerdown', event => {
-        if (current && !current.trigger.contains(event.target) && !current.popup.contains(event.target)) close();
+        if (!current) return;
+        const scrollbar = event.target.matches?.('.goom-compact-scroll') && event.target.getAttribute('aria-controls') === current.popup.id;
+        if (!scrollbar && !current.trigger.contains(event.target) && !current.popup.contains(event.target)) close();
+    }, true);
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || !current || !event.target.matches?.('.goom-compact-scroll') ||
+            event.target.getAttribute('aria-controls') !== current.popup.id) return;
+        event.preventDefault();
+        event.stopPropagation();
+        close(true);
     }, true);
     window.addEventListener('resize', () => close());
     document.addEventListener('scroll', event => { if (current && !current.popup.contains(event.target)) close(); }, true);

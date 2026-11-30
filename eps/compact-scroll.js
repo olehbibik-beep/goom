@@ -1,7 +1,7 @@
 (() => {
     const editor = Boolean(document.getElementById('welcomeStepContent'));
     const selector = editor
-        ? '.modal-content:not(.welcome-card), .app-dialog-card, .ui-select-popup, #cloudProjectsList, .icon-editor-shape-list, .overview-floor-details'
+        ? '.modal-content:not(.welcome-card), .app-dialog-card, .ui-select-popup, #cloudProjectsList, .icon-editor-shape-list, .overview-floor-details, #satelliteSearchResults, .sliding-row-container.open'
         : 'dialog';
     const root = document.scrollingElement;
     const active = new Map();
@@ -36,7 +36,8 @@
         range.step = 'any';
         range.setAttribute('aria-orientation','vertical');
         if (scroller.id) range.setAttribute('aria-controls',scroller.id);
-        const parent = scroller.closest('dialog') || document.body;
+        const parent = scroller.closest('dialog, .modal, .app-dialog-backdrop') || document.body;
+        if (scroller.matches('.ui-select-popup')) range.style.zIndex = Number(getComputedStyle(scroller).zIndex) + 1;
         parent.append(range);
         scroller.dataset.goomCompactScroll = '';
         range.addEventListener('input', () => { scroller.scrollTop = range.valueAsNumber; });
