@@ -1,6 +1,6 @@
 (() => {
     // Change this version whenever publishing application files together.
-    const version = "20261130-compact-registration-25";
+    const version = "20261130-menu-account-26";
     let started = false;
     let pdfLoading = null;
     let pdfAttempt = 0;
@@ -56,7 +56,7 @@
                 ] : [])
             ].map(promise => promise.catch(error => console.warn('Библиотека импорта/экспорта недоступна:', error)));
             window.planLibrariesReady = Promise.all(libraries);
-            const scripts = ['modal-ui', 'busy-ui', 'sk-catalog', 'config', 'editor-polish', 'sk-runtime', 'map-vector-tiles', 'map-buildings', 'shared-symbols', 'shared-project', 'infrastructure-tools', 'state', 'project-legend', 'engine', 'storage', 'dialogs', 'cable-crossings', 'render', 'map-contours', 'plan-renderer', 'plan-geometry', 'render-performance', 'mobile-viewer', 'editor-interactions', 'editor-session', 'building-overview', 'svg-context', 'dxf-context', 'plan-export', 'app', 'drawing-files', 'satellite-map', 'photo-plan', 'experience-i18n', 'guide-steps', 'onboarding', 'help-guide', 'project-readiness', 'idle-break', 'firebase-auth', 'project-activity', 'editor-usage', 'account-experience', 'account-profile', 'pro-billing', 'firebase-sync', 'cloud-capacity', 'cad-symbols', 'icon-editor', 'toolbar-menus', 'select-controls', 'tablet-tools', 'feedback', 'welcome-intro'];
+            const scripts = ['modal-ui', 'compact-scroll', 'busy-ui', 'sk-catalog', 'config', 'editor-polish', 'sk-runtime', 'map-vector-tiles', 'map-buildings', 'shared-symbols', 'shared-project', 'infrastructure-tools', 'state', 'project-legend', 'engine', 'storage', 'dialogs', 'cable-crossings', 'render', 'map-contours', 'plan-renderer', 'plan-geometry', 'render-performance', 'mobile-viewer', 'editor-interactions', 'editor-session', 'building-overview', 'svg-context', 'dxf-context', 'plan-export', 'app', 'drawing-files', 'satellite-map', 'photo-plan', 'experience-i18n', 'guide-steps', 'onboarding', 'help-guide', 'project-readiness', 'idle-break', 'firebase-auth', 'project-activity', 'editor-usage', 'account-experience', 'account-profile', 'pro-billing', 'firebase-sync', 'cloud-capacity', 'cad-symbols', 'icon-editor', 'toolbar-menus', 'select-controls', 'tablet-tools', 'feedback', 'welcome-intro'];
             if (window.goomProduct === 'CCTV') scripts.splice(scripts.indexOf('state'), 0, 'cctv');
             const loadEditorScripts = names => Promise.all(names.map(name => loadScript(`${name}.js?v=${version}`, true)));
             const iconEditor = scripts.indexOf('icon-editor');

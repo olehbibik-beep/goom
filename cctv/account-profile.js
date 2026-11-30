@@ -151,6 +151,7 @@
 
     async function load(user, sessionGeneration) {
         if (sessionGeneration !== generation || user.uid !== uid) return;
+        const pending = window.pendingAccountRegistration;
         const db = await window.getFirebaseDatabase();
         const profileRef = db.collection('users').doc(user.uid);
         const licenseRef = db.collection('cloudLicenses').doc(user.uid);
@@ -162,7 +163,6 @@
         ]);
         if (sessionGeneration !== generation) return;
         if (!storedProfile.exists) {
-            const pending = window.pendingAccountRegistration;
             const data = profileData(user, pending?.email === user.email ? pending : {}, null);
             await db.runTransaction(async transaction => {
                 const existing = await transaction.get(profileRef);
@@ -273,7 +273,9 @@
         const sessionGeneration = generation;
         unsubscribe.forEach(stop => stop()); unsubscribe = [];
         uid = user?.uid || null;
-        profile = null; license = null; grant = null; adminRole = null;
+        const registration = window.pendingAccountRegistration;
+        profile = user && registration?.email === user.email ? registration : null;
+        license = null; grant = null; adminRole = null;
         companyTeam = null; companyTeamDirty = false;
         byId('companySeatStatus').hidden = true;
         fillCompanySeatForm();

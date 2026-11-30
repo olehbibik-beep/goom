@@ -22,6 +22,14 @@
         pl:['Dodaj kartę','Edytuj kartę','Tytuł','Tekst','Obraz','Zapisz','Usuń','Zamknij','Nie udało się zapisać lub usunąć karty.','Nie udało się wczytać obrazu.']
     }[locale];
     const [addLabel,editLabel,titleLabel,textLabel,imageLabel,saveLabel,deleteLabel,closeLabel,cardError,imageError] = copy;
+    const imageSizes = ['small','medium','large'];
+    const [sizeLabel,...sizeLabels] = {
+        cs:['Velikost obrázku','Malý','Střední','Velký'],
+        en:['Image size','Small','Medium','Large'],
+        de:['Bildgröße','Klein','Mittel','Groß'],
+        ru:['Размер изображения','Маленький','Средний','Большой'],
+        pl:['Rozmiar obrazu','Mały','Średni','Duży']
+    }[locale];
     const icons = {
         add:'<path d="M12 5v14M5 12h14"/>',
         edit:'<path d="m4 20 4-1 12-12-3-3L5 16zM15 6l3 3"/>',
@@ -36,6 +44,10 @@
             <label>${titleLabel}<input name="title" maxlength="90" required></label>
             <label>${textLabel}<textarea name="text" maxlength="1000" rows="4" required></textarea></label>
             <label>${imageLabel}<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <fieldset class="community-image-sizes">
+                <legend>${sizeLabel}</legend>
+                ${imageSizes.map((size,index) => `<label><input name="imageSize" type="radio" value="${size}" ${size === 'medium' ? 'checked' : ''}><span>${sizeLabels[index]}</span></label>`).join('')}
+            </fieldset>
             <img class="community-card-image" alt="" hidden>
             <p class="community-editor-message" role="status"></p>
             <div class="community-editor-actions"></div>
@@ -93,7 +105,7 @@
             const article = entry.target;
             thumbnails.unobserve(article);
             void call({action:'image',topic:article.dataset.feature}).then(({image}) => {
-                if (typeof image !== 'string' || !image.startsWith('data:image/jpeg;base64,')) return;
+                if (typeof image !== 'string' || !/^data:image\/(?:jpeg|webp);base64,/.test(image)) return;
                 const img = article.querySelector('img');
                 img.src = image;
                 img.hidden = false;
@@ -127,6 +139,7 @@
             title.textContent = entry.title;
             const image = document.createElement('img');
             image.className = 'community-card-image';
+            image.dataset.imageSize = entry.imageSize || 'medium';
             image.alt = '';
             image.hidden = true;
             const text = document.createElement('p');
@@ -169,6 +182,8 @@
         editor.querySelector('h2').textContent = entry ? editLabel : addLabel;
         editorForm.elements.title.value = entry?.title || '';
         editorForm.elements.text.value = entry?.text || '';
+        editorForm.elements.imageSize.value = entry?.imageSize || 'medium';
+        editorImage.dataset.imageSize = editorForm.elements.imageSize.value;
         editorMessage.textContent = '';
         const article = cards.get(id);
         setImagePreview(article ? previewImage.get(article) : '');
@@ -184,16 +199,17 @@
     async function prepareImage(file) {
         const bitmap = await createImageBitmap(file);
         try {
-            const ratio = Math.min(1,900/bitmap.width,600/bitmap.height);
             const canvas = document.createElement('canvas');
-            canvas.width = Math.max(1,Math.round(bitmap.width*ratio));
-            canvas.height = Math.max(1,Math.round(bitmap.height*ratio));
-            const context = canvas.getContext('2d',{alpha:false});
-            context.fillStyle = '#fff';
-            context.fillRect(0,0,canvas.width,canvas.height);
-            context.drawImage(bitmap,0,0,canvas.width,canvas.height);
-            const image = canvas.toDataURL('image/jpeg',.78);
-            return image.length <= 200000 ? image : canvas.toDataURL('image/jpeg',.52);
+            const context = canvas.getContext('2d');
+            let ratio = Math.min(1,900/bitmap.width,600/bitmap.height);
+            for (let attempt = 0; attempt < 6; attempt++, ratio *= .75) {
+                canvas.width = Math.max(1,Math.round(bitmap.width*ratio));
+                canvas.height = Math.max(1,Math.round(bitmap.height*ratio));
+                context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+                const image = canvas.toDataURL('image/webp',.8);
+                if (image.startsWith('data:image/webp;base64,') && image.length <= 200000) return image;
+            }
+            throw new Error('Image could not be encoded within the size limit');
         } finally { bitmap.close(); }
     }
 
@@ -209,6 +225,9 @@
             if (editState === current && image === current.image) editorMessage.textContent = imageError;
         }
     });
+    editorForm.addEventListener('change',event => {
+        if (event.target.name === 'imageSize') editorImage.dataset.imageSize = event.target.value;
+    });
 
     async function saveCard(deleting) {
         const current = editState;
@@ -222,6 +241,7 @@
             if (!deleting) {
                 data.title = editorForm.elements.title.value;
                 data.text = editorForm.elements.text.value;
+                data.imageSize = editorForm.elements.imageSize.value;
                 if (current.image) {
                     try { data.image = await current.image; }
                     catch { editorMessage.textContent = imageError; return; }
@@ -283,6 +303,7 @@
                 user = account;
                 showAdmin(false);
                 accountButton.textContent = dialog.dataset[account ? 'logout' : 'login'];
+                window.renderGoomAccountBadge(document.getElementById('communityAccountIdentity'),account);
                 if (account && dialog.open) dialog.close();
                 for (const card of cards.values()) paintCard(card, null, null);
                 void refresh();

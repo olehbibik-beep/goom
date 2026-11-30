@@ -1,13 +1,13 @@
-/* Minimal scrollbars: transparent track, anthracite thumb, no arrow buttons. */
-*{scrollbar-width:thin;scrollbar-color:#45494d transparent}
+/* Minimal scrollbars: transparent track, pale thumb, no arrow buttons. */
+*{scrollbar-width:thin;scrollbar-color:#e7ebedb8 transparent}
 *::-webkit-scrollbar{width:4px!important;height:2px!important;background:transparent!important}
 *::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{background:transparent!important}
-*::-webkit-scrollbar-thumb{background:#45494d!important;border:0!important;border-radius:999px!important;min-width:20px;min-height:20px}
+*::-webkit-scrollbar-thumb{background:#e7ebedb8!important;border:0!important;border-radius:999px!important;min-width:20px;min-height:20px}
 *::-webkit-scrollbar-button,*::-webkit-scrollbar-button:single-button{display:none!important;width:0!important;height:0!important;background:none!important}
-#iconEditorModal .toolbar-menu-preset-icons{overscroll-behavior-x:contain;scrollbar-width:thin!important;scrollbar-color:#45494d transparent!important}
-#welcomeModal .welcome-step-content{scrollbar-width:thin!important;scrollbar-color:#45494d transparent!important}
+#iconEditorModal .toolbar-menu-preset-icons{overscroll-behavior-x:contain;scrollbar-width:thin!important;scrollbar-color:#e7ebedb8 transparent!important}
+#welcomeModal .welcome-step-content{scrollbar-width:thin!important;scrollbar-color:#e7ebedb8 transparent!important}
 #welcomeModal .welcome-step-content::-webkit-scrollbar{width:3px!important}
-#welcomeModal .welcome-step-content::-webkit-scrollbar-thumb{background:#45494d!important;border:0!important}
+#welcomeModal .welcome-step-content::-webkit-scrollbar-thumb{background:#e7ebedb8!important;border:0!important}
 #welcomeModal .welcome-step-frame { min-width:0; min-height:0; position:relative; display:grid; }
 #welcomeModal [data-compact-scroll] .welcome-step-content { scrollbar-width:none!important; padding-inline-end:15px; }
 #welcomeModal [data-compact-scroll] .welcome-step-content::-webkit-scrollbar { display:none!important; }
@@ -17,10 +17,10 @@
     background:transparent; appearance:none; writing-mode:vertical-lr; direction:ltr; cursor:ns-resize;
 }
 #welcomeModal .welcome-scroll[hidden] { display:none; }
-#welcomeModal .welcome-scroll::-webkit-slider-runnable-track { width:5px; height:100%; background:transparent; }
-#welcomeModal .welcome-scroll::-moz-range-track { width:5px; background:transparent; }
-#welcomeModal .welcome-scroll::-webkit-slider-thumb { appearance:none; width:5px; height:var(--welcome-scroll-thumb-length); border-radius:999px; background:#77817e; }
-#welcomeModal .welcome-scroll::-moz-range-thumb { width:5px; height:var(--welcome-scroll-thumb-length); border:0; border-radius:999px; background:#77817e; }
+#welcomeModal .welcome-scroll::-webkit-slider-runnable-track { width:4px; height:100%; background:transparent; }
+#welcomeModal .welcome-scroll::-moz-range-track { width:4px; background:transparent; }
+#welcomeModal .welcome-scroll::-webkit-slider-thumb { appearance:none; width:4px; height:var(--welcome-scroll-thumb-length); border-radius:999px; background:#e7ebedb8; }
+#welcomeModal .welcome-scroll::-moz-range-thumb { width:4px; height:var(--welcome-scroll-thumb-length); border:0; border-radius:999px; background:#e7ebedb8; }
 #welcomeModal .welcome-scroll:focus-visible { outline:none; }
 #welcomeModal .welcome-scroll:focus-visible::-webkit-slider-thumb { box-shadow:0 0 0 2px var(--program-accent); }
 #welcomeModal .welcome-scroll:focus-visible::-moz-range-thumb { box-shadow:0 0 0 2px var(--program-accent); }
@@ -37,7 +37,7 @@
 .email-account-switch input:focus-visible + .email-account-switch-track { outline:2px solid var(--program-accent); outline-offset:2px; }
 #projectUpgradeHint[hidden]{display:none!important}.app-brand-name{white-space:nowrap}
 .goom-site-link{display:inline-block;color:#d6dacd;font-size:22px;font-weight:750;text-decoration:none;margin:0 0 18px;white-space:nowrap;letter-spacing:-.02em}.goom-site-link:hover{color:#c5ed86}.main-menu-brand{display:flex;flex-direction:column;align-items:center;justify-content:center}
-.device-strip-progress{height:2px;position:absolute;inset:auto 0 0;overflow:hidden;pointer-events:none}.device-strip-progress[hidden]{display:none!important}.device-strip-progress span{display:block;height:100%;background:#51565e;border-radius:999px;will-change:transform}
+.device-strip-progress{height:2px;position:absolute;inset:auto 0 0;overflow:hidden;pointer-events:none}.device-strip-progress[hidden]{display:none!important}.device-strip-progress span{display:block;height:100%;background:#e7ebed;border-radius:999px;box-shadow:inset 0 0 0 1px #687077;will-change:transform}
 :root {
   --program-menu-start:#354525;
   --program-menu-end:#1d211d;

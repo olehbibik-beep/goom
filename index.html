@@ -21,7 +21,8 @@
 <script src="silent-video.js?v=20261121-silent-1"></script>
 <link rel="stylesheet" href="reviews.css?v=20261125-trunk-12">
 <script src="reviews-config.js?v=20261125-trunk-12" defer></script>
-<script src="reviews.js?v=20261125-trunk-12" defer></script>
+<link rel="stylesheet" href="/site-account.css?v=26"><script src="/site-account.js?v=26" defer></script><script src="/compact-scroll.js?v=26" defer></script>
+<script src="reviews.js?v=20261130-account-26" defer></script>
 </head>
 <body>
 <svg class="site-symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -39,7 +40,7 @@
   <header class="site-header">
     <a class="brand" href="#" aria-label="GooM"><img src="Logo.png" width="40" height="40" alt=""><span>GooM<span class="brand-dot">.</span></span></a>
     <nav aria-label="Hlavní navigace"><a href="#editors" data-i18n="navEditors">Editory</a><a href="#workflow" data-i18n="navWorkflow">Jak to funguje</a><a href="/guide/" data-guide-link data-i18n="navGuide">Komunita</a><a href="#pricing">Pro</a><a href="#support" data-i18n="navSupport">Podpora</a></nav>
-    <label class="language"><span class="sr-only" data-i18n="language">Jazyk</span><select id="language"><option value="cs">CZ</option><option value="en">EN</option><option value="de">DE</option><option value="ru">RU</option><option value="pl">PL</option></select></label>
+    <div class="site-header-account"><a href="#reviews" id="siteAccountIdentity" class="site-account-identity" hidden></a><label class="language"><span class="sr-only" data-i18n="language">Jazyk</span><select id="language"><option value="cs">CZ</option><option value="en">EN</option><option value="de">DE</option><option value="ru">RU</option><option value="pl">PL</option></select></label></div>
   </header>
       <video id="heroVideo" class="hero-video" data-src="/introsite.mp4" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
       <div class="hero-shade" aria-hidden="true"></div>

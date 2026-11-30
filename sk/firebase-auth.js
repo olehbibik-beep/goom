@@ -56,7 +56,9 @@ function withFirebaseTimeout(promise) {
     let timer;
     return Promise.race([
         promise,
-        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(tr('Проверка входа заняла слишком много времени. Проверьте интернет и попробуйте снова.'))), 12000); })
+        new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Object.assign(new Error(tr('Проверка входа заняла слишком много времени. Проверьте интернет и попробуйте снова.')), { code: 'auth/timeout' })), 12000);
+        })
     ]).finally(() => clearTimeout(timer));
 }
 
@@ -94,7 +96,7 @@ function verifyFirebaseSession(user) {
         } catch (error) {
             if (generation !== authCheckGeneration) return null;
             const expired = ['auth/user-disabled', 'auth/user-not-found', 'auth/user-token-expired', 'auth/invalid-user-token'].includes(error.code);
-            if (expired) await firebaseAuthInstance.signOut();
+            if (expired) await withFirebaseTimeout(firebaseAuthInstance.signOut()).catch(() => {});
             publishFirebaseSession(null, expired
                 ? tr('Сессия истекла. Войдите в аккаунт снова.')
                 : tr('Не удалось проверить вход. Проверьте подключение и войдите снова.'));
@@ -148,7 +150,7 @@ async function getFirebaseAuth() {
             if (!window.firebase?.auth) await loadFirebaseScript(firebaseSdkUrls[1]);
             if (!window.firebase.apps.length) window.firebase.initializeApp(FIREBASE_CONFIG);
             firebaseAuthInstance = connectLocalFirebaseClient(window.firebase.auth(), 'http://127.0.0.1:9099');
-            await firebaseAuthInstance.setPersistence(window.firebase.auth.Auth.Persistence.SESSION);
+            await withFirebaseTimeout(firebaseAuthInstance.setPersistence(window.firebase.auth.Auth.Persistence.SESSION));
             firebaseAuthReadyPromise = new Promise(resolve => {
                 firebaseAuthInstance.onAuthStateChanged(user => {
                     verifyFirebaseSession(user).then(resolve).catch(error => {
@@ -244,6 +246,7 @@ if (btnGoogleSignOut) {
 }
 
 function emailAuthError(error) {
+    if (error.code === 'auth/timeout') return error.message;
     const messages = {
         'auth/email-already-in-use': 'Tato e-mailová adresa již má účet. Přihlaste se nebo obnovte heslo.',
         'auth/invalid-email': 'Zadejte platnou e-mailovou adresu.',
@@ -279,7 +282,6 @@ function updateEmailCompanyFields() {
     const company = document.getElementById('emailAuthForm').dataset.mode === 'register' && document.getElementById('emailAccountType').checked;
     document.getElementById('emailAccountTypeValue').textContent = tr(company ? 'Firma' : 'Osobní účet');
     document.getElementById('emailIcoField').hidden = !company;
-    document.getElementById('emailCompanyHelp').hidden = !company;
     document.getElementById('emailCompanyIco').required = company;
 }
 document.getElementById('btnEmailSignIn').addEventListener('click', () => setEmailAuthMode('login'));
@@ -294,6 +296,7 @@ document.getElementById('emailAuthForm').addEventListener('submit', async event 
     const ico = accountType === 'company' ? document.getElementById('emailCompanyIco').value.trim() : '';
     const feedback = document.getElementById('emailAuthFeedback');
     const submit = document.getElementById('btnEmailAuthSubmit');
+    if (submit.disabled) return;
     feedback.hidden = true;
     if (register && password !== document.getElementById('emailAuthConfirm').value) {
         feedback.textContent = tr('Hesla se neshodují.'); feedback.hidden = false; return;
@@ -303,39 +306,52 @@ document.getElementById('emailAuthForm').addEventListener('submit', async event 
     }
     const finish = window.startGoomBusy(document.getElementById('welcomeModal'));
     submit.disabled = true;
-    let accountCreated = false;
     try {
-        const auth = await getFirebaseAuth();
+        const auth = await withFirebaseTimeout(getFirebaseAuth());
         auth.languageCode = window.getGoomLanguage();
-        if (register) {
-            window.pendingAccountRegistration = { email, displayName: document.getElementById('emailDisplayName').value.trim(), accountType, ico };
-            const credential = await auth.createUserWithEmailAndPassword(email, password);
-            accountCreated = true;
-            await credential.user.updateProfile({ displayName: window.pendingAccountRegistration.displayName });
-            if (!await verifyFirebaseSession(auth.currentUser)) return;
-            await window.saveAccountProfile(window.pendingAccountRegistration);
-            try { await credential.user.sendEmailVerification(); }
-            catch { showAppAlert(tr('Ověření e-mailu se nepodařilo odeslat. Zkuste to z nastavení účtu.')); }
-        } else {
-            await auth.signInWithEmailAndPassword(email, password);
-            if (!await verifyFirebaseSession(auth.currentUser)) return;
+        const registration = register ? { email, displayName: document.getElementById('emailDisplayName').value.trim(), accountType, ico } : null;
+        window.pendingAccountRegistration = registration;
+        const credential = await withFirebaseTimeout(register
+            ? auth.createUserWithEmailAndPassword(email, password)
+            : auth.signInWithEmailAndPassword(email, password));
+        if (!await verifyFirebaseSession(credential.user)) {
+            feedback.textContent = document.getElementById('googleAuthMessage').textContent || tr('Přihlášení se nezdařilo');
+            feedback.hidden = false;
+            return;
         }
         document.getElementById('emailAuthPassword').value = '';
         document.getElementById('emailAuthConfirm').value = '';
         showWelcomeScreen('projects');
-        if (register) await window.openAccountPanel();
+        if (registration) {
+            void window.openAccountPanel();
+            void finishEmailRegistration(credential.user, registration);
+        }
     } catch (error) {
-        if (accountCreated) {
-            showWelcomeScreen('auth');
-            await window.openAccountPanel();
-            showAppAlert(tr('Účet je založen, ale údaje se nepodařilo uložit. Doplňte je v nastavení účtu.'));
-        } else { feedback.textContent = emailAuthError(error); feedback.hidden = false; }
+        feedback.textContent = emailAuthError(error);
+        feedback.hidden = false;
     } finally {
         finish();
         window.pendingAccountRegistration = null;
         submit.disabled = false;
     }
 });
+
+async function finishEmailRegistration(user, registration) {
+    const [profile, verification] = await Promise.allSettled([
+        withFirebaseTimeout((async () => {
+            await Promise.all([
+                user.updateProfile({ displayName: registration.displayName }),
+                window.saveAccountProfile(registration)
+            ]);
+        })()),
+        withFirebaseTimeout(user.sendEmailVerification())
+    ]);
+    if (window.getFirebaseUser()?.uid !== user.uid) return;
+    const errors = [];
+    if (profile.status === 'rejected') errors.push(tr('Účet je založen, ale údaje se nepodařilo uložit. Doplňte je v nastavení účtu.'));
+    if (verification.status === 'rejected') errors.push(tr('Ověření e-mailu se nepodařilo odeslat. Zkuste to z nastavení účtu.'));
+    if (errors.length) showAppAlert(errors.join(' '));
+}
 document.getElementById('btnEmailResetPassword').addEventListener('click', async () => {
     const email = document.getElementById('emailAuthEmail').value.trim();
     const feedback = document.getElementById('emailAuthFeedback');
@@ -345,7 +361,7 @@ document.getElementById('btnEmailResetPassword').addEventListener('click', async
     try {
         const auth = await getFirebaseAuth();
         auth.languageCode = window.getGoomLanguage();
-        await auth.sendPasswordResetEmail(email);
+        await withFirebaseTimeout(auth.sendPasswordResetEmail(email));
         feedback.textContent = tr('Pokud účet existuje, obdržíte e-mail pro obnovení hesla.');
     } catch (error) {
         feedback.textContent = error.code === 'auth/user-not-found'

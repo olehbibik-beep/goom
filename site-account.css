@@ -1,0 +1,13 @@
+.site-header-account,
+.site-account-identity { display:flex; align-items:center; gap:8px; min-width:0; }
+.site-account-identity { color:inherit; font-size:.85rem; line-height:1.2; }
+.site-account-identity[hidden] { display:none; }
+.site-account-avatar {
+    display:grid; place-items:center; width:27px; height:27px; flex:none;
+    border-radius:50%; background:#d7e9c7; color:#283b21; font-weight:750;
+}
+.site-account-name { max-width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.header-actions { align-items:center; }
+@media (max-width:500px) {
+    .site-account-name { max-width:78px; }
+}

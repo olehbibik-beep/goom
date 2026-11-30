@@ -173,7 +173,16 @@ article p { margin: 2px 0 3px; color: #cbd5ce; font-size: .875rem; line-height: 
 .card-heading .community-icon-button { width: 30px; height: 28px; margin-left: auto; flex: none; }
 .card-heading .community-icon-button svg { width: 15px; height: 15px; stroke-width: 1.5; }
 html:not([data-community-admin]) .card-heading .community-icon-button { display: none; }
-.community-card-image { display: block; width: 100%; max-height: 200px; object-fit: contain; background: #171e21; border-radius: 3px; }
+.community-card-image { display:block; width:min(100%,260px); height:auto; max-height:155px; object-fit:contain; margin-inline:auto; }
+.community-card-image[data-image-size=small] { width:min(100%,140px); max-height:85px; }
+.community-card-image[data-image-size=large] { width:100%; max-height:235px; }
+.community-image-sizes { display:flex; align-items:center; gap:5px; min-width:0; padding:0; border:0; margin:0 0 10px; }
+.community-image-sizes legend { font-size:.82rem; }
+.community-image-sizes label { position:relative; margin:3px 0; width:auto; min-width:0; cursor:pointer; }
+.community-image-sizes input { position:absolute; width:1px; height:1px; margin:0; opacity:0; }
+.community-image-sizes span { display:block; padding:5px 8px; border-radius:4px; background:#343f3a; font-size:.77rem; }
+.community-image-sizes input:checked + span { background:var(--lime); color:#202a16; }
+.community-image-sizes input:focus-visible + span { outline:2px solid var(--lime); outline-offset:2px; }
 .community-card-editor .community-editor-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .community-card-editor .community-editor-actions button { width: auto; min-width: 38px; }
 .community-card-editor textarea {

@@ -113,21 +113,6 @@ body::after {
 #cameraOptics input { box-sizing: border-box; width: 100%; padding: 6px; color: inherit; background: #161619; border: 1px solid #565660; border-radius: 5px; }
 [data-goom-product="CCTV"] :is(.pro-period, .pro-price-option, .pro-pricing-footer .account-note) { display: none; }
 .modal-content, .app-dialog-card { position: relative; isolation: isolate; }
-.modal-blueprint-host { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; }
-#welcomeModal .modal-blueprint-host { z-index: 1; }
-.modal-blueprint { position: absolute; inset: 0 auto 0 0; width: 52%; height: 100%; overflow: hidden; pointer-events: none; mask-image: linear-gradient(90deg, #000 15%, #000 65%, transparent 100%); }
-.modal-blueprint path, .modal-blueprint circle { fill: none; stroke: #f5f7fa; stroke-width: 1.15; vector-effect: non-scaling-stroke; stroke-linecap: round; opacity: .3; }
-.modal-blueprint .blueprint-flow { stroke-dasharray: .16 .84; animation: blueprint-flow 17s linear infinite; }
-.modal-blueprint .blueprint-trace, .modal-blueprint .blueprint-circle { stroke-dasharray: 1; stroke-dashoffset: 1; animation: blueprint-draw 19s cubic-bezier(.37,0,.63,1) infinite; }
-.modal-blueprint .blueprint-secondary { animation-delay: -8s; animation-duration: 23s; }
-.modal-blueprint .blueprint-detail { animation-delay: -14s; animation-duration: 26s; }
-@keyframes blueprint-flow { 0% { stroke-dashoffset:0;opacity:0; } 18% { opacity:.22; } 72% { opacity:.22; } 100% { stroke-dashoffset:-1;opacity:0; } }
-@keyframes blueprint-draw {
-    0% { stroke-dashoffset: 1; opacity: 0; }
-    18% { opacity: .22; }
-    55%, 70% { stroke-dashoffset: 0; opacity: .22; }
-    100% { stroke-dashoffset: 0; opacity: 0; }
-}
 #welcomeModal .welcome-panel, #welcomeModal[data-step="email"] .welcome-panel {
     flex: 0 0 var(--welcome-panel-width); min-width: 0; display: grid;
     grid-template-columns: minmax(0,1fr);
@@ -275,7 +260,6 @@ body::after {
 #btnAccountCloudProjects svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .pro-card { margin-top: 16px; padding-top: 14px; }
 #proUpgradeModal .account-card { --pricing-bg: #f1f2f4; width: min(960px, calc(100vw - 32px)); max-width: 960px; padding: 16px 22px 20px; background: var(--pricing-bg); color: #20252d; }
-.pro-pricing .modal-blueprint-host { display: none; }
 .pro-pricing > .account-header { top: -16px; justify-content: flex-start; gap: 8px; margin-bottom: 6px; padding-block: 4px; background: var(--pricing-bg); }
 .pro-pricing .account-header h2 { font-size: clamp(17px, 2.6vw, 23px); }
 .pro-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #333943; font: 28px/1 system-ui; cursor: pointer; }
@@ -424,7 +408,6 @@ button.btn-cad, .toolbar-icon-button, .device-btn, .footer-icon, .ui-select-trig
 .arrow-tab { transition: background-color 160ms var(--ui-ease), color 160ms var(--ui-ease); }
 .sliding-row-container { transition: max-height 220ms var(--ui-ease); }
 @media (prefers-reduced-motion: reduce) {
-    .modal-blueprint path, .modal-blueprint circle { animation: none !important; stroke-dashoffset: 0; stroke-dasharray: none; opacity: .1; }
     .motion-surface, .ui-select-popup, .welcome-art-space img, .sliding-row-container, .arrow-tab, .ui-select-option { transition: none; }
 }
 :root { --plan-panel-gap: 20px; }
@@ -455,9 +438,6 @@ button.btn-cad, .toolbar-icon-button, .device-btn, .footer-icon, .ui-select-trig
 .wall-sensitivity-ends { display:flex; justify-content:space-between; gap:16px; color:#a9adb4; font-size:11px; }
 .wall-sensitivity-help { color:#a9adb4; font-size:12px; line-height:1.6; margin:12px 0 20px; }
 
-/* Three ambient figures instead of twelve; keep them soft and quiet. */
-.modal-blueprint-host { opacity:.25; filter:blur(.8px); }
-.motion-surface[data-modal-open="false"] .modal-blueprint { display:none; }
 .plan-loading { position:absolute; inset:0; z-index:30; display:grid; place-items:center; pointer-events:none; background:transparent; }
 .plan-loading[hidden] { display:none; }
 .startup-loading { position:fixed; z-index:1000001; pointer-events:auto; }

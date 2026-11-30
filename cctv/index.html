@@ -207,7 +207,7 @@
         #welcomeModal[data-step="email"] .welcome-copyright { display: none; }
         #emailAuthForm[data-mode="register"] { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px 12px; }
         #emailAuthForm[data-mode="register"] > * { grid-column: 1 / -1; }
-        #emailAuthForm[data-mode="register"] > :is(#emailPasswordField, #emailConfirmField, #emailTypeField, #emailIcoField) { grid-column: auto; }
+        #emailAuthForm[data-mode="register"] > :is(#emailPasswordField, #emailConfirmField) { grid-column: auto; }
         #userAccountModal { z-index: 450; padding: 20px; box-sizing: border-box; }
         .account-card { max-width: 520px; }
         .account-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
@@ -466,10 +466,10 @@
 
 
     </style>
-    <link rel="stylesheet" href="ui-theme.css?v=20261130-compact-registration-25">
+    <link rel="stylesheet" href="ui-theme.css?v=20261130-menu-account-26">
 <link rel="stylesheet" href="editor-experience.css?v=20261125-drawing-15">
 <script src="silent-video.js?v=20261125-drawing-15"></script>
-<link rel="stylesheet" href="editor-polish.css?v=20261130-compact-registration-25">
+<link rel="stylesheet" href="editor-polish.css?v=20261130-menu-account-26">
 <link rel="canonical" href="https://goom.cz/cctv/">
 </head>
 <body>
@@ -650,7 +650,6 @@
                             </label>
                         </div>
                         <label id="emailIcoField" hidden>IČO<input id="emailCompanyIco" class="account-input" name="ico" inputmode="numeric" maxlength="8" placeholder="8 číslic včetně kontrolní číslice"></label>
-                        <p id="emailCompanyHelp" class="welcome-description" hidden>Firemní údaje můžete upravit později. PROJECT je dostupné v uživatelském účtu.</p>
                         <p id="emailAuthFeedback" class="account-note" role="status" aria-live="polite" hidden></p>
                         <button id="btnEmailAuthSubmit" class="btn-cad auth-primary" type="submit">Přihlásit se</button>
                         <button id="btnEmailResetPassword" class="auth-link" type="button">Zapomenuté heslo?</button>
@@ -1136,6 +1135,6 @@
         document.getElementById('startupLoading').hidden = false;
     }, true);
     </script>
-    <script src="bootstrap.js?v=20261130-compact-registration-25"></script>
+    <script src="bootstrap.js?v=20261130-menu-account-26"></script>
 </body>
 </html>
