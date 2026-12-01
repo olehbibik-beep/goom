@@ -15,9 +15,9 @@
   <link rel="stylesheet" href="styles.css?v=20261125-trunk-12">
   <link rel="stylesheet" href="launch.css?v=20261125-trunk-12">
   <link rel="stylesheet" href="community.css?v=20261128-community-23">
-  <link rel="stylesheet" href="features.css?v=20261201-showcase-34">
+  <link rel="stylesheet" href="features.css?v=20261201-showcase-35">
   <script src="site-stats.js?v=20261128-community-23" defer></script>
-  <script src="main.js?v=20261201-showcase-34" defer></script>
+  <script src="main.js?v=20261201-showcase-35" defer></script>
   <script src="hero-trails.js?v=20261121-silent-1" defer></script>
 <script src="silent-video.js?v=20261121-silent-1"></script>
 <link rel="stylesheet" href="reviews.css?v=20261130-community-reviews-29">
@@ -64,30 +64,32 @@
     <section id="features" class="feature-showcase" aria-label="Ukázky funkcí GooM" data-i18n-label="showcaseLabel">
       <div class="feature-showcase-frame">
         <div data-feature-viewport aria-live="off">
-          <article class="feature-slide" data-feature-slide="pzts">
-            <img src="/features/pzts12.webp" srcset="/features/pzts12-small.webp 1020w, /features/pzts12.webp 2040w" sizes="(max-width: 720px) 95vw, (max-width: 1520px) 90vw, 1300px" width="2040" height="939" loading="lazy" decoding="async" alt="" draggable="false">
-            <div class="feature-slide-copy">
-              <span class="feature-slide-product">PZTS</span>
-              <h2 data-i18n="showcasePhotoTitle">Z fotky rovnou do půdorysu</h2>
-              <p data-i18n="showcasePhotoText">V Pro vyfoťte papírový plán na tabletu. PZTS narovná perspektivu a připraví podklad pro výkres.</p>
-            </div>
-          </article>
-          <article class="feature-slide" data-feature-slide="eps" hidden>
-            <img src="/features/eps12.webp" srcset="/features/eps12-small.webp 1020w, /features/eps12.webp 2040w" sizes="(max-width: 720px) 95vw, (max-width: 1520px) 90vw, 1300px" width="2040" height="1177" loading="lazy" decoding="async" alt="" draggable="false">
-            <div class="feature-slide-copy">
-              <span class="feature-slide-product">EPS</span>
-              <h2 data-i18n="showcaseNumberingTitle">Automatické číslování hlásičů</h2>
-              <p data-i18n="showcaseNumberingText">Rozmisťujte hlásiče na výkresu. EPS jim přiřadí čísla podle zvolené smyčky.</p>
-            </div>
-          </article>
-          <article class="feature-slide" data-feature-slide="cctv" hidden>
-            <img src="/features/cctv12.webp" srcset="/features/cctv12-small.webp 800w, /features/cctv12.webp 1600w" sizes="(max-width: 720px) 95vw, (max-width: 1520px) 90vw, 1300px" width="1600" height="811" loading="lazy" decoding="async" alt="" draggable="false">
-            <div class="feature-slide-copy">
-              <span class="feature-slide-product">CCTV</span>
-              <h2 data-i18n="showcaseCameraTitle">Zorné pole kamery na mapě</h2>
-              <p data-i18n="showcaseCameraText">Umístěte kamery na leteckou či schematickou mapu a zkontrolujte, kam až vidí.</p>
-            </div>
-          </article>
+          <div data-feature-track>
+            <article class="feature-slide" data-feature-slide="pzts" data-feature-front>
+              <img src="/features/pzts-showcase.webp" srcset="/features/pzts-showcase-small.webp 1020w, /features/pzts-showcase.webp 2040w" sizes="(max-width: 720px) 85vw, (max-width: 1640px) 77vw, 1260px" width="2040" height="939" loading="lazy" decoding="async" alt="" draggable="false">
+              <div class="feature-slide-copy">
+                <span class="feature-slide-product">PZTS</span>
+                <h2 data-i18n="showcasePhotoTitle">Z fotky rovnou do půdorysu</h2>
+                <p data-i18n="showcasePhotoText">V Pro vyfoťte papírový plán na tabletu. PZTS narovná perspektivu a připraví podklad pro výkres.</p>
+              </div>
+            </article>
+            <article class="feature-slide" data-feature-slide="eps" aria-hidden="true">
+              <img src="/features/eps-showcase.webp" srcset="/features/eps-showcase-small.webp 1020w, /features/eps-showcase.webp 2040w" sizes="(max-width: 720px) 85vw, (max-width: 1640px) 77vw, 1260px" width="2040" height="1052" loading="lazy" decoding="async" alt="" draggable="false">
+              <div class="feature-slide-copy">
+                <span class="feature-slide-product">EPS</span>
+                <h2 data-i18n="showcaseNumberingTitle">Automatické číslování hlásičů</h2>
+                <p data-i18n="showcaseNumberingText">Rozmisťujte hlásiče na výkresu. EPS jim přiřadí čísla podle zvolené smyčky.</p>
+              </div>
+            </article>
+            <article class="feature-slide" data-feature-slide="cctv" aria-hidden="true">
+              <img src="/features/cctv-showcase.webp" srcset="/features/cctv-showcase-small.webp 800w, /features/cctv-showcase.webp 1600w" sizes="(max-width: 720px) 85vw, (max-width: 1640px) 77vw, 1260px" width="1600" height="811" loading="lazy" decoding="async" alt="" draggable="false">
+              <div class="feature-slide-copy">
+                <span class="feature-slide-product">CCTV</span>
+                <h2 data-i18n="showcaseCameraTitle">Zorné pole kamery na mapě</h2>
+                <p data-i18n="showcaseCameraText">Umístěte kamery na leteckou či schematickou mapu a zkontrolujte, kam až vidí.</p>
+              </div>
+            </article>
+          </div>
         </div>
         <div class="feature-slide-controls">
           <button type="button" data-feature-to="pzts" aria-label="Zobrazit PZTS" data-i18n-label="showcasePzts" aria-pressed="true"></button>

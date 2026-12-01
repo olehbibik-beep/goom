@@ -98,9 +98,27 @@
     const slides = [...showcase.querySelectorAll('[data-feature-slide]')];
     const dots = [...showcase.querySelectorAll('[data-feature-to]')];
     const viewport = showcase.querySelector('[data-feature-viewport]');
+    const track = viewport.querySelector('[data-feature-track]');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const wrap = index => (index + slides.length) % slides.length;
+    const leadingSlides = slides.slice(-2);
     let active = 0, visible = false, hovering = false, focused = false;
-    let touch, timer, outgoing, slideMotion;
+    let touch, timer, slideMotion, pending;
+
+    function previewCopy(slide) {
+      const copy = slide.cloneNode(true);
+      copy.dataset.featureCopy = copy.dataset.featureSlide;
+      delete copy.dataset.featureSlide;
+      copy.inert = true;
+      copy.setAttribute('aria-hidden','true');
+      return copy;
+    }
+
+    // Two copies at each end keep both neighbours in view as the track wraps.
+    track.prepend(...leadingSlides.map(previewCopy));
+    track.append(...slides.slice(0,2).map(previewCopy));
+    const panels = [...track.children];
+    track.style.setProperty('--feature-slot',leadingSlides.length);
 
     function scheduleRotation() {
       clearTimeout(timer);
@@ -108,48 +126,49 @@
         timer = setTimeout(() => showSlide(active + 1),6500);
       }
     }
-    function finishSlideMotion() {
-      slideMotion?.forEach(animation => animation.cancel());
+    function settleTrack() {
+      track.style.setProperty('--feature-slot',leadingSlides.length + active);
+      slideMotion?.cancel();
       slideMotion = undefined;
-      if (outgoing) {
-        outgoing.hidden = true;
-        outgoing.removeAttribute('aria-hidden');
-        outgoing = undefined;
+      if (pending) {
+        const request = pending;
+        pending = undefined;
+        showSlide(request.index,request.manual);
       }
     }
-    function showSlide(index, manual = false, direction = 1) {
-      const next = (index + slides.length) % slides.length;
+    function showSlide(index, manual = false) {
+      const next = wrap(index);
+      if (slideMotion) {
+        pending = {index,manual};
+        return;
+      }
       if (next === active) { scheduleRotation(); return; }
-      finishSlideMotion();
       viewport.setAttribute('aria-live',manual ? 'polite' : 'off');
-      const previous = slides[active];
+      const start = leadingSlides.length + active;
+      const step = next === wrap(active + 1) ? 1 : -1;
       dots[active].setAttribute('aria-pressed','false');
+      slides[active].setAttribute('aria-hidden','true');
       active = next;
-      const incoming = slides[active];
-      incoming.hidden = false;
+      slides[active].removeAttribute('aria-hidden');
       dots[active].setAttribute('aria-pressed','true');
-      if (visible && !reducedMotion.matches) {
-        const gap = getComputedStyle(viewport).columnGap;
-        const right = `translateX(calc(100% + ${gap}))`;
-        const left = `translateX(calc(-100% - ${gap}))`;
-        const timing = {duration:550,easing:'cubic-bezier(.25,.7,.3,1)',fill:'both'};
-        outgoing = previous;
-        outgoing.setAttribute('aria-hidden','true');
-        const motion = slideMotion = [
-          previous.animate([{transform:'translateX(0)'},{transform:direction>0?left:right}],timing),
-          incoming.animate([{transform:direction>0?right:left},{transform:'translateX(0)'}],timing)
-        ];
-        Promise.allSettled(motion.map(animation => animation.finished)).then(() => {
-          if (slideMotion === motion) finishSlideMotion();
-        });
-      } else previous.hidden = true;
+      const product = slides[active].dataset.featureSlide;
+      for (const panel of panels) {
+        panel.toggleAttribute('data-feature-front',(panel.dataset.featureSlide ?? panel.dataset.featureCopy) === product);
+      }
+      if (reducedMotion.matches) settleTrack();
+      else {
+        const transformAt = slot => `translateX(calc(var(--feature-inset) - ${slot} * var(--feature-step)))`;
+        slideMotion = track.animate([{transform:transformAt(start)},{transform:transformAt(start + step)}],
+          {duration:660,easing:'cubic-bezier(.32,.08,.23,1)',fill:'both'});
+        slideMotion.onfinish = settleTrack;
+      }
       scheduleRotation();
     }
     new IntersectionObserver(([entry]) => {
       visible = entry.intersectionRatio >= .35;
       scheduleRotation();
     },{threshold:.35}).observe(showcase);
-    reducedMotion.addEventListener('change',() => { finishSlideMotion(); scheduleRotation(); });
+    reducedMotion.addEventListener('change',() => { settleTrack(); scheduleRotation(); });
     document.addEventListener('visibilitychange',scheduleRotation);
     showcase.addEventListener('pointerenter',event => {
       if (event.pointerType === 'mouse') { hovering = true; scheduleRotation(); }
@@ -166,8 +185,9 @@
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
       const direction = event.key === 'ArrowRight' ? 1 : -1;
-      showSlide(active + direction,true,direction);
-      dots[active].focus();
+      const next = wrap((pending?.index ?? active) + direction);
+      showSlide(next,true);
+      dots[next].focus();
     });
     showcase.addEventListener('pointerdown',event => {
       if (event.pointerType === 'touch' && !event.target.closest('button')) touch = {id:event.pointerId,x:event.clientX,y:event.clientY};
@@ -180,7 +200,7 @@
       touch = undefined;
       if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
         const direction = dx < 0 ? 1 : -1;
-        showSlide(active + direction,true,direction);
+        showSlide((pending?.index ?? active) + direction,true);
       }
     });
   }
