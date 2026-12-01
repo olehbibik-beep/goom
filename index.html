@@ -4,14 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#171a1c">
-  <meta name="description" content="GooM: návrh bezpečnostních systémů v prohlížeči. Editory PZTS, EPS, CCTV a SK, výkresy, mapy, cloudové projekty a výstupy pro realizaci.">
-  <meta property="og:title" content="GooM — od výkresu k projektu">
-  <meta property="og:description" content="PZTS, EPS, CCTV a SK. Čtyři editory, jeden přehledný způsob práce.">
+  <title>GooM | Projektování PZTS, EPS, CCTV a datových sítí online</title>
+  <meta name="description" content="Navrhujte zabezpečení, požární signalizaci, kamerové systémy a datové sítě v prohlížeči. Importujte DWG, DXF nebo PDF, rozmístěte zařízení a zakreslete kabelové trasy.">
+  <meta property="og:title" content="GooM | Projektování PZTS, EPS, CCTV a datových sítí online">
+  <meta property="og:description" content="Čtyři editory v prohlížeči. Otevřete plán DWG, DXF nebo PDF, rozmístěte zařízení a zakreslete kabelové trasy.">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GooM">
+  <meta property="og:locale" content="cs_CZ">
   <meta property="og:url" content="https://goom.cz/">
+  <meta property="og:image" content="https://goom.cz/features/goom-share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="GooM – PZTS, EPS, CCTV a SK. Projektant pracuje s plánem na tabletu i monitoru.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://goom.cz/">
   <link rel="icon" href="/Logosite.png?v=20261120-experience" type="image/png">
-  <script src="/polish.js?v=20261130-community-reviews-29" defer></script><title>GooM — od výkresu k projektu</title>
+  <script src="/polish.js?v=20261130-community-reviews-29" defer></script>
   <link rel="stylesheet" href="styles.css?v=20261125-trunk-12">
   <link rel="stylesheet" href="launch.css?v=20261125-trunk-12">
   <link rel="stylesheet" href="community.css?v=20261128-community-23">
@@ -48,7 +56,7 @@
       <canvas id="heroDots" aria-hidden="true"></canvas>
       <div class="hero-copy"><p class="eyebrow"><span class="status-dot"></span><span data-i18n="eyebrow">Bezpečnostní systémy. Přímo v prohlížeči.</span></p>
         <h1><span data-i18n="hero1">Od výkresu</span><br><span class="accent" data-i18n="hero2">k projektu.</span></h1>
-        <p class="hero-description" data-i18n="heroDescription">Rozmístěte prvky, propojte trasy a připravte přehledný podklad pro realizaci. Vyberte si editor pro PZTS nebo kamerový systém.</p>
+        <p class="hero-description" data-i18n="heroDescription">Zabezpečení, požární signalizace, kamery i datové sítě. Rozmístěte prvky, propojte trasy a připravte přehledný podklad pro realizaci.</p>
         <div class="hero-actions">
           <a class="button button-primary editor-launch" href="/pzts/" data-editor="pzts"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 21 6v6c0 5-9 10-9 10S3 17 3 12V6Z"/><path d="m8 12 3 3 5-6"/></svg></span><span><strong>PZTS</strong><small data-i18n="openPzts">Otevřít PZTS</small></span><span class="launch-arrow" aria-hidden="true">↗</span></a>
 <a class="button editor-launch editor-launch-eps" href="/eps/" data-editor="eps"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2c2 5 7 6 7 12a7 7 0 0 1-14 0c0-3 2-5 3-7 1 2 2 3 2 5 2-3 3-6 2-10Z"/></svg></span><span><strong>EPS</strong><small data-i18n="openEps">Otevřít EPS</small></span><span class="launch-arrow" aria-hidden="true">↗</span></a>
@@ -66,7 +74,7 @@
         <div data-feature-viewport aria-live="off">
           <div data-feature-track>
             <article class="feature-slide" data-feature-slide="pzts" data-feature-front>
-              <img src="/features/pzts-showcase.webp" srcset="/features/pzts-showcase-small.webp 1020w, /features/pzts-showcase.webp 2040w" sizes="(max-width: 720px) 85vw, (max-width: 1640px) 77vw, 1260px" width="2040" height="939" loading="lazy" decoding="async" alt="" draggable="false">
+              <img src="/features/pzts-showcase.webp?v=20261201" srcset="/features/pzts-showcase-small.webp?v=20261201 1020w, /features/pzts-showcase.webp?v=20261201 2040w" sizes="(max-width: 720px) 85vw, (max-width: 1640px) 77vw, 1260px" width="2040" height="939" loading="lazy" decoding="async" alt="" draggable="false">
               <div class="feature-slide-copy">
                 <span class="feature-slide-product">PZTS</span>
                 <h2 data-i18n="showcasePhotoTitle">Z fotky rovnou do půdorysu</h2>
@@ -74,7 +82,7 @@
               </div>
             </article>
             <article class="feature-slide" data-feature-slide="eps" aria-hidden="true">
-              <img src="/features/eps-showcase.webp" srcset="/features/eps-showcase-small.webp 1020w, /features/eps-showcase.webp 2040w" sizes="(max-width: 720px) 85vw, (max-width: 1640px) 77vw, 1260px" width="2040" height="1052" loading="lazy" decoding="async" alt="" draggable="false">
+              <img src="/features/eps-showcase.webp?v=20261201" srcset="/features/eps-showcase-small.webp?v=20261201 1020w, /features/eps-showcase.webp?v=20261201 2040w" sizes="(max-width: 720px) 85vw, (max-width: 1640px) 77vw, 1260px" width="2040" height="1177" loading="lazy" decoding="async" alt="" draggable="false">
               <div class="feature-slide-copy">
                 <span class="feature-slide-product">EPS</span>
                 <h2 data-i18n="showcaseNumberingTitle">Automatické číslování hlásičů</h2>
@@ -82,7 +90,7 @@
               </div>
             </article>
             <article class="feature-slide" data-feature-slide="cctv" aria-hidden="true">
-              <img src="/features/cctv-showcase.webp" srcset="/features/cctv-showcase-small.webp 800w, /features/cctv-showcase.webp 1600w" sizes="(max-width: 720px) 85vw, (max-width: 1640px) 77vw, 1260px" width="1600" height="811" loading="lazy" decoding="async" alt="" draggable="false">
+              <img src="/features/cctv-showcase.webp?v=20261201" srcset="/features/cctv-showcase-small.webp?v=20261201 800w, /features/cctv-showcase.webp?v=20261201 1600w" sizes="(max-width: 720px) 85vw, (max-width: 1640px) 77vw, 1260px" width="1600" height="811" loading="lazy" decoding="async" alt="" draggable="false">
               <div class="feature-slide-copy">
                 <span class="feature-slide-product">CCTV</span>
                 <h2 data-i18n="showcaseCameraTitle">Zorné pole kamery na mapě</h2>
