@@ -100,7 +100,7 @@
     const viewport = showcase.querySelector('[data-feature-viewport]');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let active = 0, visible = false, hovering = false, focused = false;
-    let touch, timer;
+    let touch, timer, outgoing, slideMotion;
 
     function scheduleRotation() {
       clearTimeout(timer);
@@ -108,20 +108,48 @@
         timer = setTimeout(() => showSlide(active + 1),6500);
       }
     }
-    function showSlide(index, manual = false) {
+    function finishSlideMotion() {
+      slideMotion?.forEach(animation => animation.cancel());
+      slideMotion = undefined;
+      if (outgoing) {
+        outgoing.hidden = true;
+        outgoing.removeAttribute('aria-hidden');
+        outgoing = undefined;
+      }
+    }
+    function showSlide(index, manual = false, direction = 1) {
+      const next = (index + slides.length) % slides.length;
+      if (next === active) { scheduleRotation(); return; }
+      finishSlideMotion();
       viewport.setAttribute('aria-live',manual ? 'polite' : 'off');
-      slides[active].hidden = true;
+      const previous = slides[active];
       dots[active].setAttribute('aria-pressed','false');
-      active = (index + slides.length) % slides.length;
-      slides[active].hidden = false;
+      active = next;
+      const incoming = slides[active];
+      incoming.hidden = false;
       dots[active].setAttribute('aria-pressed','true');
+      if (visible && !reducedMotion.matches) {
+        const gap = getComputedStyle(viewport).columnGap;
+        const right = `translateX(calc(100% + ${gap}))`;
+        const left = `translateX(calc(-100% - ${gap}))`;
+        const timing = {duration:550,easing:'cubic-bezier(.25,.7,.3,1)',fill:'both'};
+        outgoing = previous;
+        outgoing.setAttribute('aria-hidden','true');
+        const motion = slideMotion = [
+          previous.animate([{transform:'translateX(0)'},{transform:direction>0?left:right}],timing),
+          incoming.animate([{transform:direction>0?right:left},{transform:'translateX(0)'}],timing)
+        ];
+        Promise.allSettled(motion.map(animation => animation.finished)).then(() => {
+          if (slideMotion === motion) finishSlideMotion();
+        });
+      } else previous.hidden = true;
       scheduleRotation();
     }
     new IntersectionObserver(([entry]) => {
       visible = entry.intersectionRatio >= .35;
       scheduleRotation();
     },{threshold:.35}).observe(showcase);
-    reducedMotion.addEventListener('change',scheduleRotation);
+    reducedMotion.addEventListener('change',() => { finishSlideMotion(); scheduleRotation(); });
     document.addEventListener('visibilitychange',scheduleRotation);
     showcase.addEventListener('pointerenter',event => {
       if (event.pointerType === 'mouse') { hovering = true; scheduleRotation(); }
@@ -137,7 +165,8 @@
     showcase.addEventListener('keydown',event => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
-      showSlide(active + (event.key === 'ArrowRight' ? 1 : -1),true);
+      const direction = event.key === 'ArrowRight' ? 1 : -1;
+      showSlide(active + direction,true,direction);
       dots[active].focus();
     });
     showcase.addEventListener('pointerdown',event => {
@@ -149,7 +178,10 @@
       const dx = event.clientX - touch.x;
       const dy = event.clientY - touch.y;
       touch = undefined;
-      if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.3) showSlide(active + (dx < 0 ? 1 : -1),true);
+      if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        const direction = dx < 0 ? 1 : -1;
+        showSlide(active + direction,true,direction);
+      }
     });
   }
   document.getElementById('language').addEventListener('change',event=>{language=text[event.target.value]?event.target.value:'cs';try{localStorage.setItem('goom.site.language',language);}catch{}render();});
