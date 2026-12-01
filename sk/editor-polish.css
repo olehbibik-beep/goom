@@ -28,6 +28,8 @@
     position:relative; display:inline-flex; flex-direction:row; align-items:center; gap:9px;
     margin-top:3px; min-height:28px; width:fit-content; cursor:pointer;
 }
+.welcome-copyright a { color:inherit; text-decoration:none; }
+.welcome-copyright a:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px; }
 .email-account-switch input { position:absolute; width:1px; height:1px; opacity:0; }
 .email-account-switch-track { display:inline-block; position:relative; width:36px; height:20px; flex:none; border-radius:999px; background:#34383a; }
 .email-account-switch-track::after { content:''; position:absolute; inset:3px auto 3px 3px; width:14px; border-radius:50%; background:#f1f2f2; }

@@ -15,8 +15,9 @@
   <link rel="stylesheet" href="styles.css?v=20261125-trunk-12">
   <link rel="stylesheet" href="launch.css?v=20261125-trunk-12">
   <link rel="stylesheet" href="community.css?v=20261128-community-23">
+  <link rel="stylesheet" href="features.css?v=20261201-showcase-32">
   <script src="site-stats.js?v=20261128-community-23" defer></script>
-  <script src="main.js?v=20261128-community-23" defer></script>
+  <script src="main.js?v=20261201-showcase-32" defer></script>
   <script src="hero-trails.js?v=20261121-silent-1" defer></script>
 <script src="silent-video.js?v=20261121-silent-1"></script>
 <link rel="stylesheet" href="reviews.css?v=20261130-community-reviews-29">
@@ -58,6 +59,32 @@
         <p class="hero-note" data-i18n="heroNote">Základní práce zdarma. Pro pro cloud a vlastní pracovní nástroje.</p>
       </div>
       <button id="heroMotion" class="motion-toggle" type="button" aria-label="Pozastavit pozadí" aria-pressed="false" hidden><svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12M16 6v12"/></svg><svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7Z"/></svg></button>
+    </section>
+    <section id="features" class="feature-showcase" aria-label="Ukázky funkcí GooM" data-i18n-label="showcaseLabel">
+      <div class="feature-showcase-frame">
+        <div aria-live="polite">
+          <article class="feature-slide" data-feature-slide="pzts">
+            <img src="/features/pzts12.webp" srcset="/features/pzts12-small.webp 1020w, /features/pzts12.webp 2040w" sizes="(max-width: 720px) 100vw, (max-width: 1520px) 85vw, 1292px" width="2040" height="939" loading="lazy" decoding="async" alt="" draggable="false">
+            <div class="feature-slide-copy">
+              <span class="feature-slide-product">PZTS</span>
+              <h2 data-i18n="showcasePhotoTitle">Z fotky rovnou do půdorysu</h2>
+              <p data-i18n="showcasePhotoText">V Pro vyfoťte papírový plán na tabletu. PZTS narovná perspektivu a připraví podklad pro výkres.</p>
+            </div>
+          </article>
+          <article class="feature-slide" data-feature-slide="eps" hidden>
+            <img src="/features/eps12.webp" srcset="/features/eps12-small.webp 1020w, /features/eps12.webp 2040w" sizes="(max-width: 720px) 100vw, (max-width: 1520px) 85vw, 1292px" width="2040" height="1177" loading="lazy" decoding="async" alt="" draggable="false">
+            <div class="feature-slide-copy">
+              <span class="feature-slide-product">EPS</span>
+              <h2 data-i18n="showcaseNumberingTitle">Automatické číslování hlásičů</h2>
+              <p data-i18n="showcaseNumberingText">Rozmisťujte hlásiče na výkresu. EPS jim přiřadí čísla podle zvolené smyčky.</p>
+            </div>
+          </article>
+        </div>
+        <div class="feature-slide-controls">
+          <button type="button" data-feature-direction="-1" aria-label="Předchozí ukázka" data-i18n-label="showcasePrevious">‹</button>
+          <button type="button" data-feature-direction="1" aria-label="Další ukázka" data-i18n-label="showcaseNext">›</button>
+        </div>
+      </div>
     </section>
 <section class="community-stats wrap" id="communityStats" data-state="loading" aria-live="polite" aria-labelledby="communityTitle"><div class="maker-section community-intro"><p class="eyebrow" data-i18n="makerEyebrow">Z PRAXE DO PRAXE</p><div><h2 id="communityTitle" data-i18n="makerTitle">Od projektantů pro projektanty.</h2><p class="maker-lead" data-i18n="makerLead">Od montérů a techniků pro montéry a techniky.</p><p data-i18n="makerText">Děláme složité věci jednoduchými. Aby práce přinášela radost a výsledek fungoval přesně tak, jak jste si jej představovali.</p></div></div><div class="community-stat community-stat-hours"><svg class="community-gauge" viewBox="0 0 280 260" preserveAspectRatio="xMidYMid meet" role="progressbar" data-gauge="hours" aria-valuemin="0"><path class="gauge-track" d="M130 240 A110 110 0 0 0 130 20"/><path class="gauge-band"/><path class="gauge-band"/><path class="gauge-band"/></svg><div class="community-stat-content"><strong data-stat="hours">—</strong><span class="community-stat-copy"><span data-i18n="statsHours">Hodin společné práce</span></span></div></div><div class="community-stat community-stat-projects"><svg class="community-gauge" viewBox="0 0 280 260" preserveAspectRatio="xMidYMid meet" role="progressbar" data-gauge="projects" aria-valuemin="0"><path class="gauge-track" d="M150 240 A110 110 0 0 1 150 20"/><path class="gauge-band"/><path class="gauge-band"/><path class="gauge-band"/></svg><div class="community-stat-content"><strong data-stat="projects">—</strong><span class="community-stat-copy"><span data-i18n="statsProjects">Vytvořených projektů</span></span></div></div></section>
     <section class="editors-section wrap" id="editors">

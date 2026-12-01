@@ -34,6 +34,16 @@
     pl: ['Społeczność', 'Importuj DWG, DXF, PDF i obrazy. Eksportuj rysunki wektorowe jako DXF lub SVG. Podkład obrazu pozostaje rastrowy.', 'Import CAD']
   };
   for (const [lang, [navGuide, vectorText, importExport]] of Object.entries(formats)) Object.assign(text[lang], { navGuide, vectorText, importExport });
+  const showcaseCopy = {
+    cs:['Ukázky funkcí GooM','Předchozí ukázka','Další ukázka','Z fotky rovnou do půdorysu','V Pro vyfoťte papírový plán na tabletu. PZTS narovná perspektivu a připraví podklad pro výkres.','Automatické číslování hlásičů','Rozmisťujte hlásiče na výkresu. EPS jim přiřadí čísla podle zvolené smyčky.'],
+    en:['GooM feature showcases','Previous feature','Next feature','From a photo to a floor plan','Use Pro to photograph a paper plan on your tablet. PZTS corrects the perspective and prepares a drawing background.','Automatic detector numbering','Place detectors on the drawing. EPS assigns numbers within the selected loop.'],
+    de:['GooM-Funktionen im Überblick','Vorherige Funktion','Nächste Funktion','Vom Foto zum Grundriss','Fotografieren Sie mit Pro einen Papierplan auf dem Tablet. PZTS korrigiert die Perspektive und erstellt eine Zeichnungsunterlage.','Automatische Nummerierung der Melder','Platzieren Sie Melder im Plan. EPS vergibt Nummern innerhalb der gewählten Melderschleife.'],
+    ru:['Возможности GooM','Предыдущая возможность','Следующая возможность','Из фото в подложку плана','В Pro сфотографируйте бумажный план на планшете. PZTS выровняет перспективу и подготовит подложку для чертежа.','Автоматическая нумерация извещателей','Расставляйте извещатели на плане. EPS присвоит им номера в выбранном шлейфе.'],
+    pl:['Możliwości GooM','Poprzednia funkcja','Następna funkcja','Ze zdjęcia do podkładu rzutu','W wersji Pro zrób tabletem zdjęcie papierowego planu. PZTS skoryguje perspektywę i przygotuje podkład rysunku.','Automatyczna numeracja czujek','Rozmieść czujki na rysunku. EPS nada im numery w wybranej pętli.']
+  };
+  for (const [locale, [showcaseLabel,showcasePrevious,showcaseNext,showcasePhotoTitle,showcasePhotoText,showcaseNumberingTitle,showcaseNumberingText]] of Object.entries(showcaseCopy)) {
+    Object.assign(text[locale],{showcaseLabel,showcasePrevious,showcaseNext,showcasePhotoTitle,showcasePhotoText,showcaseNumberingTitle,showcaseNumberingText});
+  }
   let language='cs',period='monthly',preview='pzts',pricingProgram='pzts';
   try{const candidate=new URLSearchParams(location.search).get('lang')||localStorage.getItem('goom.site.language');if(text[candidate])language=candidate;}catch{}
   const tr=key=>text[language][key]||text.cs[key]||key;
@@ -80,6 +90,37 @@
     document.documentElement.lang=language;document.title=tr('pageTitle');document.getElementById('language').value=language;
     document.querySelectorAll('[data-guide-link]').forEach(link => { link.href = language === 'cs' ? '/guide/' : `/guide/${language}/`; });
     document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=tr(el.dataset.i18n));renderPreview();renderPrices();renderProgram();
+    document.querySelectorAll('[data-i18n-label]').forEach(el=>el.setAttribute('aria-label',tr(el.dataset.i18nLabel)));
+  }
+  const showcase = document.querySelector('.feature-showcase');
+  if (showcase) {
+    const slides = [...showcase.querySelectorAll('[data-feature-slide]')];
+    let active = 0;
+    let touch;
+    const changeSlide = direction => {
+      slides[active].hidden = true;
+      active = (active + direction + slides.length) % slides.length;
+      slides[active].hidden = false;
+    };
+    showcase.querySelectorAll('[data-feature-direction]').forEach(button => {
+      button.addEventListener('click',() => changeSlide(Number(button.dataset.featureDirection)));
+    });
+    showcase.addEventListener('keydown',event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      changeSlide(event.key === 'ArrowRight' ? 1 : -1);
+    });
+    showcase.addEventListener('pointerdown',event => {
+      if (event.pointerType === 'touch' && !event.target.closest('button')) touch = {id:event.pointerId,x:event.clientX,y:event.clientY};
+    });
+    showcase.addEventListener('pointercancel',() => { touch = undefined; });
+    showcase.addEventListener('pointerup',event => {
+      if (touch?.id !== event.pointerId) return;
+      const dx = event.clientX - touch.x;
+      const dy = event.clientY - touch.y;
+      touch = undefined;
+      if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.3) changeSlide(dx < 0 ? 1 : -1);
+    });
   }
   document.getElementById('language').addEventListener('change',event=>{language=text[event.target.value]?event.target.value:'cs';try{localStorage.setItem('goom.site.language',language);}catch{}render();});
   document.querySelectorAll('[data-preview]').forEach(button=>button.addEventListener('click',()=>{preview=button.dataset.preview;renderPreview();}));
