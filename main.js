@@ -35,14 +35,15 @@
   };
   for (const [lang, [navGuide, vectorText, importExport]] of Object.entries(formats)) Object.assign(text[lang], { navGuide, vectorText, importExport });
   const showcaseCopy = {
-    cs:['Ukázky funkcí GooM','Předchozí ukázka','Další ukázka','Z fotky rovnou do půdorysu','V Pro vyfoťte papírový plán na tabletu. PZTS narovná perspektivu a připraví podklad pro výkres.','Automatické číslování hlásičů','Rozmisťujte hlásiče na výkresu. EPS jim přiřadí čísla podle zvolené smyčky.'],
-    en:['GooM feature showcases','Previous feature','Next feature','From a photo to a floor plan','Use Pro to photograph a paper plan on your tablet. PZTS corrects the perspective and prepares a drawing background.','Automatic detector numbering','Place detectors on the drawing. EPS assigns numbers within the selected loop.'],
-    de:['GooM-Funktionen im Überblick','Vorherige Funktion','Nächste Funktion','Vom Foto zum Grundriss','Fotografieren Sie mit Pro einen Papierplan auf dem Tablet. PZTS korrigiert die Perspektive und erstellt eine Zeichnungsunterlage.','Automatische Nummerierung der Melder','Platzieren Sie Melder im Plan. EPS vergibt Nummern innerhalb der gewählten Melderschleife.'],
-    ru:['Возможности GooM','Предыдущая возможность','Следующая возможность','Из фото в подложку плана','В Pro сфотографируйте бумажный план на планшете. PZTS выровняет перспективу и подготовит подложку для чертежа.','Автоматическая нумерация извещателей','Расставляйте извещатели на плане. EPS присвоит им номера в выбранном шлейфе.'],
-    pl:['Możliwości GooM','Poprzednia funkcja','Następna funkcja','Ze zdjęcia do podkładu rzutu','W wersji Pro zrób tabletem zdjęcie papierowego planu. PZTS skoryguje perspektywę i przygotuje podkład rysunku.','Automatyczna numeracja czujek','Rozmieść czujki na rysunku. EPS nada im numery w wybranej pętli.']
+    cs:['Ukázky funkcí GooM','Zobrazit','Z fotky rovnou do půdorysu','V Pro vyfoťte papírový plán na tabletu. PZTS narovná perspektivu a připraví podklad pro výkres.','Automatické číslování hlásičů','Rozmisťujte hlásiče na výkresu. EPS jim přiřadí čísla podle zvolené smyčky.','Zorné pole kamery na mapě','Umístěte kamery na leteckou či schematickou mapu a zkontrolujte, kam až vidí.'],
+    en:['GooM feature showcases','Show','From a photo to a floor plan','Use Pro to photograph a paper plan on your tablet. PZTS corrects the perspective and prepares a drawing background.','Automatic detector numbering','Place detectors on the drawing. EPS assigns numbers within the selected loop.','Camera coverage on the map','Place cameras on an aerial or schematic map and check how much of the area they cover.'],
+    de:['GooM-Funktionen im Überblick','Anzeigen','Vom Foto zum Grundriss','Fotografieren Sie mit Pro einen Papierplan auf dem Tablet. PZTS korrigiert die Perspektive und erstellt eine Zeichnungsunterlage.','Automatische Nummerierung der Melder','Platzieren Sie Melder im Plan. EPS vergibt Nummern innerhalb der gewählten Melderschleife.','Kamerasichtfeld auf der Karte','Platzieren Sie Kameras auf einem Luftbild oder einer schematischen Karte und prüfen Sie ihre Sichtfelder.'],
+    ru:['Возможности GooM','Показать','Из фото в подложку плана','В Pro сфотографируйте бумажный план на планшете. PZTS выровняет перспективу и подготовит подложку для чертежа.','Автоматическая нумерация извещателей','Расставляйте извещатели на плане. EPS присвоит им номера в выбранном шлейфе.','Обзор камер на карте','Размещайте камеры на спутниковой или схематичной карте и проверяйте зоны обзора.'],
+    pl:['Możliwości GooM','Pokaż','Ze zdjęcia do podkładu rzutu','W wersji Pro zrób tabletem zdjęcie papierowego planu. PZTS skoryguje perspektywę i przygotuje podkład rysunku.','Automatyczna numeracja czujek','Rozmieść czujki na rysunku. EPS nada im numery w wybranej pętli.','Pole widzenia kamer na mapie','Rozmieść kamery na mapie lotniczej lub schematycznej i sprawdź ich zasięg.']
   };
-  for (const [locale, [showcaseLabel,showcasePrevious,showcaseNext,showcasePhotoTitle,showcasePhotoText,showcaseNumberingTitle,showcaseNumberingText]] of Object.entries(showcaseCopy)) {
-    Object.assign(text[locale],{showcaseLabel,showcasePrevious,showcaseNext,showcasePhotoTitle,showcasePhotoText,showcaseNumberingTitle,showcaseNumberingText});
+  for (const [locale, [showcaseLabel,show,showcasePhotoTitle,showcasePhotoText,showcaseNumberingTitle,showcaseNumberingText,showcaseCameraTitle,showcaseCameraText]] of Object.entries(showcaseCopy)) {
+    Object.assign(text[locale],{showcaseLabel,showcasePhotoTitle,showcasePhotoText,showcaseNumberingTitle,showcaseNumberingText,showcaseCameraTitle,showcaseCameraText,
+      showcasePzts:`${show} PZTS`,showcaseEps:`${show} EPS`,showcaseCctv:`${show} CCTV`});
   }
   let language='cs',period='monthly',preview='pzts',pricingProgram='pzts';
   try{const candidate=new URLSearchParams(location.search).get('lang')||localStorage.getItem('goom.site.language');if(text[candidate])language=candidate;}catch{}
@@ -95,20 +96,49 @@
   const showcase = document.querySelector('.feature-showcase');
   if (showcase) {
     const slides = [...showcase.querySelectorAll('[data-feature-slide]')];
-    let active = 0;
-    let touch;
-    const changeSlide = direction => {
+    const dots = [...showcase.querySelectorAll('[data-feature-to]')];
+    const viewport = showcase.querySelector('[data-feature-viewport]');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let active = 0, visible = false, hovering = false, focused = false;
+    let touch, timer;
+
+    function scheduleRotation() {
+      clearTimeout(timer);
+      if (visible && !document.hidden && !reducedMotion.matches && !hovering && !focused) {
+        timer = setTimeout(() => showSlide(active + 1),6500);
+      }
+    }
+    function showSlide(index, manual = false) {
+      viewport.setAttribute('aria-live',manual ? 'polite' : 'off');
       slides[active].hidden = true;
-      active = (active + direction + slides.length) % slides.length;
+      dots[active].setAttribute('aria-pressed','false');
+      active = (index + slides.length) % slides.length;
       slides[active].hidden = false;
-    };
-    showcase.querySelectorAll('[data-feature-direction]').forEach(button => {
-      button.addEventListener('click',() => changeSlide(Number(button.dataset.featureDirection)));
+      dots[active].setAttribute('aria-pressed','true');
+      scheduleRotation();
+    }
+    new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= .35;
+      scheduleRotation();
+    },{threshold:.35}).observe(showcase);
+    reducedMotion.addEventListener('change',scheduleRotation);
+    document.addEventListener('visibilitychange',scheduleRotation);
+    showcase.addEventListener('pointerenter',event => {
+      if (event.pointerType === 'mouse') { hovering = true; scheduleRotation(); }
+    });
+    showcase.addEventListener('pointerleave',event => {
+      if (event.pointerType === 'mouse') { hovering = false; scheduleRotation(); }
+    });
+    showcase.addEventListener('focusin',() => { focused = true; scheduleRotation(); });
+    showcase.addEventListener('focusout',event => { focused = showcase.contains(event.relatedTarget); scheduleRotation(); });
+    dots.forEach((button,index) => {
+      button.addEventListener('click',() => showSlide(index,true));
     });
     showcase.addEventListener('keydown',event => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
-      changeSlide(event.key === 'ArrowRight' ? 1 : -1);
+      showSlide(active + (event.key === 'ArrowRight' ? 1 : -1),true);
+      dots[active].focus();
     });
     showcase.addEventListener('pointerdown',event => {
       if (event.pointerType === 'touch' && !event.target.closest('button')) touch = {id:event.pointerId,x:event.clientX,y:event.clientY};
@@ -119,7 +149,7 @@
       const dx = event.clientX - touch.x;
       const dy = event.clientY - touch.y;
       touch = undefined;
-      if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.3) changeSlide(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.3) showSlide(active + (dx < 0 ? 1 : -1),true);
     });
   }
   document.getElementById('language').addEventListener('change',event=>{language=text[event.target.value]?event.target.value:'cs';try{localStorage.setItem('goom.site.language',language);}catch{}render();});

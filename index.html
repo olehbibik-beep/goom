@@ -15,9 +15,9 @@
   <link rel="stylesheet" href="styles.css?v=20261125-trunk-12">
   <link rel="stylesheet" href="launch.css?v=20261125-trunk-12">
   <link rel="stylesheet" href="community.css?v=20261128-community-23">
-  <link rel="stylesheet" href="features.css?v=20261201-showcase-32">
+  <link rel="stylesheet" href="features.css?v=20261201-showcase-33">
   <script src="site-stats.js?v=20261128-community-23" defer></script>
-  <script src="main.js?v=20261201-showcase-32" defer></script>
+  <script src="main.js?v=20261201-showcase-33" defer></script>
   <script src="hero-trails.js?v=20261121-silent-1" defer></script>
 <script src="silent-video.js?v=20261121-silent-1"></script>
 <link rel="stylesheet" href="reviews.css?v=20261130-community-reviews-29">
@@ -62,9 +62,9 @@
     </section>
     <section id="features" class="feature-showcase" aria-label="Ukázky funkcí GooM" data-i18n-label="showcaseLabel">
       <div class="feature-showcase-frame">
-        <div aria-live="polite">
+        <div data-feature-viewport aria-live="off">
           <article class="feature-slide" data-feature-slide="pzts">
-            <img src="/features/pzts12.webp" srcset="/features/pzts12-small.webp 1020w, /features/pzts12.webp 2040w" sizes="(max-width: 720px) 100vw, (max-width: 1520px) 85vw, 1292px" width="2040" height="939" loading="lazy" decoding="async" alt="" draggable="false">
+            <img src="/features/pzts12.webp" srcset="/features/pzts12-small.webp 1020w, /features/pzts12.webp 2040w" sizes="(max-width: 720px) 95vw, 820px" width="2040" height="939" loading="lazy" decoding="async" alt="" draggable="false">
             <div class="feature-slide-copy">
               <span class="feature-slide-product">PZTS</span>
               <h2 data-i18n="showcasePhotoTitle">Z fotky rovnou do půdorysu</h2>
@@ -72,17 +72,26 @@
             </div>
           </article>
           <article class="feature-slide" data-feature-slide="eps" hidden>
-            <img src="/features/eps12.webp" srcset="/features/eps12-small.webp 1020w, /features/eps12.webp 2040w" sizes="(max-width: 720px) 100vw, (max-width: 1520px) 85vw, 1292px" width="2040" height="1177" loading="lazy" decoding="async" alt="" draggable="false">
+            <img src="/features/eps12.webp" srcset="/features/eps12-small.webp 1020w, /features/eps12.webp 2040w" sizes="(max-width: 720px) 95vw, 820px" width="2040" height="1177" loading="lazy" decoding="async" alt="" draggable="false">
             <div class="feature-slide-copy">
               <span class="feature-slide-product">EPS</span>
               <h2 data-i18n="showcaseNumberingTitle">Automatické číslování hlásičů</h2>
               <p data-i18n="showcaseNumberingText">Rozmisťujte hlásiče na výkresu. EPS jim přiřadí čísla podle zvolené smyčky.</p>
             </div>
           </article>
+          <article class="feature-slide" data-feature-slide="cctv" hidden>
+            <img src="/features/cctv12.webp" srcset="/features/cctv12-small.webp 800w, /features/cctv12.webp 1600w" sizes="(max-width: 720px) 95vw, 820px" width="1600" height="811" loading="lazy" decoding="async" alt="" draggable="false">
+            <div class="feature-slide-copy">
+              <span class="feature-slide-product">CCTV</span>
+              <h2 data-i18n="showcaseCameraTitle">Zorné pole kamery na mapě</h2>
+              <p data-i18n="showcaseCameraText">Umístěte kamery na leteckou či schematickou mapu a zkontrolujte, kam až vidí.</p>
+            </div>
+          </article>
         </div>
         <div class="feature-slide-controls">
-          <button type="button" data-feature-direction="-1" aria-label="Předchozí ukázka" data-i18n-label="showcasePrevious">‹</button>
-          <button type="button" data-feature-direction="1" aria-label="Další ukázka" data-i18n-label="showcaseNext">›</button>
+          <button type="button" data-feature-to="pzts" aria-label="Zobrazit PZTS" data-i18n-label="showcasePzts" aria-pressed="true"></button>
+          <button type="button" data-feature-to="eps" aria-label="Zobrazit EPS" data-i18n-label="showcaseEps" aria-pressed="false"></button>
+          <button type="button" data-feature-to="cctv" aria-label="Zobrazit CCTV" data-i18n-label="showcaseCctv" aria-pressed="false"></button>
         </div>
       </div>
     </section>
