@@ -1,6 +1,6 @@
 (() => {
     // Change this version whenever publishing application files together.
-    const version = "20261130-editor-polish-29";
+    const version = "20261201-icon-editor-31";
     let started = false;
     let pdfLoading = null;
     let pdfAttempt = 0;

@@ -152,6 +152,56 @@
 .trunk-line-preview { display:grid; place-items:center; flex:1 0 100%; min-height:58px; background:linear-gradient(90deg,#e4e6e9 50%,#161719 50%); }
 .trunk-line-preview svg { width:100%; height:52px; }
 
+#iconEditorModal .modal-content {
+    width:min(1360px,calc(100vw - 32px)); max-width:min(1360px,calc(100vw - 32px));
+    padding:0 clamp(12px,2vw,24px) 20px; scroll-padding-top:54px;
+}
+#iconEditorModal .modal-title {
+    position:sticky; top:0; z-index:5; height:auto; min-height:46px;
+    background:#1b1b1e; padding:6px 0; margin:0 0 6px; border:0;
+}
+#iconEditorHeading { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#iconEditorModal .toolbar-menu-preset { min-width:0; border:0; box-shadow:none; background:#e0e3e7; }
+#iconEditorModal .toolbar-menu-preset.selected { background:#f4f5f6; opacity:1; }
+#iconEditorModal .toolbar-menu-preset[data-readonly] { filter:grayscale(1); background:#d5d6d9; }
+#iconEditorModal .toolbar-menu-preset-name { flex:none; border-bottom:0!important; }
+#iconEditorModal .toolbar-menu-preset-icons { flex:1 1 0; align-self:stretch; }
+#iconEditorModal .toolbar-menu-preset-icons button { border:0; }
+#iconEditorModal .toolbar-menu-preset-icons button.selected { background:#dce4eb; }
+#iconEditorModal .toolbar-menu-active-indicator.active { background:var(--program-focus); }
+#iconEditorModal .toolbar-menu-editor-actions { flex-wrap:wrap; }
+#iconEditorModal .toolbar-menu-editor-actions-group,
+#iconEditorModal .toolbar-slot-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+#iconEditorModal .toolbar-slot-actions[hidden] { display:none; }
+#iconEditorModal .toolbar-slot-actions :is(.ui-select-trigger,.btn-cad) { font-size:12px; }
+#iconEditorModal #btnToolbarMenuSave[hidden] { display:none; }
+#iconEditorModal #btnToolbarMenuNew {
+    width:auto; height:auto; min-height:34px; padding:7px 12px!important; flex:none;
+    background:var(--program-accent)!important; color:var(--program-ink)!important; font-size:13px!important; font-weight:650!important;
+}
+#iconEditorModal #btnToolbarMenuNew:hover:not(:disabled) { background:var(--program-accent-light)!important; }
+#iconEditorModal .icon-editor-layout { grid-template-columns:minmax(0,420px) 36px minmax(0,1.1fr) minmax(145px,.8fr); gap:12px; }
+#iconEditorModal :is(.icon-editor-canvas-wrap,#iconEditorCanvas) { width:100%; max-width:420px; border:0; }
+#iconEditorModal .icon-editor-palette { grid-template-columns:repeat(12,minmax(0,1fr)); max-width:225px; }
+#iconEditorModal .icon-editor-color-swatch { width:100%; min-width:0; }
+#iconEditorModal .icon-editor-operations { min-width:0; }
+#iconEditorModal .icon-template { border:0; background:#29292e; width:100%; max-width:250px; box-sizing:border-box; }
+#iconEditorModal .icon-editor-actions button { padding:7px 9px!important; }
+#iconEditorModal[data-symbol-readonly] .icon-editor-layout { grid-template-columns:minmax(0,420px) minmax(0,240px); }
+#iconEditorModal[data-symbol-readonly] .icon-editor-operations { grid-column:auto; }
+#iconEditorModal[data-symbol-readonly] :is(.icon-editor-canvas-controls,.icon-editor-shape-tools,.icon-editor-style-panel,.icon-editor-actions,.icon-editor-route-properties label) { display:none; }
+#iconEditorModal[data-symbol-readonly] #iconEditorCanvas { cursor:default; }
+@media(max-width:850px) {
+    #iconEditorModal .icon-editor-layout { grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr); }
+    #iconEditorModal .icon-editor-operations { grid-column:3; }
+}
+@media(max-width:650px) {
+    #iconEditorModal .icon-editor-layout { grid-template-columns:minmax(0,1fr) 36px; }
+    #iconEditorModal .icon-editor-style-panel,
+    #iconEditorModal .icon-editor-operations { grid-column:1 / -1; grid-row:auto; }
+    #iconEditorModal[data-symbol-readonly] .icon-editor-layout { grid-template-columns:minmax(0,1fr); }
+}
+
 .main-menu-guide { color: inherit; font-size: .86rem; margin-top: 8px; text-underline-offset: .2em; }
 #btnUpdatePro { text-decoration: none; }
 #drawingImportLabel { font-size: clamp(10px, 1.2vw, 13px); white-space: normal; }

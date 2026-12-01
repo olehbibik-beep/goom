@@ -37,6 +37,7 @@ const toolbarMenuTypes = toolbarMenuDeviceButtons.map(button => ({
     title: toolbarMenuTypeLabels[button.dataset.type] || button.title || button.dataset.type
 }));
 const validToolbarMenuTypes = new Set(toolbarMenuTypes.map(item => item.type));
+const toolbarDetectorTypes = toolbarMenuTypes.filter(({type}) => !['floorPassage','trunkTool','textNode'].includes(type));
 const defaultToolbarMenu = {
     id: 'default',
     name: 'Default',
@@ -109,6 +110,7 @@ function sanitizeToolbarMenu(menu, id, fallbackName) {
         ? [...new Set(menu.deviceTypes.filter(type => validToolbarMenuTypes.has(type)))] : [];
     const name = typeof menu.name === 'string' ? menu.name.trim().slice(0, 32) : '';
     const cleaned = { id, name: name || fallbackName, deviceTypes:deviceTypes.length ? withInfrastructureTools(deviceTypes) : deviceTypes };
+    if (menu.fixedDeviceTypes === true) cleaned.fixedDeviceTypes = true;
     if (menu.icons && typeof menu.icons === 'object' && !Array.isArray(menu.icons)) {
         cleaned.icons = Object.fromEntries(
             Object.entries(menu.icons)
@@ -120,7 +122,7 @@ function sanitizeToolbarMenu(menu, id, fallbackName) {
 }
 
 function addNewToolbarDeviceTypes(menu) {
-    if (!menu.deviceTypes.length || NEW_TOOLBAR_DEVICE_TYPES.every(type => menu.deviceTypes.includes(type))) return menu;
+    if (menu.fixedDeviceTypes || !menu.deviceTypes.length || NEW_TOOLBAR_DEVICE_TYPES.every(type => menu.deviceTypes.includes(type))) return menu;
     const types = new Set([...menu.deviceTypes, ...NEW_TOOLBAR_DEVICE_TYPES]);
     return { ...menu, deviceTypes: toolbarMenuTypes.filter(({ type }) => types.has(type)).map(({ type }) => type) };
 }
@@ -189,13 +191,16 @@ function sharedToolbarRef(db, preset) {
 }
 
 function sharedToolbarData(menu) {
-    return { name: menu.name, deviceTypes: menu.deviceTypes, iconsJson: JSON.stringify(menu.icons || {}) };
+    // Keep an administrator's explicit list separate from legacy menus that still get new stock devices.
+    const icons = menu.fixedDeviceTypes ? {...menu.icons,__fixedDeviceTypes:true} : menu.icons || {};
+    return { name: menu.name, deviceTypes: menu.deviceTypes, iconsJson: JSON.stringify(icons) };
 }
 
 function readSharedToolbarMenu(id, data, fallbackName) {
     if (!data) return null;
     try {
-        const menu = sanitizeToolbarMenu({ ...data, icons: JSON.parse(data.iconsJson) }, id, fallbackName);
+        const icons = JSON.parse(data.iconsJson);
+        const menu = sanitizeToolbarMenu({ ...data, icons, fixedDeviceTypes:icons?.__fixedDeviceTypes === true }, id, fallbackName);
         return menu.deviceTypes.length ? addNewToolbarDeviceTypes(menu) : null;
     } catch { return null; }
 }
@@ -344,10 +349,12 @@ function renderToolbarMenuPresets() {
     const container = document.getElementById('toolbarMenuPresets');
     const addMenuButton = document.getElementById('btnToolbarMenuNew');
     const toolbarMenuActions = document.querySelector('.toolbar-menu-editor-actions');
+    const scrollOffsets = new Map([...container.children].map(row => [row.dataset.menuId,row.querySelector('.toolbar-menu-preset-icons')?.scrollLeft || 0]));
     container.replaceChildren();
     toolbarMenus.forEach(menu => {
         const card = document.createElement('div');
         card.className = `toolbar-menu-preset${activeToolbarMenuId === menu.id ? ' selected' : ''}`;
+        card.toggleAttribute('data-readonly',!canEditToolbarPreset(menu));
         card.dataset.menuId = menu.id;
         const indicator = document.createElement('span');
         indicator.className = `toolbar-menu-active-indicator${activeToolbarMenuId === menu.id ? ' active' : ''}`;
@@ -368,7 +375,7 @@ function renderToolbarMenuPresets() {
         const preview = editingToolbarMenu?.id === menu.id ? editingToolbarMenu : menu;
         const icons = document.createElement('span');
         icons.className = 'toolbar-menu-preset-icons';
-        withInfrastructureTools(menu.deviceTypes).forEach(type => {
+        withInfrastructureTools(preview.deviceTypes).forEach(type => {
             const iconButton = document.createElement('button');
             iconButton.type = 'button';
             iconButton.dataset.type = type;
@@ -380,10 +387,8 @@ function renderToolbarMenuPresets() {
             iconButton.addEventListener('click', async event => {
                 event.stopPropagation();
                 document.querySelector('.icon-editor-text-input')?.blur();
-                if (editingToolbarMenu?.id !== menu.id && !await selectToolbarMenuForEditing(menu.id)) return;
-                if (iconEditorDeviceTypes.some(([iconType]) => iconType === type)) {
-                    selectIconEditorTarget(type);
-                }
+                if (editingToolbarMenu?.id !== menu.id) await selectToolbarMenuForEditing(menu.id,false,type);
+                else selectIconEditorTarget(type);
             });
             icons.append(iconButton);
         });
@@ -405,9 +410,9 @@ function renderToolbarMenuPresets() {
         }
         card.append(icons, removeMenu);
         container.append(card);
+        icons.scrollLeft = scrollOffsets.get(menu.id) || 0;
     });
     addMenuButton.disabled = personalToolbarMenuCount() >= toolbarMenuLimit;
-    addMenuButton.title = addMenuButton.disabled ? tr('Можно создать не более 7 меню') : tr('Добавить меню');
     toolbarMenuActions.prepend(addMenuButton);
     updateToolbarMenuRowHighlights();
 }
@@ -425,13 +430,24 @@ function updateToolbarMenuRowHighlights() {
             'active', row.dataset.menuId === activeToolbarMenuId
         );
     });
+    document.getElementById('btnToolbarSlotRemove').disabled = Boolean(toolbarSavePending) ||
+        !toolbarDetectorTypes.some(({type}) => type === iconEditorTarget.value && editingToolbarMenu?.deviceTypes.includes(type));
 }
 
 function updateToolbarMenuEditorStatus() {
     if (!window.hasAdminAccess?.()) toolbarShareRequested = false;
+    const heading = document.getElementById('iconEditorHeading');
+    const title = tr('Editor nabídek a ikon');
+    heading.textContent = editingToolbarMenu?.name ? `${title} · ${editingToolbarMenu.name}` : title;
     const saveButton = document.getElementById('btnToolbarMenuSave');
     const publishButton = document.getElementById('btnToolbarMenuPublish');
     const share = document.getElementById('toolbarMenuShare');
+    const addButton = document.getElementById('btnToolbarMenuNew');
+    const copyDrawing = isDrawingToolbarMenu(editingToolbarMenu);
+    const addLabel = copyDrawing ? window.goomUI('Upravit kopii','Edit a copy','Kopie bearbeiten','Редактировать копию','Edytuj kopię') : tr('Добавить меню');
+    addButton.textContent = '+ ' + window.goomUI('Nové','New','Neu','Новое','Nowe');
+    addButton.setAttribute('aria-label',addLabel);
+    addButton.title = addButton.disabled ? tr('Можно создать не более 7 меню') : addLabel;
     share.closest('label').hidden = !window.hasAdminAccess?.() || !editingToolbarMenu || !isPersonalToolbarMenu(editingToolbarMenu);
     share.checked = toolbarShareRequested;
     share.disabled = Boolean(toolbarSavePending);
@@ -440,11 +456,13 @@ function updateToolbarMenuEditorStatus() {
     publishButton.title = publishButton.disabled ? tr('Сначала сохраните меню') : '';
     document.getElementById('btnToolbarLegacyPreset').hidden = !getLegacyToolbarPreset();
     document.getElementById('btnToolbarImportMenus').hidden = !getLegacyPersonalToolbarMenus().length;
+    renderToolbarSlotActions();
     if (!editingToolbarMenu) return;
+    saveButton.hidden = !canEditToolbarPreset(editingToolbarMenu);
     if (!canEditToolbarPreset(editingToolbarMenu)) {
         saveButton.disabled = true;
         saveButton.textContent = tr('Сохранено');
-        document.getElementById('toolbarMenuEditorStatus').textContent = tr('Vytvořte kopii sady pro úpravy.');
+        document.getElementById('toolbarMenuEditorStatus').textContent = '';
         return;
     }
     const changed = toolbarShareRequested || editingToolbarMenuIsNew
@@ -457,6 +475,48 @@ function updateToolbarMenuEditorStatus() {
         ? tr(isPersonalToolbarMenu(editingToolbarMenu) && !toolbarShareRequested ? 'Сохранить меню' : 'Publikovat sdílenou sadu') : tr('Сохранено');
     saveButton.style.opacity = changed ? '1' : '.48';
 }
+
+const toolbarSlotPicker = document.getElementById('toolbarSlotPicker');
+function renderToolbarSlotActions() {
+    const panel = document.getElementById('toolbarSlotActions');
+    panel.hidden = !window.hasAdminAccess?.() || !canEditToolbarPreset(editingToolbarMenu);
+    if (panel.hidden) return;
+    const ui = window.goomUI;
+    const selected = toolbarSlotPicker.value;
+    const missing = toolbarDetectorTypes.filter(({type}) => !editingToolbarMenu.deviceTypes.includes(type));
+    const label = ui('Přidat zařízení','Add device','Gerät hinzufügen','Добавить устройство','Dodaj urządzenie');
+    toolbarSlotPicker.replaceChildren(new Option(ui('Vyberte zařízení','Choose a device','Gerät auswählen','Выберите устройство','Wybierz urządzenie'),''),
+        ...missing.map(({type,title}) => new Option(tr(title),type)));
+    if (missing.some(({type}) => type === selected)) toolbarSlotPicker.value = selected;
+    toolbarSlotPicker.disabled = Boolean(toolbarSavePending) || !missing.length;
+    toolbarSlotPicker.setAttribute('aria-label',label);
+    const add = document.getElementById('btnToolbarSlotAdd');
+    add.textContent = label;
+    add.disabled = !toolbarSlotPicker.value || Boolean(toolbarSavePending);
+    document.getElementById('btnToolbarSlotRemove').textContent = ui('Odebrat zařízení','Remove device','Gerät entfernen','Убрать устройство','Usuń urządzenie');
+    updateToolbarMenuRowHighlights();
+}
+toolbarSlotPicker.addEventListener('change', () => {
+    document.getElementById('btnToolbarSlotAdd').disabled = !toolbarSlotPicker.value || Boolean(toolbarSavePending);
+});
+document.getElementById('btnToolbarSlotAdd').addEventListener('click', () => {
+    const type = toolbarSlotPicker.value;
+    if (!window.hasAdminAccess?.() || !canEditToolbarPreset(editingToolbarMenu) || toolbarSavePending ||
+        editingToolbarMenu.deviceTypes.includes(type) || !toolbarDetectorTypes.some(item => item.type === type)) return;
+    editingToolbarMenu.deviceTypes.push(type);
+    editingToolbarMenu.fixedDeviceTypes = true;
+    selectIconEditorTarget(type);
+    renderToolbarMenuEditor();
+});
+document.getElementById('btnToolbarSlotRemove').addEventListener('click', () => {
+    const type = iconEditorTarget.value;
+    if (!window.hasAdminAccess?.() || !canEditToolbarPreset(editingToolbarMenu) || toolbarSavePending ||
+        !editingToolbarMenu.deviceTypes.includes(type) || !toolbarDetectorTypes.some(item => item.type === type)) return;
+    editingToolbarMenu.deviceTypes = editingToolbarMenu.deviceTypes.filter(item => item !== type);
+    editingToolbarMenu.fixedDeviceTypes = true;
+    selectIconEditorTarget(editingToolbarMenu.deviceTypes.find(item => iconEditorStockTypes.has(item)) || 'floorPassage');
+    renderToolbarMenuEditor();
+});
 
 function getLegacyPersonalToolbarMenus() {
     if (!canEditToolbarMenus()) return [];
@@ -499,9 +559,12 @@ function discardUnsavedNewMenu() {
     applyToolbarMenu(previousMenu, false);
 }
 
-async function selectToolbarMenuForEditing(id, focusName = false) {
+async function selectToolbarMenuForEditing(id, focusName = false, preferredType) {
     if (toolbarSavePending) return false;
-    if (editingToolbarMenu?.id === id) return true;
+    if (editingToolbarMenu?.id === id) {
+        if (preferredType) selectIconEditorTarget(preferredType);
+        return true;
+    }
     if (editorHasUnsavedChanges() && !await showAppConfirm(tr('Отбросить несохранённые изменения?'))) return false;
     discardUnsavedNewMenu();
     const menu = toolbarMenus.find(item => item.id === id);
@@ -514,7 +577,8 @@ async function selectToolbarMenuForEditing(id, focusName = false) {
     applyToolbarMenu(menu);
     const firstEditableType = menu.deviceTypes.find(type =>
         iconEditorDeviceTypes.some(([iconType]) => iconType === type));
-    selectIconEditorTarget(firstEditableType || iconEditorTarget.value);
+    const target = iconEditorDeviceTypes.some(([type]) => type === preferredType) ? preferredType : firstEditableType;
+    selectIconEditorTarget(target || iconEditorTarget.value);
     renderToolbarMenuEditor();
     if (focusName) document.querySelector(`.toolbar-menu-preset[data-menu-id="${CSS.escape(id)}"] .toolbar-menu-preset-name`)?.focus();
     return true;
@@ -560,23 +624,30 @@ document.getElementById('btnToolbarMenuNew').addEventListener('click', async () 
         if (editorHasUnsavedChanges()) return;
     }
     const source = getActiveToolbarMenu();
+    const copyDrawing = isDrawingToolbarMenu(source);
+    const selectedType = iconEditorTarget.value;
     toolbarMenuPreviousActiveId = activeToolbarMenuId;
     editingToolbarMenu = {
         id: `menu-${Date.now()}`,
-        name: tr`Меню ${personalToolbarMenuCount() + 1}`,
+        name: copyDrawing ? `${source.name} ${personalToolbarMenuCount() + 1}` : tr`Меню ${personalToolbarMenuCount() + 1}`,
         deviceTypes: [...source.deviceTypes],
         icons: JSON.parse(JSON.stringify(source.icons || {}))
     };
+    if (source.fixedDeviceTypes) editingToolbarMenu.fixedDeviceTypes = true;
     editingToolbarMenuIsNew = true;
-    toolbarShareRequested = Boolean(window.hasAdminAccess?.());
+    toolbarShareRequested = !copyDrawing && Boolean(window.hasAdminAccess?.());
     toolbarMenuEditorOriginal = '';
     toolbarMenus.push(JSON.parse(JSON.stringify(editingToolbarMenu)));
     applyToolbarMenu(editingToolbarMenu, false);
     const firstEditableType = editingToolbarMenu.deviceTypes.find(type =>
         iconEditorDeviceTypes.some(([iconType]) => iconType === type));
-    selectIconEditorTarget(firstEditableType || iconEditorTarget.value);
+    selectIconEditorTarget(!canEditToolbarPreset(source) && source.deviceTypes.includes(selectedType) ? selectedType : firstEditableType || selectedType);
     renderToolbarMenuEditor();
-    document.querySelector(`.toolbar-menu-preset[data-menu-id="${editingToolbarMenu.id}"] .toolbar-menu-preset-name`)?.focus();
+    const row = document.querySelector(`.toolbar-menu-preset[data-menu-id="${editingToolbarMenu.id}"]`);
+    const icons = row?.querySelector('.toolbar-menu-preset-icons');
+    const icon = icons?.querySelector('button.selected');
+    if (icon) icons.scrollLeft += icon.getBoundingClientRect().left - icons.getBoundingClientRect().left - icons.clientWidth / 2;
+    row?.querySelector('.toolbar-menu-preset-name')?.focus();
 });
 async function deleteToolbarMenu(id) {
     const menu = toolbarMenus.find(item => item.id === id);
@@ -780,5 +851,5 @@ window.addEventListener('goom-language-changed', () => {
         const name = drawingToolbarMenuName();
         document.getElementById('btnCycleToolbarMenu').setAttribute('aria-label', tr`Текущий набор меню: ${name}. Переключить набор`);
     }
-    if (iconEditorModal.style.display === 'flex') renderToolbarMenuPresets();
+    if (iconEditorModal.style.display === 'flex') renderToolbarMenuEditor();
 });

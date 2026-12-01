@@ -455,11 +455,11 @@
 
 
     </style>
-    <link rel="stylesheet" href="ui-theme.css?v=20261130-editor-polish-29">
+    <link rel="stylesheet" href="ui-theme.css?v=20261201-icon-editor-31">
 <link rel="stylesheet" href="editor-experience.css?v=20261125-drawing-15">
 <link rel="stylesheet" href="eps-theme.css?v=20261125-drawing-15">
 <script src="silent-video.js?v=20261125-drawing-15"></script>
-<link rel="stylesheet" href="editor-polish.css?v=20261130-editor-polish-29">
+<link rel="stylesheet" href="editor-polish.css?v=20261201-icon-editor-31">
 <link rel="canonical" href="https://goom.cz/eps/">
 </head>
 <body>
@@ -884,7 +884,7 @@
         <div class="modal-content">
             <div class="modal-title">
                 <button id="btnIconEditorClose" class="btn-cad icon-editor-close" type="button" title="Zavřít editor" aria-label="Zavřít editor">×</button>
-                <span>Editor nabídek a ikon</span>
+                <span id="iconEditorHeading" data-user-content>Editor nabídek a ikon</span>
             </div>
             <div class="toolbar-menu-list-shell">
                 <div class="toolbar-menu-presets" id="toolbarMenuPresets" aria-label="Nabídky a detektory k úpravě">
@@ -896,6 +896,11 @@
                 <label class="toolbar-menu-share" hidden><input type="checkbox" id="toolbarMenuShare">Dostupné všem uživatelům PROJECT</label>
                 <span id="toolbarMenuEditorStatus" style="color:var(--text-muted);font-size:12px;"></span>
                 <div class="toolbar-menu-editor-actions-group">
+                    <div class="toolbar-slot-actions" id="toolbarSlotActions" hidden>
+                        <select id="toolbarSlotPicker" aria-label="Typ zařízení"></select>
+                        <button id="btnToolbarSlotAdd" class="btn-cad" type="button">Přidat zařízení</button>
+                        <button id="btnToolbarSlotRemove" class="btn-cad" type="button">Odebrat zařízení</button>
+                    </div>
                     <button id="btnToolbarImportMenus" class="btn-cad" type="button" hidden>Importovat osobní nabídky</button>
                     <button id="btnToolbarLegacyPreset" class="btn-cad" type="button" hidden>Použít starší nabídku z tohoto zařízení</button>
                     <button id="btnToolbarMenuPublish" class="btn-cad" type="button" hidden>Publikovat pro PROJECT</button>
@@ -940,7 +945,7 @@
                     </div>
                     <button class="btn-cad icon-shape-scroll" type="button" data-shape-scroll="1" aria-label="Posunout tvary dolů" aria-controls="iconEditorShapeList"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                 </div>
-                <div>
+                <div class="icon-editor-style-panel">
                     <span class="icon-editor-color-label">Barva</span>
                     <div id="iconEditorColorPalette" class="icon-editor-palette" aria-label="Paleta barev"></div>
                     <label class="icon-editor-custom-color">Vlastní barva
@@ -962,6 +967,8 @@
                     <label class="icon-editor-field" id="iconEditorWeightField" hidden>Tloušťka textu
                         <input id="iconEditorWeight" type="range" min="100" max="900" step="100" value="700">
                     </label>
+                </div>
+                <div class="icon-editor-operations">
                     <section class="icon-template" aria-labelledby="iconTemplateTitle">
                         <button id="btnIconEditorTemplate" class="icon-template-preview" type="button" aria-label="Použít šablonu" title="Použít šablonu" disabled>
                             <img id="iconTemplateImage" alt="" hidden><span id="iconTemplateEmpty" aria-hidden="true">—</span>
@@ -1104,6 +1111,6 @@
         document.getElementById('startupLoading').hidden = false;
     }, true);
     </script>
-    <script src="bootstrap.js?v=20261130-editor-polish-29"></script>
+    <script src="bootstrap.js?v=20261201-icon-editor-31"></script>
 </body>
 </html>

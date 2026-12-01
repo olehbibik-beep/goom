@@ -74,6 +74,7 @@ function planOutputOptions(floor) {
 function getPlanOutputBounds(floor,coverage) {
     const base=getProjectBounds(floor,showDeactivatedDevices);
     let left=base.minX,top=base.minY,right=left+base.width,bottom=top+base.height;
+    const localSize=Number(document.getElementById('deviceSizeSlider').value)||14;
     for(const device of floor.devices){
         if(!showDeactivatedDevices && device.type==='deactivated')continue;
         if(coverage && hasDeviceCoverage(device)){
@@ -89,12 +90,14 @@ function getPlanOutputBounds(floor,coverage) {
             const halfHeight = (Math.abs(width * Math.sin(angle)) + Math.abs(height * Math.cos(angle))) / 2 + 10;
             left = Math.min(left, device.x - halfWidth); right = Math.max(right, device.x + halfWidth);
             top = Math.min(top, device.y - halfHeight); bottom = Math.max(bottom, device.y + halfHeight);
-        } else if(device.manualName){
-            const labelScale=1+(Number(document.getElementById('deviceSizeSlider').value)/14-1)*.5;
-            ctx.save();ctx.font=`${13*labelScale}px sans-serif`;
-            const half=ctx.measureText(device.manualName).width/2+32*labelScale;ctx.restore();
-            // A circle around text covers any rotation without clipping corners.
-            const radius=half+24*labelScale;left=Math.min(left,device.x-radius);right=Math.max(right,device.x+radius);top=Math.min(top,device.y-radius);bottom=Math.max(bottom,device.y+radius);
+        } else if (!isInfrastructureDevice(device) && device.type !== 'trunkTool') {
+            ctx.save();
+            const label=getDeviceAnnotationLayout(ctx,device,isOwnPlanEntity(device) ? localSize : device.portableSymbol?.size||14);
+            ctx.restore();
+            if (!label) continue;
+            right=Math.max(right,label.left+Math.max(label.width,label.nameWidth+label.padding)+8);
+            top=Math.min(top,label.middle-11*label.labelScale-8);
+            bottom=Math.max(bottom,label.middle+(label.name&&label.width?28:11)*label.labelScale+8);
         }
     }
     return {minX:left,minY:top,width:right-left,height:bottom-top};

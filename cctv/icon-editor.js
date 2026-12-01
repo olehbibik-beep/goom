@@ -198,13 +198,13 @@ function refreshCustomDeviceIcons(toolbarIcons = typeof getActiveToolbarMenu ===
     requestRedraw();
 }
 
-function drawEditorShape(ctx, shape) {
+function drawEditorShape(ctx, shape, theme = 'original') {
     const half = shape.size / 2;
     ctx.save();
     ctx.translate(shape.x, shape.y);
     ctx.rotate(shape.rotation * Math.PI / 180);
     if (shape.kind === 'stockIcon') {
-        if (shape.cadSymbol && drawCadSymbol(ctx, shape.stockType, shape.size / 34, 'original')) {
+        if (shape.cadSymbol && drawCadSymbol(ctx, shape.stockType, shape.size / 34, theme)) {
             ctx.restore();
             return;
         }
@@ -247,8 +247,12 @@ function drawEditorShape(ctx, shape) {
 }
 
 function redrawIconEditor() {
+    iconEditorModal.toggleAttribute('data-symbol-readonly',!canChangeIcon());
     window.refreshTrunkStyleEditor?.();
     iconEditorCtx.clearRect(0, 0, 400, 400);
+    if (!iconEditorShapes.length && iconEditorStockTypes.has(iconEditorTarget.value)) {
+        drawEditorShape(iconEditorCtx,{kind:'stockIcon',stockType:iconEditorTarget.value,x:200,y:200,size:230,rotation:0});
+    }
     iconEditorShapes.forEach((shape, index) => {
         drawEditorShape(iconEditorCtx, shape);
         if (index === iconEditorSelectedIndex) {
@@ -422,7 +426,7 @@ function selectIconEditorTarget(type) {
     document.getElementById('iconEditorCurrentType').textContent =
         iconEditorDeviceTypes.find(([deviceType]) => deviceType === type)?.[1] || type;
     redrawIconEditor();
-    if (typeof renderToolbarMenuPresets === 'function') renderToolbarMenuPresets();
+    if (typeof updateToolbarMenuRowHighlights === 'function') updateToolbarMenuRowHighlights();
 }
 
 function openIconEditor(preferredType) {

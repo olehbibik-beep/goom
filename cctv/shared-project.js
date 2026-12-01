@@ -61,7 +61,7 @@ async function prepareSharedProject(data){
     await Promise.all(prepared.flatMap(f=>f.devices).flatMap(d=>(d.portableSymbol?.ops||[]).filter(op=>op[0]==='image').map(async op=>{if(sharedSymbolImages.has(op[1]))return;const image=new Image();sharedSymbolImages.set(op[1],image);image.src=op[1];await image.decode().catch(()=>{});} )));
     return prepared;
 }
-function drawForeignPlanDevice(context,device,skipLabels=false){
+function drawForeignPlanDevice(context,device,skipLabels=false,theme='dark'){
     const symbol=device.portableSymbol;
     if(device.type==='textNode'){const size=Number(device.textSize)||13;context.save();context.fillStyle='#8b9caa';context.font=`${size}px sans-serif`;context.fillText(String(device.manualName||''),device.x,device.y);context.restore();return;}
     context.save();context.translate(device.x,device.y);context.rotate((device.rotation||0)*Math.PI/180);
@@ -72,11 +72,8 @@ function drawForeignPlanDevice(context,device,skipLabels=false){
     }else{context.strokeStyle='#8b9caa';context.lineWidth=2;context.strokeRect(-13,-13,26,26);context.fillStyle='#8b9caa';context.font='9px sans-serif';context.fillText(device.ownerApplication||'',-12,4);}
     context.restore();
     if(skipLabels)return;
-    const label=symbol?.address,number=(label?.prefix||'')+(label?.number||'');
-    context.save();context.textAlign='left';context.textBaseline='middle';context.font='bold 11px sans-serif';
-    if(number){const w=context.measureText(number).width;context.fillStyle='#17191c';context.fillRect(device.x+17,device.y+13,w+8,18);context.fillStyle='#fff';context.fillText(number,device.x+21,device.y+22);}
+    drawDeviceAnnotations(context,device,symbol?.size||14,theme);
     if(device.targetFloorName&&!(symbol?.ops||[]).some(op=>op[0]==='fillText'&&op[1]===device.targetFloorName)){context.save();context.fillStyle=symbol?.color||'#38bdf8';context.textAlign='center';context.font='11px sans-serif';context.fillText(device.targetFloorName,device.x,device.y+23*(symbol?.size||14)/14);context.restore();}
-    if(device.manualName){context.fillStyle=symbol?.color||'#8b9caa';context.font='11px sans-serif';context.fillText(device.manualName,device.x+19,device.y+(number?43:24));}context.restore();
 }
 
 function sanitizeForeignLegends(legends){return Array.isArray(legends)?legends.slice(0,8).filter(l=>l&&GOOM_APPLICATIONS.has(l.ownerApplication)&&Number.isFinite(l.x)&&Number.isFinite(l.y)&&Array.isArray(l.entries)).map(l=>({...l,entries:l.entries.slice(0,100).filter(e=>e&&typeof e.type==='string'&&typeof e.label==='string').map(e=>({...e,label:e.label.slice(0,160)}))})):[];}

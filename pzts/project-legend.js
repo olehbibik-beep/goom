@@ -112,7 +112,7 @@ function drawProjectLegend(target, floor, editing, theme) {
             drawDevice(target, {type:entry.type,x:0,y:0}, true, theme, {baseSize:14,defaultIcon:true});
         } else if (shapes.length) {
             target.scale(.075, .075); target.translate(-200, -200);
-            shapes.forEach(shape => drawEditorShape(target, shape));
+            shapes.forEach(shape => drawEditorShape(target, shape, theme));
         } else drawDevice(target, {type:entry.type, cadSymbol:entry.cadSymbol, x:0, y:0}, true, theme, {baseSize:10, defaultIcon:true});
         target.restore();
         target.fillStyle = theme === 'dark' ? '#f4f4f5' : '#171719';

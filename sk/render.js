@@ -273,9 +273,68 @@ function hitTestPlanTextNode(device, x, y, labelScale) {
     return Math.abs(localX) <= width / 2 && Math.abs(localY) <= height / 2;
 }
 
+function getDeviceSymbolRadius(device, size) {
+    const mask = getCableSymbolMask(device);
+    if (!mask) return size * 1.4;
+    const center = mask.width / 2;
+    const x = Math.max(center - mask.minX,mask.maxX + 1 - center);
+    const y = Math.max(center - mask.minY,mask.maxY + 1 - center);
+    return Math.max(size,Math.hypot(x,y) * size / 28);
+}
+
+function getDeviceAnnotationLayout(target, device, size) {
+    const {prefix = '',number = ''} = getDeviceAddressParts(device);
+    const name = device.manualName || '';
+    if (!prefix && !number && !name) return null;
+    const labelScale = (1 + size / 14) / 2;
+    const radius = getDeviceSymbolRadius(device,size);
+    const left = device.x + radius + 4 * labelScale;
+    const middle = device.y + radius * .55;
+    const fontSize = 13 * labelScale;
+    target.font = `400 ${fontSize}px sans-serif`;
+    const prefixWidth = getPlanTextWidth(target,prefix);
+    target.font = `700 ${fontSize}px sans-serif`;
+    const numberWidth = getPlanTextWidth(target,number);
+    const padding = 6 * labelScale;
+    const gap = prefix && number ? 2 * labelScale : 0;
+    const width = prefix || number ? prefixWidth + numberWidth + gap + 2 * padding : 0;
+    target.font = `${11 * labelScale}px sans-serif`;
+    const nameWidth = name ? getPlanTextWidth(target,name) : 0;
+    return {prefix,number,name,left,middle,width,nameWidth,fontSize,labelScale,padding,prefixWidth,gap};
+}
+
+function drawDeviceAnnotations(target, device, size, theme) {
+    target.save();
+    const label = getDeviceAnnotationLayout(target,device,size);
+    if (!label) { target.restore(); return; }
+    const {prefix,number,name,left,middle,width,fontSize,labelScale,padding,prefixWidth,gap} = label;
+    target.textAlign = 'left';
+    target.textBaseline = 'middle';
+    if (width) {
+        target.fillStyle = '#101216';
+        target.beginPath();
+        target.roundRect(left,middle - 11 * labelScale,width,22 * labelScale,6 * labelScale);
+        target.fill();
+        target.fillStyle = '#d1d5db';
+        target.font = `400 ${fontSize}px sans-serif`;
+        if (prefix) target.fillText(prefix,left + padding,middle);
+        target.fillStyle = '#fff';
+        target.font = `700 ${fontSize}px sans-serif`;
+        if (number) target.fillText(number,left + padding + prefixWidth + gap,middle);
+    }
+    if (name) {
+        target.font = `${11 * labelScale}px sans-serif`;
+        target.fillStyle = theme === 'dark' ? '#f2f4f7' : '#121214';
+        target.shadowColor = theme === 'dark' ? '#181a1d' : '#ffffffcc';
+        target.shadowBlur = 4;
+        target.fillText(name,left + padding,middle + (width ? 19 * labelScale : 0));
+    }
+    target.restore();
+}
+
 function drawDevice(ctx, dev, skipSelection = false, theme = 'dark', options = {}) {
     if(dev.type==='trunkJunction'){if(!skipSelection&&!isExporting&&showTrunkHandle(dev))drawInfrastructureDevice(ctx,dev,16,options);return;}
-    if(!options.portableCapture&&!isOwnPlanEntity(dev)){drawForeignPlanDevice(ctx,dev,options.skipLabels);return;}
+    if(!options.portableCapture&&!isOwnPlanEntity(dev)){drawForeignPlanDevice(ctx,dev,options.skipLabels,theme);return;}
     if(isInfrastructureDevice(dev)||dev.type==='trunkTool'){drawInfrastructureDevice(ctx,dev,options.baseSize??Number(document.getElementById('deviceSizeSlider').value),options);return;}
     let slider = document.getElementById('deviceSizeSlider');
     let baseSize = options.baseSize ?? ((slider && slider.value) ? parseInt(slider.value) : 16);
@@ -316,11 +375,12 @@ function drawDevice(ctx, dev, skipSelection = false, theme = 'dark', options = {
     const selected = activeDeviceIds.has(dev.id);
     const hovered = window.hoveredDeviceId === dev.id;
     if ((selected || hovered) && !isExporting && !skipSelection) {
+        const halo = hovered ? getDeviceSymbolRadius(dev,baseSize) + 7 * sMult : 0;
         ctx.save();
         ctx.translate(dev.x, dev.y);
         if (hovered) {
             ctx.beginPath();
-            ctx.arc(0, 0, size + 7 * sMult, 0, Math.PI * 2);
+            ctx.arc(0, 0, halo, 0, Math.PI * 2);
             ctx.fillStyle = '#ffffff';
             ctx.fill();
         }
@@ -331,7 +391,7 @@ function drawDevice(ctx, dev, skipSelection = false, theme = 'dark', options = {
             ctx.lineCap = 'round';
             for (const start of [0, Math.PI]) {
                 ctx.beginPath();
-                ctx.arc(0, 0, size + 13 * sMult, start, start + Math.PI * .38);
+                ctx.arc(0, 0, Math.max(size + 13 * sMult,halo + 4 * sMult), start, start + Math.PI * .38);
                 ctx.stroke();
             }
         }
@@ -348,7 +408,7 @@ function drawDevice(ctx, dev, skipSelection = false, theme = 'dark', options = {
         ctx.save();
         ctx.scale(.1 * sMult, .1 * sMult);
         ctx.translate(-200, -200);
-        for (const shape of customShapes) drawEditorShape(ctx, shape);
+        for (const shape of customShapes) drawEditorShape(ctx, shape, theme);
         ctx.restore();
     } else if (APP_PRODUCT === 'SK' && Object.hasOwn(SK_DEVICE_LABELS,dev.type)) {
         drawSkDevice(ctx,dev.type,sMult,theme);
@@ -440,32 +500,7 @@ function drawDevice(ctx, dev, skipSelection = false, theme = 'dark', options = {
     }
     ctx.restore(); 
 
-    if(options.skipLabels)return;
-    const label = getDeviceAddressParts(dev);
-    const labelText = label.prefix + label.number;
-
-    if (labelText !== "" || (dev.manualName && dev.type !== 'textNode')) {
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        let textX = dev.x + size + (8 * labelScale); let textY = dev.y + size + (8 * labelScale);
-        if (labelText !== "") {
-            const fontSize = 12 * labelScale;
-            ctx.font = `400 ${fontSize}px sans-serif`;
-            const prefixWidth = getPlanTextWidth(ctx,label.prefix);
-            ctx.font = `700 ${fontSize}px sans-serif`;
-            const numberWidth = getPlanTextWidth(ctx,label.number);
-            const width = prefixWidth + numberWidth;
-            ctx.fillStyle = '#000'; ctx.beginPath();
-            ctx.roundRect(textX - width / 2 - 5 * labelScale, textY - 10 * labelScale, width + 10 * labelScale, 20 * labelScale, 9 * labelScale); ctx.fill();
-            ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
-            ctx.font = `400 ${fontSize}px sans-serif`; ctx.fillText(label.prefix, textX - width / 2, textY);
-            ctx.font = `700 ${fontSize}px sans-serif`; ctx.fillText(label.number, textX - width / 2 + prefixWidth, textY);
-            ctx.textAlign = 'center';
-        }
-        if (dev.manualName && dev.type !== 'textNode') { 
-            let nameY = (labelText !== "") ? textY + (16 * labelScale) : textY;
-            ctx.font = (11 * labelScale) + "px sans-serif"; ctx.fillStyle = theme === 'dark' ? "#f2f4f7" : "#121214"; ctx.shadowColor = theme === 'dark' ? "#181a1d" : "rgba(255,255,255,0.8)"; ctx.shadowBlur = 4; ctx.fillText(dev.manualName, textX, nameY); ctx.shadowBlur = 0;
-        }
-    }
+    if (!options.skipLabels) drawDeviceAnnotations(ctx,dev,baseSize,theme);
 }
 
 function drawFloorData(ctx, floor, skipSelection = false, theme = getPlanTheme(floor)) {
