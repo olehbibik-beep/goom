@@ -85,6 +85,7 @@ let toolbarMenus = [...builtInToolbarMenus];
 let activeToolbarMenuId = defaultToolbarMenu.id;
 let editingToolbarMenu = null;
 let editingToolbarMenuIsNew = false;
+let toolbarMenuBeforeNew = null;
 let toolbarMenuEditorOriginal = '';
 let sharedToolbarMenus = {};
 let toolbarAccountUid = null;
@@ -166,10 +167,12 @@ function loadToolbarMenus() {
 
 function saveToolbarMenus() {
     if (!toolbarAccountUid || !canEditToolbarMenus()) return true;
+    const newMenuId = editingToolbarMenuIsNew ? editingToolbarMenu?.id : null;
     try {
         localStorage.setItem(`${toolbarMenuStorageKey}:${toolbarAccountUid}`, JSON.stringify({
-            activeMenuId: preferredSharedToolbarMenuId || activeToolbarMenuId,
-            menus: toolbarMenus.filter(isPersonalToolbarMenu)
+            activeMenuId: preferredSharedToolbarMenuId || (activeToolbarMenuId === newMenuId
+                ? toolbarMenuBeforeNew.id : activeToolbarMenuId),
+            menus: toolbarMenus.filter(menu => isPersonalToolbarMenu(menu) && menu.id !== newMenuId)
         }));
         return true;
     } catch (error) {
@@ -354,12 +357,11 @@ function toolbarMenuButtonContent(type, menu) {
 function renderToolbarMenuPresets() {
     const container = document.getElementById('toolbarMenuPresets');
     const addMenuButton = document.getElementById('btnToolbarMenuNew');
-    const toolbarMenuActions = document.querySelector('.toolbar-menu-editor-actions');
     const scrollOffsets = new Map([...container.children].map(row => [row.dataset.menuId,row.querySelector('.toolbar-menu-preset-icons')?.scrollLeft || 0]));
     container.replaceChildren();
     toolbarMenus.forEach(menu => {
         const card = document.createElement('div');
-        card.className = `toolbar-menu-preset${activeToolbarMenuId === menu.id ? ' selected' : ''}`;
+        card.className = 'toolbar-menu-preset';
         card.toggleAttribute('data-readonly',!canEditToolbarPreset(menu));
         card.dataset.menuId = menu.id;
         const indicator = document.createElement('span');
@@ -391,7 +393,6 @@ function renderToolbarMenuPresets() {
             const typeInfo = toolbarMenuTypes.find(item => item.type === type);
             iconButton.title = tr`Выбрать значок: ${typeInfo?.title || type}`;
             iconButton.setAttribute('aria-label', iconButton.title);
-            iconButton.classList.toggle('selected', activeToolbarMenuId === menu.id && iconEditorTarget.value === type);
             iconButton.innerHTML = toolbarMenuButtonContent(type, preview);
             iconButton.addEventListener('click', async event => {
                 event.stopPropagation();
@@ -423,17 +424,17 @@ function renderToolbarMenuPresets() {
         icons.scrollLeft = scrollOffsets.get(menu.id) || 0;
     });
     addMenuButton.disabled = personalToolbarMenuCount() >= toolbarMenuLimit;
-    toolbarMenuActions.prepend(addMenuButton);
     updateToolbarMenuRowHighlights();
 }
 
 function updateToolbarMenuRowHighlights() {
     window.updateStockArchiveAction?.();
     document.querySelectorAll('.toolbar-menu-preset').forEach(row => {
-        row.classList.toggle('selected', row.dataset.menuId === activeToolbarMenuId);
+        const selected = row.dataset.menuId === editingToolbarMenu?.id;
+        row.classList.toggle('selected', selected);
         row.querySelectorAll('.toolbar-menu-preset-icons button').forEach(button => {
             button.classList.toggle('selected',
-                row.dataset.menuId === activeToolbarMenuId && button.dataset.type === iconEditorTarget.value);
+                selected && button.dataset.type === iconEditorTarget.value);
         });
     });
     document.querySelectorAll('.toolbar-menu-preset').forEach(row => {
@@ -597,6 +598,7 @@ document.getElementById('btnToolbarMenuNew').addEventListener('click', () => {
     const source = getActiveToolbarMenu();
     const copyDrawing = isDrawingToolbarMenu(source);
     const selectedType = iconEditorTarget.value;
+    toolbarMenuBeforeNew = {id:source.id,type:selectedType};
     editingToolbarMenu = {
         id: `menu-${Date.now()}`,
         name: copyDrawing ? `${source.name} ${personalToolbarMenuCount() + 1}` : tr`Меню ${personalToolbarMenuCount() + 1}`,
@@ -622,6 +624,17 @@ document.getElementById('btnToolbarMenuNew').addEventListener('click', () => {
 async function deleteToolbarMenu(id) {
     const menu = toolbarMenus.find(item => item.id === id);
     if (toolbarSavePending || !canEditToolbarPreset(menu) || isBuiltInToolbarMenu(menu)) return;
+    if (editingToolbarMenuIsNew && editingToolbarMenu?.id === id) {
+        const previous = toolbarMenuBeforeNew;
+        toolbarMenus = toolbarMenus.filter(item => item.id !== id);
+        editingToolbarMenu = null;
+        editingToolbarMenuIsNew = false;
+        toolbarShareRequested = false;
+        toolbarMenuBeforeNew = null;
+        const original = toolbarMenus.find(item => item.id === previous.id) || getActiveToolbarMenu();
+        await selectToolbarMenuForEditing(original.id, false, original.id === previous.id ? previous.type : undefined);
+        return;
+    }
     if (!canLeaveToolbarDraft()) return;
     const uid = toolbarAccountUid;
     const premium = isPremiumToolbarId(id);
@@ -743,6 +756,7 @@ document.getElementById('btnToolbarMenuSave').addEventListener('click', async ()
     else toolbarMenus[index] = saved;
     editingToolbarMenu = JSON.parse(JSON.stringify(saved));
     editingToolbarMenuIsNew = false;
+    toolbarMenuBeforeNew = null;
     if (!saveToolbarMenus()) return;
     applyToolbarMenu(saved, false);
     updateProjectLegendsFromMenu(saved);
@@ -795,6 +809,7 @@ function updateToolbarAccount() {
         toolbarSavePending = false;
         editingToolbarMenu = null;
         editingToolbarMenuIsNew = false;
+        toolbarMenuBeforeNew = null;
         iconEditorModal.style.display = 'none';
     }
     if (accountChanged) {

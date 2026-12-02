@@ -441,7 +441,7 @@
     <link rel="stylesheet" href="ui-theme.css?v=20261201-showcase-32">
 <link rel="stylesheet" href="editor-experience.css?v=20261125-drawing-15">
 <script src="silent-video.js?v=20261125-drawing-15"></script>
-<link rel="stylesheet" href="editor-polish.css?v=20261202-light-icon-editor">
+<link rel="stylesheet" href="editor-polish.css?v=20261202-menu-controls">
 <link rel="canonical" href="https://goom.cz/pzts/">
 </head>
 <body>
@@ -874,15 +874,15 @@
             </div>
             <select id="iconEditorTarget" aria-label="Typ zařízení pro ikonu" style="display:none;"></select>
             <div class="toolbar-menu-editor-actions">
-                <button id="btnToolbarMenuNew" class="btn-cad toolbar-menu-add" type="button" title="Přidat nabídku" aria-label="Přidat nabídku">+</button>
-                <label class="toolbar-menu-share" hidden><input type="checkbox" id="toolbarMenuShare">Dostupné všem uživatelům PROJECT</label>
-                <span id="toolbarMenuEditorStatus" style="color:var(--text-muted);font-size:12px;"></span>
                 <div class="toolbar-menu-editor-actions-group">
+                    <button id="btnToolbarMenuNew" class="btn-cad toolbar-menu-add" type="button" title="Přidat nabídku" aria-label="Přidat nabídku">+</button>
                     <button id="btnToolbarImportMenus" class="btn-cad" type="button" hidden>Importovat osobní nabídky</button>
                     <button id="btnToolbarLegacyPreset" class="btn-cad" type="button" hidden>Použít starší nabídku z tohoto zařízení</button>
                     <button id="btnToolbarMenuPublish" class="btn-cad" type="button" hidden>Publikovat pro PROJECT</button>
-                    <button id="btnToolbarMenuSave" class="btn-cad" type="button" style="background:#22c55e;color:#121214;font-weight:bold;">Uložit nabídku</button>
                 </div>
+                <button id="btnToolbarMenuSave" class="btn-cad" type="button" style="background:#22c55e;color:#121214;font-weight:bold;">Uložit nabídku</button>
+                <label class="toolbar-menu-share" hidden><input type="checkbox" id="toolbarMenuShare">Dostupné všem uživatelům PROJECT</label>
+                <span id="toolbarMenuEditorStatus" style="color:var(--text-muted);font-size:12px;"></span>
             </div>
             <strong id="iconEditorCurrentType" style="display:block;color:#d4d4d8;font-size:12px;margin:0 0 6px;">Ikona detektoru</strong>
             <div class="icon-editor-layout">
@@ -1088,6 +1088,6 @@
         document.getElementById('startupLoading').hidden = false;
     }, true);
     </script>
-    <script src="bootstrap.js?v=20261202-light-icon-editor"></script>
+    <script src="bootstrap.js?v=20261202-menu-controls"></script>
 </body>
 </html>
