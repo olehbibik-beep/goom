@@ -70,6 +70,9 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 .tools button:is(:hover, [aria-pressed=true]) { background: #e7e8eb; }
 .tools button:is([aria-pressed=true],[data-active=true]) { color: #fff; background: #34363c; }
+.tools button[data-tool] { position:relative; padding-bottom:5px; }
+.tool-key { position:absolute; bottom:0; right:3px; color:#626775; font: 650 9px/1.1 system-ui,sans-serif; }
+.tools button[aria-pressed=true] .tool-key { color:#b7e5f5; }
 .tools hr { flex: 0 0 1px; align-self: stretch; margin: 5px 2px; background: #e2e2e6; border: 0; }
 main { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
 .workspace { min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr); background: var(--paper); color: var(--ink); }
@@ -105,6 +108,7 @@ main:is([data-theme=dark],[data-theme=blueprint]) #scale-mark { border-color: #8
 .quick-help summary:hover { color: #fff; }
 .quick-help > div { position: absolute; bottom: 0; left: 51px; width: max-content; max-width: calc(100vw - 80px); padding: 8px 12px; border-radius: 7px; background: #202023; box-shadow: 0 5px 16px #0005; font-size: 12px; }
 .quick-help p { margin: 4px 0; }
+.shortcut-panel { max-height: min(60vh,420px); overflow:auto; }
 .quick-help kbd { color: var(--accent); padding-right: 5px; }
 .inspector {
     position: absolute; z-index: 1; top: 10px; right: 12px; width: min(254px, calc(100% - 24px)); max-height: calc(100% - 20px);

@@ -2,7 +2,8 @@ import {blankPlan, canPlaceOpening, clamp, distance, FILE_SIZE_LIMIT, FIXTURES, 
     point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=5';
 import {freeGate, openingEdge, swingHit} from './construction.js?v=5';
 import {drawDaylight} from './daylight.js?v=5';
-import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=5';
+import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=6';
+import {selectionRect, selectShapes} from './selection.js?v=6';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -27,6 +28,8 @@ const defaults = {thickness: 200, door: 900, gate: 3000, wicket: 1000};
 const themes = {dark:'Tmavý',light:'Světlý',mono:'Černobílý',blueprint:'Modrotisk'};
 const gridModes = ['coarse','fine','off'];
 const gridLabels = {coarse:'Hrubá mřížka',fine:'Jemná mřížka',off:'Mřížka vypnuta'};
+const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',a:'arrow',d:'door',o:'window',k:'dimension',t:'note'};
+const toolKeys = Object.fromEntries(Object.entries(shortcuts).map(([key,type])=>[type,key.toUpperCase()]));
 const past = [];
 const future = [];
 const labels = {
@@ -35,7 +38,7 @@ const labels = {
     gate:'Brána',wicket:'Branka',barrier:'Závora',gateSpan:'Brána',wicketSpan:'Branka'
 };
 const hints = {
-    select:'Vyberte prvek kliknutím. Tažením ho přesuňte.', hand:'Přetáhněte výkres.',
+    select:'Kliknutím vyberete prvek. Tažením z volného místa vyberete více prvků.', hand:'Přetáhněte výkres.',
     room:'Klikněte na dva protilehlé rohy.', wall:'Klikněte na začátek a konec stěny.',
     line:'Klikněte na začátek a konec čáry.', dimension:'Klikněte na body, mezi kterými měříte.',
     door:'Dveře se otevřou na stranu kurzoru. Klikněte u stěny.', window:'Klikněte na první okraj okna.',
@@ -102,7 +105,8 @@ function recover() {
 let plan = recover();
 let cleanPlan = plan;
 let tool = 'select';
-let selected = null;
+let selectedIds = new Set();
+const singleSelection = () => selectedIds.size===1 ? selectedIds.values().next().value : null;
 let anchor = null;
 let windowStart = null;
 let gridMode = 'coarse';
@@ -146,7 +150,7 @@ function refreshPlan() {
     projectName.value = plan.name;
     byId('undo').disabled = !past.length;
     byId('redo').disabled = !future.length;
-    if (!plan.shapes.some(item => item.id === selected)) selected = null;
+    selectedIds = new Set(plan.shapes.filter(item=>selectedIds.has(item.id)).map(item=>item.id));
     byId('empty-project-key').hidden = plan.shapes.length > 0 || Boolean(plan.background);
     renderProperties();
     renderBackgroundProperties();
@@ -196,9 +200,9 @@ function setTool(type) {
     renderProperties();
     queueDraw();
 }
-function setSelection(id, reveal = true) {
-    selected = id;
-    if (id && reveal) showProperties(true);
+function setSelection(ids, reveal = true) {
+    selectedIds = new Set(ids);
+    if (selectedIds.size && reveal) showProperties(true);
     notify('');
     renderProperties();
     queueDraw();
@@ -370,15 +374,16 @@ function redraw() {
     if (gridMode!=='off') drawGrid();
     const theme = main.dataset.theme;
     renderUnderlay(ctx,theme);
-    const shapes = moving ? shapesAfterDrag(moving) : plan.shapes;
+    const shapes = moving || plan.shapes;
     const preview = cursor && (['door','gate','wicket'].includes(tool)&&!anchor || tool==='window'&&windowStart
         ? openingAt(cursor.raw) : tool==='fixture'
             ? {kind:'fixture',id:'preview',a:cursor.snap,symbol:fixtureSymbol,size:1,rotation:fixtureRotation}
             : provisionalShape(anchor,cursor.snap));
     const visible = preview ? [...shapes, preview] : shapes;
     drawDaylight(ctx,visible,daylight.valueAsNumber/100);
-    drawPlan(ctx, visible, {selected:preview?.id || selected, lineWidth:1.8 / camera.scale, theme});
-    if (tool==='select') drawHandles(shapes,theme);
+    drawPlan(ctx, visible, {selected:preview?.id || selectedIds, lineWidth:1.8 / camera.scale, theme});
+    if (tool==='select' && !drag?.frame) drawHandles(shapes,theme);
+    if (drag?.frame && drag.end) drawSelectionFrame(drag.raw,drag.end);
     if (resizeFeedback) drawResizeFeedback(shapes);
     const windowEdge=windowStart&&openingEdge(plan.shapes,windowStart);
     const windowMarker=windowEdge&&point(windowEdge.a,frame(windowEdge.a,windowEdge.b).direction,windowStart.start);
@@ -431,9 +436,9 @@ function hitShape(raw) {
 
 function addShape(shape) {
     const item = {...shape, id:crypto.randomUUID()};
-    selected = item.id;
+    selectedIds = new Set([item.id]);
     if (commit({...plan, shapes:[...plan.shapes,item]})) return item;
-    setSelection(null);
+    setSelection([]);
     return null;
 }
 
@@ -504,8 +509,9 @@ function handlesFor(shape, shapes) {
 }
 
 function handleAt(raw, kind) {
+    if (selectedIds.size>1) return null;
     const hovered=hitShape(raw);
-    const candidates=new Set([plan.shapes.find(shape=>shape.id===selected),hovered,
+    const candidates=new Set([plan.shapes.find(shape=>shape.id===singleSelection()),hovered,
         ...plan.shapes.filter(shape=>shape.kind==='window')].filter(Boolean));
     for (const shape of candidates) {
         const handle=handlesFor(shape,plan.shapes).find(handle=>(!kind||handle.kind===kind)&&distance(handle.at,raw)<9/camera.scale);
@@ -515,7 +521,8 @@ function handleAt(raw, kind) {
 }
 
 function drawHandles(shapes,theme) {
-    const chosen=shapes.find(shape=>shape.id===selected);
+    if (selectedIds.size>1) return;
+    const chosen=shapes.find(shape=>shape.id===singleSelection());
     const hovered=cursor&&hitShape(cursor.raw);
     const edge=cursor&&handleAt(cursor.raw)?.shape;
     for(const shape of new Set([chosen,hovered,edge].filter(Boolean))) for(const handle of handlesFor(shape,shapes)) {
@@ -528,6 +535,18 @@ function drawHandles(shapes,theme) {
         ctx.lineWidth=1.5/camera.scale;
         ctx.fill();ctx.stroke();
     }
+}
+
+function drawSelectionFrame(start,end) {
+    const {left,right,top,bottom}=selectionRect(start,end);
+    ctx.save();
+    ctx.fillStyle='#57c7f127';
+    ctx.strokeStyle='#57c7f5';
+    ctx.lineWidth=1.5/camera.scale;
+    ctx.setLineDash([5/camera.scale,3/camera.scale]);
+    ctx.fillRect(left,top,right-left,bottom-top);
+    ctx.strokeRect(left,top,right-left,bottom-top);
+    ctx.restore();
 }
 
 function drawResizeFeedback(shapes) {
@@ -557,7 +576,7 @@ function scaleFixture(shape, increase, fine) {
     const step=fine ? .025 : .1;
     const size=clamp(Math.round((shape.size+(increase?step:-step))*1000)/1000,.3,4);
     if (size===shape.size) return;
-    setSelection(shape.id,false);
+    setSelection([shape.id],false);
     replaceShape({...shape,size});
     resizeFeedback={id:shape.id,increasing:increase};
     clearTimeout(resizeTimeout);
@@ -568,6 +587,24 @@ function translateShape(shape, dx, dy) {
     const position = p => ({x:p.x + dx,y:p.y + dy});
     return {...shape,a:position(shape.a),...(shape.b ? {b:position(shape.b)} : {})};
 }
+function movement(raw,initial) {
+    const dx=raw.x-initial.x,dy=raw.y-initial.y;
+    return {dx:snapActive()?roundToGrid(dx):Math.round(dx),dy:snapActive()?roundToGrid(dy):Math.round(dy)};
+}
+
+function updateGroupMoving(raw) {
+    const {dx,dy}=movement(raw,drag.raw);
+    if (!dx&&!dy) { moving=null; return; }
+    const shapes=plan.shapes.map(shape=>{
+        if (!selectedIds.has(shape.id)) return shape;
+        if (!isOpening(shape)) return translateShape(shape,dx,dy);
+        if (selectedIds.has(shape.host)) return shape;
+        const edge=openingEdge(plan.shapes,shape),{direction}=frame(edge.a,edge.b);
+        return {...shape,offset:shape.offset+dx*direction.x+dy*direction.y};
+    });
+    if (validatePlan({...plan,shapes})) moving=shapes;
+}
+
 function updateMoving(raw, initial) {
     const shape = drag.shape;
     if (drag.handle==='a'||drag.handle==='b') {
@@ -579,7 +616,8 @@ function updateMoving(raw, initial) {
                 :{x:Math.max(at.x,far.x+100),y:Math.max(at.y,far.y+100)};
         }
         const resized={...shape,[key]:at};
-        if (validatePlan({...plan,shapes:shapesAfterDrag(resized)})) moving=resized;
+        const shapes=shapesAfterDrag(resized);
+        if (validatePlan({...plan,shapes})) moving=shapes;
         return;
     }
     if (isOpening(shape)) {
@@ -595,11 +633,11 @@ function updateMoving(raw, initial) {
             start=offset-shape.width/2; end=offset+shape.width/2;
         }
         const opening = {...shape,offset:(start+end)/2,width:end-start};
-        if (canPlaceOpening(plan.shapes, opening)) moving = opening;
+        if (canPlaceOpening(plan.shapes, opening)) moving = shapesAfterDrag(opening);
         return;
     }
-    const dx = raw.x - initial.x, dy = raw.y - initial.y;
-    moving = translateShape(shape, snapActive() ? roundToGrid(dx) : Math.round(dx), snapActive() ? roundToGrid(dy) : Math.round(dy));
+    const {dx,dy}=movement(raw,initial);
+    moving = shapesAfterDrag(translateShape(shape,dx,dy));
 }
 
 function shapesAfterDrag(shape) {
@@ -621,8 +659,20 @@ canvas.addEventListener('pointerdown', event => {
     } else if (tool === 'select') {
         const handle=handleAt(raw);
         const hit = handle?.shape||hitShape(raw);
-        setSelection(hit?.id || null);
-        if (hit) drag = {id:event.pointerId,screen,shape:hit,raw,handle:handle?.kind};
+        if (!hit) {
+            drag={id:event.pointerId,screen,raw,frame:true,additive:event.shiftKey};
+        } else if (event.shiftKey) {
+            const ids=new Set(selectedIds);
+            if (ids.has(hit.id)) ids.delete(hit.id);
+            else ids.add(hit.id);
+            setSelection(ids,false);
+            if (ids.size>1) notify(`Vybrané prvky: ${ids.size}`);
+        } else if (selectedIds.size>1&&selectedIds.has(hit.id)) {
+            drag={id:event.pointerId,screen,shape:hit,raw,group:true};
+        } else {
+            setSelection([hit.id]);
+            drag={id:event.pointerId,screen,shape:hit,raw,handle:handle?.kind};
+        }
     } else {
         cursor = {raw,snap:smartPoint(raw, anchor, event.shiftKey)};
         drawClick(raw, event.shiftKey);
@@ -633,7 +683,14 @@ canvas.addEventListener('pointermove', event => {
     const screen = canvasPoint(event);
     const raw = worldAt(screen);
     if (drag?.id === event.pointerId) {
-        if (!drag.shape) {
+        if (drag.frame) {
+            if (distance(drag.screen,screen)>3||drag.end) drag.end=raw;
+        } else if (drag.group) {
+            if (distance(drag.screen,screen)>3||drag.moved) {
+                drag.moved=true;
+                updateGroupMoving(raw);
+            }
+        } else if (!drag.shape) {
             camera.x = drag.x + screen.x - drag.screen.x;
             camera.y = drag.y + screen.y - drag.screen.y;
         } else if (drag.handle!=='thickness'&&(distance(drag.screen, screen) > 3 || moving)) updateMoving(raw, drag.raw);
@@ -644,7 +701,18 @@ canvas.addEventListener('pointermove', event => {
 });
 function finishDrag(event) {
     if (drag?.id !== event.pointerId) return;
-    if (moving && event.type === 'pointerup') commit({...plan,shapes:shapesAfterDrag(moving)});
+    if (event.type === 'pointerup') {
+        if (drag.frame) {
+            const end=canvasPoint(event);
+            const ids=distance(drag.screen,end)>3
+                ?selectShapes(plan.shapes,selectionRect(drag.raw,worldAt(end))):new Set();
+            if (drag.additive) for (const id of selectedIds) ids.add(id);
+            setSelection(ids,false);
+            if (ids.size) notify(`Vybrané prvky: ${ids.size}`);
+        } else if (moving) {
+            commit({...plan,shapes:moving});
+        } else if (drag.group&&!drag.moved) setSelection([drag.shape.id]);
+    }
     moving = null;
     drag = null;
     canvas.removeAttribute('data-panning');
@@ -675,8 +743,8 @@ function replaceShape(shape) {
 }
 
 function removeSelected() {
-    if (!selected) return;
-    commit({...plan, shapes:plan.shapes.filter(shape => shape.id !== selected && shape.host !== selected)});
+    if (!selectedIds.size) return;
+    commit({...plan,shapes:plan.shapes.filter(shape=>!selectedIds.has(shape.id)&&!selectedIds.has(shape.host))});
 }
 
 function field(label, value, options, apply) {
@@ -712,7 +780,12 @@ function action(label, handler, className = '') {
 function renderProperties() {
     const properties = byId('properties');
     properties.replaceChildren();
-    const shape = plan.shapes.find(item => item.id === selected);
+    if (tool==='select'&&selectedIds.size>1) {
+        byId('property-title').textContent=`Vybrané prvky: ${selectedIds.size}`;
+        properties.append(action('Odstranit vybrané prvky',removeSelected,'remove'));
+        return;
+    }
+    const shape = plan.shapes.find(item => item.id === singleSelection());
     const editing = tool === 'select' || tool === 'hand' ? shape : null;
     byId('property-title').textContent = editing ? labels[editing.kind] : labels[tool];
     if (!editing) {
@@ -795,7 +868,7 @@ function replacePlan(next) {
     setBackgroundLoading(false);
     plan = cleanPlan = next;
     past.length = future.length = 0;
-    selected = null;
+    selectedIds.clear();
     showProperties(false);
     setTool('select');
     refreshPlan();
@@ -921,6 +994,15 @@ function printDrawing() {
 
 for (const button of byId('tools').querySelectorAll('[data-tool]')) {
     icon(button,button.dataset.tool);
+    const key=toolKeys[button.dataset.tool];
+    if (key) {
+        const label=document.createElement('kbd');
+        label.className='tool-key';
+        label.textContent=key;
+        label.setAttribute('aria-hidden','true');
+        button.setAttribute('aria-keyshortcuts',key);
+        button.append(label);
+    }
     button.addEventListener('click', () => {
         setTool(button.dataset.tool);
         canvas.focus({preventScroll:true});
@@ -1045,7 +1127,6 @@ document.addEventListener('pointerdown',event => {
     if (help.open && !help.contains(event.target)) help.open = false;
 });
 
-const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',a:'arrow',d:'door',o:'window',k:'dimension',t:'note'};
 function rotateFixture(change) {
     const turn=angle=>(angle+change+360)%360;
     if (tool==='fixture') {
@@ -1053,14 +1134,41 @@ function rotateFixture(change) {
         queueDraw();
         return true;
     }
-    const shape=plan.shapes.find(item=>item.id===selected);
+    const shape=plan.shapes.find(item=>item.id===singleSelection());
     if (tool!=='select'||shape?.kind!=='fixture') return false;
     replaceShape({...shape,rotation:turn(shape.rotation)});
     return true;
 }
+function exitToSelect() {
+    if (drag) {
+        const pointer=drag.id;
+        finishDrag({pointerId:pointer,type:'pointercancel'});
+        if (canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
+    }
+    isSpaceDown=false;
+    help.open=false;
+    resizeFeedback=null;
+    selectedIds.clear();
+    projectName.value=plan.name;
+    showProperties(false);
+    setTool('select');
+    canvas.focus({preventScroll:true});
+}
+for (const dialog of [projectMenu,fixturesDialog,byId('export-dialog')]) {
+    dialog.addEventListener('cancel',event=>{
+        event.preventDefault();
+        dialog.close();
+        exitToSelect();
+    });
+}
 window.addEventListener('keydown', event => {
     if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open) return;
     const key = event.key.toLowerCase();
+    if (key==='escape') {
+        event.preventDefault();
+        exitToSelect();
+        return;
+    }
     if ((event.ctrlKey || event.metaKey) && key === 's') {
         event.preventDefault();
         saveProject();
@@ -1081,17 +1189,6 @@ window.addEventListener('keydown', event => {
     if (event.code === 'Space' && !event.target.closest?.('button, a')) {
         event.preventDefault();
         isSpaceDown = true;
-    } else if (key === 'escape') {
-        if (help.open) {
-            help.open = false;
-            return;
-        }
-        const drawingInProgress = anchor || windowStart || drag;
-        if (drag) finishDrag({pointerId:drag.id,type:'pointercancel'});
-        anchor = null;
-        windowStart = null;
-        setSelection(null);
-        if (!drawingInProgress) showProperties(false);
     } else if (key === 'delete') removeSelected();
     else if (key === 'f') projectMenu.showModal();
     else if (key === '0') fit();

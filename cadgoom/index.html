@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
-    <link rel="stylesheet" href="editor.css?v=6">
+    <link rel="stylesheet" href="editor.css?v=7">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -67,7 +67,20 @@
             </div>
             <details class="quick-help">
                 <summary title="Klávesové zkratky" aria-label="Klávesové zkratky">?</summary>
-                <div><p><kbd>F</kbd> Nabídka projektu</p><p><kbd>Mezerník</kbd> Posun výkresu</p><p><kbd>Ctrl+Z</kbd> Zpět</p><p><kbd>Del</kbd> Odstranit prvek</p></div>
+                <div class="shortcut-panel">
+                    <p><kbd>Esc</kbd> Zrušit a přejít na výběr</p>
+                    <p><kbd>V</kbd> Výběr, tažením z volného místa nakreslíte rámeček</p>
+                    <p><kbd>Shift</kbd> Přidat k výběru kliknutím nebo tažením</p>
+                    <p><kbd>H</kbd> / <kbd>Mezerník</kbd> Posun výkresu</p>
+                    <p><kbd>F</kbd> Nabídka projektu</p>
+                    <p><kbd>0</kbd> Zobrazit celý výkres</p>
+                    <p><kbd>W</kbd> Stěna · <kbd>R</kbd> Místnost · <kbd>L</kbd> Čára</p>
+                    <p><kbd>A</kbd> Směr · <kbd>D</kbd> Dveře · <kbd>O</kbd> Okno</p>
+                    <p><kbd>K</kbd> Kóta · <kbd>T</kbd> Popisek</p>
+                    <p><kbd>S</kbd> / <kbd>D</kbd> Otočit vybrané vybavení</p>
+                    <p><kbd>Ctrl/⌘+Z</kbd> Zpět · <kbd>Ctrl/⌘+Shift+Z</kbd> Znovu</p>
+                    <p><kbd>Ctrl/⌘+S</kbd> Uložit · <kbd>Del</kbd> Smazat výběr</p>
+                </div>
             </details>
         </section>
         <aside class="inspector" id="inspector" aria-label="Vlastnosti výkresu" hidden>
@@ -141,6 +154,6 @@
     <article id="print-sheet" aria-hidden="true"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=5"></script>
+    <script type="module" src="editor.js?v=6"></script>
 </body>
 </html>

@@ -166,27 +166,29 @@ function drawFixture(ctx, shape) {
 
 export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 'light', outlineOnly = false} = {}) {
     const colors = palettes[theme] || palettes.light;
+    const isSelected = id => selected === id || (selected instanceof Set && selected.has(id));
     const parts = wallParts(shapes);
     ctx.save();
     ctx.lineWidth = lineWidth;
     ctx.lineJoin = 'round';
     if (!outlineOnly) for (const part of parts) {
-        ctx.fillStyle=part.wall.shape.id===selected?colors.selectedWall:colors.wall;
+        ctx.fillStyle=isSelected(part.wall.shape.id)?colors.selectedWall:colors.wall;
         fillWall(ctx,part.corners);
     }
     for (const part of parts) {
-        ctx.strokeStyle=part.wall.shape.id===selected?colors.selection:colors.ink;
+        ctx.strokeStyle=isSelected(part.wall.shape.id)?colors.selection:colors.ink;
         for (const line of wallOutline(part,parts)) stroke(ctx,line);
     }
     for (const shape of shapes) {
-        ctx.strokeStyle = ctx.fillStyle = shape.id === selected ? colors.selection : colors.ink;
+        const highlighted=isSelected(shape.id);
+        ctx.strokeStyle = ctx.fillStyle = highlighted ? colors.selection : colors.ink;
         if (isOpening(shape)) {
             const edge = openingEdge(shapes,shape);
-            if (edge) renderOpening(ctx,edge,shape,shapes.find(item=>item.id===shape.host).thickness,shape.id===selected,colors);
+            if (edge) renderOpening(ctx,edge,shape,shapes.find(item=>item.id===shape.host).thickness,highlighted,colors);
             continue;
         }
         if (['gateSpan','wicketSpan'].includes(shape.kind)) {
-            renderOpening(ctx,shape,freeGate(shape),200,shape.id===selected,colors);
+            renderOpening(ctx,shape,freeGate(shape),200,highlighted,colors);
             continue;
         }
         if (shape.kind === 'line') stroke(ctx, [shape.a, shape.b]);
@@ -206,7 +208,7 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 
             stroke(ctx,[point(tail,normal,-size*.48),shape.b,point(tail,normal,size*.48)]);
         }
         if (shape.kind === 'fixture') {
-            if (FIXTURES[shape.symbol].outside && shape.id!==selected && theme!=='mono') {
+            if (FIXTURES[shape.symbol].outside && !highlighted && theme!=='mono') {
                 ctx.strokeStyle=theme==='dark'?'#9bc699':theme==='blueprint'?'#aae0c5':'#32694a';
             }
             drawFixture(ctx,shape);
