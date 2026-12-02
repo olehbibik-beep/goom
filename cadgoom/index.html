@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="cs">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
+    <link rel="canonical" href="https://goom.cz/cadgoom/">
+    <link rel="icon" href="../Logo.png">
+    <link rel="stylesheet" href="editor.css?v=1">
+    <title>CADGOOM · Editor půdorysů</title>
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="../" title="GooM.cz"><img src="../Logo.png" alt=""><strong>CAD<span>GOOM</span></strong></a>
+        <input id="project-name" aria-label="Název projektu" maxlength="80" spellcheck="false">
+        <div class="file-actions">
+            <button type="button" id="new-project">Nový</button>
+            <button type="button" id="open-project">Otevřít</button>
+            <button type="button" id="save-project" class="primary">Uložit</button>
+            <button type="button" id="open-export">Export</button>
+        </div>
+    </header>
+    <main>
+        <aside class="tools" aria-label="Nástroje" id="tools">
+            <button type="button" data-tool="select" title="Výběr (V)" aria-label="Výběr (V)"></button>
+            <button type="button" data-tool="hand" title="Posun plánu (H)" aria-label="Posun plánu (H)"></button>
+            <hr>
+            <button type="button" data-tool="wall" title="Stěna (W)" aria-label="Stěna (W)"></button>
+            <button type="button" data-tool="room" title="Místnost (R)" aria-label="Místnost (R)"></button>
+            <button type="button" data-tool="line" title="Čára (L)" aria-label="Čára (L)"></button>
+            <button type="button" data-tool="door" title="Dveře (D)" aria-label="Dveře (D)"></button>
+            <button type="button" data-tool="window" title="Okno (O)" aria-label="Okno (O)"></button>
+            <hr>
+            <button type="button" data-tool="dimension" title="Kóta (K)" aria-label="Kóta (K)"></button>
+            <button type="button" data-tool="note" title="Popisek (T)" aria-label="Popisek (T)"></button>
+        </aside>
+        <section class="workspace" aria-label="Výkres">
+            <div class="canvas-bar">
+                <span>1. NP</span>
+                <div>
+                    <button type="button" id="undo" aria-label="Zpět (Ctrl+Z)" title="Zpět (Ctrl+Z)"></button>
+                    <button type="button" id="redo" aria-label="Znovu (Ctrl+Shift+Z)" title="Znovu (Ctrl+Shift+Z)"></button>
+                    <button type="button" id="fit" aria-label="Zobrazit celý výkres (F)" title="Zobrazit celý výkres (F)"></button>
+                </div>
+            </div>
+            <div id="drawing">
+                <canvas id="plan" tabindex="0" aria-label="Kreslicí plocha"></canvas>
+                <span id="scale-mark" aria-hidden="true"></span>
+            </div>
+            <footer class="statusbar">
+                <span id="hint" role="status"></span>
+                <span id="coordinates" aria-hidden="true"></span>
+                <div class="zoom">
+                    <button type="button" id="zoom-out" aria-label="Oddálit">−</button>
+                    <span id="zoom-level"></span>
+                    <button type="button" id="zoom-in" aria-label="Přiblížit">+</button>
+                </div>
+            </footer>
+        </section>
+        <aside class="inspector" aria-label="Vlastnosti výkresu">
+            <section>
+                <h2 id="property-title">Vlastnosti</h2>
+                <div id="properties"></div>
+            </section>
+            <section>
+                <h2>Výkres</h2>
+                <label class="setting">Mřížka <input type="checkbox" id="grid" checked></label>
+                <label class="setting">Přichytávání <input type="checkbox" id="snap" checked></label>
+                <label class="setting">Pravoúhlé kreslení <input type="checkbox" id="orthogonal" checked></label>
+                <label class="setting">Krok mřížky <select id="grid-step"><option value="50">50 mm</option><option value="100" selected>100 mm</option><option value="250">250 mm</option><option value="500">500 mm</option></select></label>
+            </section>
+            <section>
+                <h2>Podklad</h2>
+                <button type="button" id="import-background">Přidat PDF nebo obrázek</button>
+                <div id="background-properties"></div>
+            </section>
+            <button type="button" id="load-example" class="sample">Otevřít ukázkový půdorys</button>
+        </aside>
+    </main>
+    <input type="file" id="project-file" accept=".cadgoom,application/json" hidden>
+    <input type="file" id="background-file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden>
+    <dialog id="export-dialog" aria-labelledby="export-title">
+        <h2 id="export-title">Export výkresu</h2>
+        <div class="export-formats">
+            <button type="button" data-export="dxf"><strong>DXF</strong><small>Geometrie v milimetrech</small></button>
+            <button type="button" data-export="svg"><strong>SVG</strong><small>Vektorový výkres</small></button>
+        </div>
+        <form method="dialog"><button>Zavřít</button></form>
+    </dialog>
+    <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
+    <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
+    <script type="module" src="editor.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,699 @@
+import {blankPlan, canPlaceOpening, clamp, distance, FILE_SIZE_LIMIT, frame, isOpening, nearestWall,
+    point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=1';
+import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=1';
+
+const byId = id => document.getElementById(id);
+const canvas = byId('plan');
+const ctx = canvas.getContext('2d');
+const projectName = byId('project-name');
+const storeKey = 'goom-cadgoom-draft-v1';
+const baseScale = 0.065;
+const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 2});
+const camera = {x: 0, y: 0, scale: baseScale};
+const defaults = {thickness: 150, door: 900, window: 1200};
+const past = [];
+const future = [];
+const labels = {
+    select:'Výběr', hand:'Posun', wall:'Stěna', room:'Místnost', line:'Čára',
+    door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek'
+};
+const hints = {
+    select:'Vyberte prvek kliknutím. Tažením ho přesuňte.', hand:'Přetáhněte výkres.',
+    room:'Klikněte na dva protilehlé rohy.', wall:'Klikněte na začátek a konec stěny.',
+    line:'Klikněte na začátek a konec čáry.', dimension:'Klikněte na body, mezi kterými měříte.',
+    door:'Klikněte na stěnu. Směr otevření lze změnit ve vlastnostech.', window:'Klikněte na stěnu.',
+    note:'Klikněte na výkres a upravte text vpravo.'
+};
+const iconPaths = {
+    select:'M5 3l14 9-7 1-3 7z',
+    hand:'M9 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v5c0 3-2 6-5 7h-3c-2 0-3-1-4-2l-5-7a1.6 1.6 0 0 1 2-2l3 2z',
+    wall:'M3 9h18v6H3z M9 9v6m6-6v6', room:'M4 4h16v16H4z M8 8h8v8H8z',
+    line:'M5 19 19 5m-2 0h4m-2-2v4M3 19h4m-2-2v4',
+    door:'M4 19h4m8 0h4M8 19V9m0 0a10 10 0 0 1 10 10',
+    window:'M3 8h18v8H3z M3 12h18 M12 8v8',
+    dimension:'M5 4v16m14-16v16M3 12h18M3 14l4-4m10 4 4-4',
+    note:'M5 7V4h14v3M12 4v16m-4 0h8',
+    undo:'m8 5-5 5 5 5m-5-5h11a5 5 0 0 1 0 10',
+    redo:'m16 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10',
+    fit:'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M9 9h6v6H9z'
+};
+function icon(button, type) {
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[type]}"/></svg>`;
+}
+
+function recover() {
+    try {
+        const draft = JSON.parse(localStorage.getItem(storeKey));
+        if (validatePlan(draft)) return draft;
+    } catch { /* Start with the sample if the browser draft cannot be read. */ }
+    return samplePlan();
+}
+
+let plan = recover();
+let cleanPlan = plan;
+let tool = 'select';
+let selected = null;
+let anchor = null;
+let cursor = null;
+let drag = null;
+let moving = null;
+let isSpaceDown = false;
+let renderQueued = false;
+let message = '';
+let drawingWidth = 0;
+let drawingHeight = 0;
+let pixelRatio = 1;
+let backgroundImage;
+let backgroundIO = 0;
+
+function notify(text) {
+    message = text;
+    byId('hint').textContent = text || hints[tool];
+}
+
+function updateBackground() {
+    const data = plan.background?.data;
+    if (backgroundImage?.source === data) return;
+    if (!data) {
+        backgroundImage = undefined;
+        return;
+    }
+    const image = new Image();
+    backgroundImage = {image, source: data};
+    image.onload = queueDraw;
+    image.onerror = () => { if (backgroundImage?.image === image) notify('Podklad nelze zobrazit.'); };
+    image.src = data;
+}
+
+function refreshPlan() {
+    projectName.value = plan.name;
+    byId('undo').disabled = !past.length;
+    byId('redo').disabled = !future.length;
+    if (!plan.shapes.some(item => item.id === selected)) selected = null;
+    renderProperties();
+    renderBackgroundProperties();
+    updateBackground();
+    queueDraw();
+    try { localStorage.setItem(storeKey, JSON.stringify(plan)); }
+    catch { notify('Automatické uložení není dostupné. Uložte výkres do souboru.'); }
+}
+
+function commit(next) {
+    if (!validatePlan(next)) {
+        notify('Prvek má neplatný rozměr, nebo by zasahoval do jiného otvoru.');
+        return false;
+    }
+    past.push(plan);
+    if (past.length > 50) past.shift();
+    future.length = 0;
+    plan = next;
+    notify('');
+    refreshPlan();
+    return true;
+}
+
+function reflectHistory(source, target) {
+    if (!source.length) return;
+    target.push(plan);
+    plan = source.pop();
+    anchor = null;
+    moving = null;
+    notify('');
+    refreshPlan();
+}
+
+function setTool(type) {
+    tool = type;
+    anchor = null;
+    canvas.dataset.tool = tool;
+    for (const button of byId('tools').querySelectorAll('[data-tool]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
+    }
+    notify('');
+    renderProperties();
+    queueDraw();
+}
+function setSelection(id) {
+    selected = id;
+    notify('');
+    renderProperties();
+    queueDraw();
+}
+
+function canvasPoint(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return {x:event.clientX - bounds.left, y:event.clientY - bounds.top};
+}
+const worldAt = screen => ({x: (screen.x - camera.x) / camera.scale, y: (screen.y - camera.y) / camera.scale});
+const gridStep = () => Number(byId('grid-step').value);
+const snapActive = () => byId('snap').checked;
+function roundToGrid(value) { return Math.round(value / gridStep()) * gridStep(); }
+
+function smartPoint(raw, from, shift) {
+    let snapped = raw;
+    if (snapActive()) {
+        const endpoints = plan.shapes.flatMap(item => wallEdges(item).flatMap(edge => [edge.a, edge.b]));
+        let closest = 9 / camera.scale;
+        for (const candidate of endpoints) {
+            const gap = distance(candidate, raw);
+            if (gap < closest) {
+                closest = gap;
+                snapped = candidate;
+            }
+        }
+        if (snapped === raw) snapped = {x:roundToGrid(raw.x), y:roundToGrid(raw.y)};
+    }
+    const orthogonal = byId('orthogonal').checked !== Boolean(shift);
+    if (!from || !orthogonal || !['wall','line','dimension'].includes(tool)) return snapped;
+    return Math.abs(raw.x - from.x) >= Math.abs(raw.y - from.y)
+        ? {x:snapped.x, y:from.y} : {x:from.x, y:snapped.y};
+}
+
+function zoomAt(multiplier, screen = {x:drawingWidth / 2, y:drawingHeight / 2}) {
+    const fixed = worldAt(screen);
+    camera.scale = clamp(camera.scale * multiplier, 0.002, 2.5);
+    camera.x = screen.x - fixed.x * camera.scale;
+    camera.y = screen.y - fixed.y * camera.scale;
+    queueDraw();
+}
+
+function fit() {
+    const bounds = drawingBounds(plan.shapes, plan.background);
+    if (!bounds) {
+        camera.scale = baseScale;
+        camera.x = drawingWidth / 2;
+        camera.y = drawingHeight / 2;
+    } else {
+        const width = Math.max(100, drawingWidth - 66);
+        const height = Math.max(100, drawingHeight - 66);
+        camera.scale = clamp(Math.min(width / (bounds.right - bounds.left), height / (bounds.bottom - bounds.top)), 0.002, 0.85);
+        camera.x = drawingWidth / 2 - (bounds.left + bounds.right) * camera.scale / 2;
+        camera.y = drawingHeight / 2 - (bounds.top + bounds.bottom) * camera.scale / 2;
+    }
+    queueDraw();
+}
+
+function drawGrid() {
+    const base = gridStep();
+    const step = base * (base * camera.scale < 11 ? 5 : 1);
+    if (step * camera.scale < 5) return;
+    const origin = worldAt({x:0,y:0});
+    const limit = worldAt({x:drawingWidth,y:drawingHeight});
+    const pixel = 1 / camera.scale;
+    ctx.fillStyle = '#c9d8d5';
+    const size = pixel * 1.4;
+    for (let x = Math.floor(origin.x / step) * step; x <= limit.x; x += step) {
+        for (let y = Math.floor(origin.y / step) * step; y <= limit.y; y += step) ctx.fillRect(x, y, size, size);
+    }
+}
+
+function renderUnderlay(target) {
+    const bg = plan.background;
+    const image = backgroundImage?.image;
+    if (!bg || !image?.complete || !image.naturalWidth) return;
+    target.save();
+    target.globalAlpha = bg.opacity;
+    target.drawImage(image, bg.a.x, bg.a.y, bg.width, bg.width / bg.ratio);
+    target.restore();
+}
+
+function provisionalShape(a, b) {
+    if (!a || !b || distance(a, b) < 1) return null;
+    const id = 'preview';
+    if (tool === 'room') {
+        if (Math.abs(b.x - a.x) < 100 || Math.abs(b.y - a.y) < 100) return null;
+        return {id,kind:tool,a:{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y)},b:{x:Math.max(a.x,b.x),y:Math.max(a.y,b.y)},thickness:defaults.thickness,title:'Místnost'};
+    }
+    if (tool === 'wall') return {id,kind:tool,a,b,thickness:defaults.thickness};
+    if (tool === 'dimension') return {id,kind:tool,a,b,extension:400};
+    return {id,kind:tool,a,b};
+}
+
+function openingAt(raw) {
+    const edge = nearestWall(plan.shapes, raw, 11 / camera.scale);
+    if (!edge) return null;
+    const half = defaults[tool] / 2;
+    const offset = clamp(snapActive() ? roundToGrid(edge.offset) : edge.offset, half + 1, edge.length - half - 1);
+    const opening = {id:'preview',kind:tool,host:edge.host,edge:edge.edge,offset,width:defaults[tool],side:1};
+    return canPlaceOpening(plan.shapes, opening) ? opening : null;
+}
+
+function queueDraw() {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => { renderQueued = false; redraw(); });
+}
+function redraw() {
+    if (!drawingWidth || !drawingHeight) return;
+    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    ctx.clearRect(0, 0, drawingWidth, drawingHeight);
+    ctx.translate(camera.x, camera.y);
+    ctx.scale(camera.scale, camera.scale);
+    if (byId('grid').checked) drawGrid();
+    renderUnderlay(ctx);
+    const shapes = moving ? plan.shapes.map(item => item.id === moving.id ? moving : item) : plan.shapes;
+    const preview = cursor && (['door','window'].includes(tool) ? openingAt(cursor.raw) : provisionalShape(anchor, cursor.snap));
+    const visible = preview ? [...shapes, preview] : shapes;
+    drawPlan(ctx, visible, {selected:preview?.id || selected, lineWidth:1.55 / camera.scale});
+    if (anchor) {
+        const radius = 4 / camera.scale;
+        ctx.fillStyle = '#087b74';
+        ctx.beginPath();
+        ctx.arc(anchor.x, anchor.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    byId('zoom-level').textContent = `${Math.round(camera.scale / baseScale * 100)} %`;
+    const distances = [20, 50, 100, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000];
+    const mark = distances.findLast(value => value * camera.scale <= 130) || 20;
+    const ruler = byId('scale-mark');
+    ruler.style.width = `${mark * camera.scale}px`;
+    ruler.textContent = mark >= 1000 ? `${number.format(mark / 1000)} m` : `${mark} mm`;
+}
+
+function hitShape(raw) {
+    const threshold = 10 / camera.scale;
+    for (const shape of [...plan.shapes].reverse()) {
+        if (isOpening(shape)) {
+            const wall = plan.shapes.find(item => item.id === shape.host);
+            const edge = wallEdges(wall)[shape.edge];
+            const projected = projectOntoEdge(raw, edge);
+            if (projected.distance < threshold + wall.thickness / 2 && Math.abs(projected.offset - shape.offset) < shape.width / 2) return shape;
+        }
+        if (shape.kind === 'note' && Math.abs(shape.a.x - raw.x) < shape.text.length * 69
+            && Math.abs(shape.a.y - raw.y) < Math.max(threshold, 135)) return shape;
+        if (shape.kind === 'dimension') {
+            const [a, b] = dimensionPoints(shape);
+            if (projectOntoEdge(raw, {a,b}).distance < threshold) return shape;
+        }
+        if (shape.kind === 'line' && projectOntoEdge(raw, shape).distance < threshold) return shape;
+        if (shape.kind === 'room' && shape.title
+            && Math.abs((shape.a.x + shape.b.x) / 2 - raw.x) < shape.title.length * 65
+            && Math.abs((shape.a.y + shape.b.y) / 2 - raw.y) < 145) return shape;
+    }
+    const wall = nearestWall(plan.shapes, raw, threshold);
+    return wall && plan.shapes.find(item => item.id === wall.host);
+}
+
+function addShape(shape) {
+    const item = {...shape, id:crypto.randomUUID()};
+    selected = item.id;
+    if (!commit({...plan, shapes:[...plan.shapes,item]})) setSelection(null);
+    return item;
+}
+
+function drawClick(raw, shift) {
+    if (['door','window'].includes(tool)) {
+        const opening = openingAt(raw);
+        if (opening) addShape(opening);
+        else notify('Vyberte volné místo na dostatečně dlouhé stěně.');
+        return;
+    }
+    const at = smartPoint(raw, anchor, shift);
+    if (tool === 'note') {
+        addShape({kind:tool,a:at,text:'Popisek'});
+        setTool('select');
+        const input = byId('properties').querySelector('input');
+        input?.focus({preventScroll:true});
+        input?.select();
+        return;
+    }
+    if (!anchor) {
+        anchor = at;
+        notify(tool === 'room' ? 'Zvolte protilehlý roh.' : 'Zvolte koncový bod.');
+        queueDraw();
+        return;
+    }
+    const shape = provisionalShape(anchor, at);
+    if (!shape) return;
+    anchor = null;
+    addShape(shape);
+}
+
+function translateShape(shape, dx, dy) {
+    const position = p => ({x:p.x + dx,y:p.y + dy});
+    return {...shape,a:position(shape.a),...(shape.b ? {b:position(shape.b)} : {})};
+}
+function updateMoving(raw, initial) {
+    const shape = drag.shape;
+    if (isOpening(shape)) {
+        const wall = plan.shapes.find(item => item.id === shape.host);
+        const position = projectOntoEdge(raw, wallEdges(wall)[shape.edge]);
+        const offset = snapActive() ? roundToGrid(position.offset) : position.offset;
+        const opening = {...shape,offset:clamp(offset, shape.width / 2 + 1, position.length - shape.width / 2 - 1)};
+        if (canPlaceOpening(plan.shapes, opening)) moving = opening;
+        return;
+    }
+    const dx = raw.x - initial.x, dy = raw.y - initial.y;
+    moving = translateShape(shape, snapActive() ? roundToGrid(dx) : Math.round(dx), snapActive() ? roundToGrid(dy) : Math.round(dy));
+}
+
+canvas.addEventListener('pointerdown', event => {
+    if (drag || (event.button !== 0 && event.button !== 1)) return;
+    event.preventDefault();
+    canvas.focus({preventScroll:true});
+    const screen = canvasPoint(event);
+    const raw = worldAt(screen);
+    if (tool === 'hand' || isSpaceDown || event.button === 1) {
+        drag = {id:event.pointerId,screen,x:camera.x,y:camera.y};
+        canvas.setAttribute('data-panning','');
+    } else if (tool === 'select') {
+        const hit = hitShape(raw);
+        setSelection(hit?.id || null);
+        if (hit) drag = {id:event.pointerId,screen,shape:hit,raw};
+    } else {
+        cursor = {raw,snap:smartPoint(raw, anchor, event.shiftKey)};
+        drawClick(raw, event.shiftKey);
+    }
+    if (drag) canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', event => {
+    const screen = canvasPoint(event);
+    const raw = worldAt(screen);
+    if (drag?.id === event.pointerId) {
+        if (!drag.shape) {
+            camera.x = drag.x + screen.x - drag.screen.x;
+            camera.y = drag.y + screen.y - drag.screen.y;
+        } else if (distance(drag.screen, screen) > 3 || moving) updateMoving(raw, drag.raw);
+    }
+    cursor = {raw,snap:smartPoint(raw, anchor, event.shiftKey)};
+    byId('coordinates').textContent = `X ${number.format(Math.round(cursor.snap.x))} · Y ${number.format(Math.round(cursor.snap.y))} mm`;
+    queueDraw();
+});
+function finishDrag(event) {
+    if (drag?.id !== event.pointerId) return;
+    if (moving && event.type === 'pointerup') replaceShape(moving);
+    moving = null;
+    drag = null;
+    canvas.removeAttribute('data-panning');
+    queueDraw();
+}
+canvas.addEventListener('pointerup', finishDrag);
+canvas.addEventListener('pointercancel', finishDrag);
+canvas.addEventListener('lostpointercapture', finishDrag);
+canvas.addEventListener('pointerleave', () => { cursor = null; queueDraw(); });
+canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    zoomAt(Math.exp(-clamp(event.deltaY, -160, 160) * 0.003), canvasPoint(event));
+}, {passive:false});
+
+function replaceShape(shape) {
+    if (JSON.stringify(plan.shapes.find(item => item.id === shape.id)) === JSON.stringify(shape)) return;
+    if (!commit({...plan,shapes:plan.shapes.map(item => item.id === shape.id ? shape : item)})) renderProperties();
+}
+
+function removeSelected() {
+    if (!selected) return;
+    commit({...plan, shapes:plan.shapes.filter(shape => shape.id !== selected && shape.host !== selected)});
+}
+
+function field(label, value, options, apply) {
+    const wrapper = document.createElement('label');
+    wrapper.className = 'setting';
+    wrapper.append(label);
+    const input = document.createElement('input');
+    input.type = options.type || 'number';
+    input.value = value;
+    if (input.type === 'number') {
+        input.min = options.min ?? -1_000_000;
+        input.max = options.max ?? 1_000_000;
+        input.step = options.step || 'any';
+        input.required = true;
+    } else input.maxLength = 120;
+    input.addEventListener('change', () => {
+        if (!input.reportValidity()) return;
+        apply(input.type === 'number' ? input.valueAsNumber : input.value);
+    });
+    wrapper.append(input);
+    return wrapper;
+}
+
+function action(label, handler, className = '') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    if (className) button.className = className;
+    button.addEventListener('click', handler);
+    return button;
+}
+
+function renderProperties() {
+    const properties = byId('properties');
+    properties.replaceChildren();
+    const shape = plan.shapes.find(item => item.id === selected);
+    const editing = tool === 'select' || tool === 'hand' ? shape : null;
+    byId('property-title').textContent = editing ? labels[editing.kind] : labels[tool];
+    if (!editing) {
+        const help = document.createElement('p');
+        help.textContent = hints[tool];
+        properties.append(help);
+        if (['wall','room'].includes(tool)) {
+            properties.append(field('Tloušťka (mm)', defaults.thickness, {min:30,max:1200}, value => { defaults.thickness = value; }));
+        }
+        if (['door','window'].includes(tool)) {
+            properties.append(field('Šířka (mm)', defaults[tool], {min:200,max:10000}, value => { defaults[tool] = value; }));
+        }
+        return;
+    }
+    const patch = (key, value) => replaceShape({...editing,[key]:value});
+    if (isOpening(editing)) {
+        properties.append(field('Šířka (mm)', editing.width, {min:200,max:10000}, value => patch('width',value)));
+        properties.append(field('Pozice (mm)', Math.round(editing.offset), {min:1}, value => patch('offset',value)));
+        if (editing.kind === 'door') properties.append(action('Otočit dveře', () => patch('side',-editing.side)));
+    } else {
+        if (editing.kind === 'note' || editing.kind === 'room') {
+            const key = editing.kind === 'note' ? 'text' : 'title';
+            properties.append(field('Text', editing[key], {type:'text'}, value => patch(key,value.trim())));
+        }
+        for (const axis of ['x','y']) {
+            properties.append(field(`${axis.toUpperCase()} (mm)`, Math.round(editing.a[axis]), {}, value => {
+                const delta = value - editing.a[axis];
+                replaceShape(translateShape(editing, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0));
+            }));
+        }
+        if (editing.kind === 'room') {
+            for (const [axis,label] of [['x','Šířka'],['y','Hloubka']]) {
+                properties.append(field(`${label} (mm)`, Math.round(editing.b[axis] - editing.a[axis]), {min:100},
+                    value => patch('b',{...editing.b,[axis]:editing.a[axis] + value})));
+            }
+        } else if (editing.b) {
+            properties.append(field('Délka (mm)', Math.round(distance(editing.a, editing.b)), {min:1},
+                value => patch('b',point(editing.a, frame(editing.a, editing.b).direction, value))));
+        }
+        if (editing.thickness) properties.append(field('Tloušťka (mm)', editing.thickness, {min:30,max:1200}, value => patch('thickness',value)));
+        if (editing.kind === 'dimension') properties.append(field('Odsazení (mm)', editing.extension, {}, value => patch('extension',value)));
+    }
+    properties.append(action('Odstranit prvek', removeSelected, 'remove'));
+}
+
+function renderBackgroundProperties() {
+    const properties = byId('background-properties');
+    properties.replaceChildren();
+    const bg = plan.background;
+    if (!bg) return;
+    const name = document.createElement('output');
+    name.textContent = bg.name;
+    const edit = changes => commit({...plan,background:{...bg,...changes}});
+    properties.append(name, field('Šířka (mm)', bg.width, {min:100}, width => edit({width})),
+        field('Krytí (%)', Math.round(bg.opacity * 100), {min:5,max:100}, opacity => edit({opacity:opacity / 100})));
+    for (const axis of ['x','y']) {
+        properties.append(field(`${axis.toUpperCase()} (mm)`, bg.a[axis], {}, value => edit({a:{...bg.a,[axis]:value}})));
+    }
+    properties.append(action('Odebrat podklad', () => commit({...plan,background:null}),'remove'));
+}
+
+function allowReplace() {
+    return plan === cleanPlan || confirm('Nahradit rozpracovaný výkres? Pokud si ho chcete ponechat, nejprve ho uložte.');
+}
+function replacePlan(next) {
+    backgroundIO++;
+    byId('import-background').disabled = false;
+    plan = cleanPlan = next;
+    past.length = future.length = 0;
+    selected = null;
+    setTool('select');
+    refreshPlan();
+    fit();
+}
+
+function download(content, suffix, mime) {
+    const safeName = plan.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').trim() || 'CADGOOM';
+    const url = URL.createObjectURL(new Blob([content], {type:mime}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${safeName}.${suffix}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function saveProject() {
+    projectName.blur();
+    download(JSON.stringify(plan), 'cadgoom', 'application/json');
+    cleanPlan = plan;
+    notify('Výkres byl stažen.');
+}
+
+async function openProject(file) {
+    if (!file) return;
+    try {
+        if (file.size > FILE_SIZE_LIMIT + 4 * 1024 * 1024) throw Error();
+        const next = JSON.parse(await file.text());
+        if (!validatePlan(next)) throw Error();
+        if (allowReplace()) { replacePlan(next); notify('Výkres byl otevřen.'); }
+    } catch { notify('Soubor se nepodařilo otevřít. Vyberte platný výkres .cadgoom.'); }
+}
+
+async function readUnderlay(file) {
+    if (file.size > 24 * 1024 * 1024) throw Error();
+    const raster = document.createElement('canvas');
+    if (file.name.toLowerCase().endsWith('.pdf')) {
+        const base = new URL('../pzts/vendor/pdfjs/legacy/build/', location.href);
+        const pdf = await import(new URL('pdf.min.js', base));
+        pdf.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.js',base).href;
+        const documentTask = pdf.getDocument({data:await file.arrayBuffer()});
+        try {
+            const document = await documentTask.promise;
+            const page = await document.getPage(1);
+            const original = page.getViewport({scale:1});
+            const viewport = page.getViewport({scale:2400 / Math.max(original.width, original.height)});
+            raster.width = Math.ceil(viewport.width);
+            raster.height = Math.ceil(viewport.height);
+            await page.render({canvasContext:raster.getContext('2d'),viewport}).promise;
+        } finally { await documentTask.destroy(); }
+    } else {
+        if (!/\.(?:png|jpe?g|webp)$/i.test(file.name)) throw Error();
+        const source = await createImageBitmap(file);
+        try {
+            const scale = Math.min(1, 2400 / Math.max(source.width, source.height));
+            raster.width = Math.max(1, Math.round(source.width * scale));
+            raster.height = Math.max(1, Math.round(source.height * scale));
+            const target = raster.getContext('2d');
+            target.fillStyle = '#ffffff';
+            target.fillRect(0,0,raster.width,raster.height);
+            target.drawImage(source,0,0,raster.width,raster.height);
+        } finally { source.close(); }
+    }
+    return {data:raster.toDataURL('image/jpeg', 0.88),ratio:raster.width / raster.height};
+}
+
+async function importBackground(file) {
+    if (!file) return;
+    const token = ++backgroundIO;
+    const button = byId('import-background');
+    button.disabled = true;
+    notify('Načítám podklad…');
+    try {
+        const image = await readUnderlay(file);
+        if (token !== backgroundIO) return;
+        const background = {...image,name:file.name,a:{x:0,y:0},width:10000,opacity:0.65};
+        if (commit({...plan,background})) {
+            fit();
+            notify('Podklad byl přidán. Jeho skutečnou šířku nastavte ve vlastnostech.');
+        }
+    } catch { if (token === backgroundIO) notify('Podklad nelze otevřít. Použijte PDF, PNG, JPG nebo WebP do 24 MB.'); }
+    finally { if (token === backgroundIO) button.disabled = false; }
+}
+
+function exportDrawing(format) {
+    const includeBackground = format === 'svg';
+    const bounds = drawingBounds(plan.shapes, includeBackground ? plan.background : null);
+    if (!bounds) {
+        notify(format === 'dxf' ? 'DXF potřebuje vektorové prvky výkresu.' : 'Výkres je prázdný.');
+        return;
+    }
+    const width = Math.ceil(bounds.right - bounds.left);
+    const height = Math.ceil(bounds.bottom - bounds.top);
+    const target = format === 'dxf' ? new DXFPlanContext(width, height) : new SVGPlanContext(width, height);
+    target.translate(-bounds.left, -bounds.top);
+    try {
+        if (includeBackground) renderUnderlay(target);
+        drawPlan(target,plan.shapes);
+        download(format === 'dxf' ? target.toDXF() : target.toSVG(), format, format === 'svg' ? 'image/svg+xml' : 'application/dxf');
+        notify(`Výkres byl exportován do ${format.toUpperCase()}.`);
+    } catch { notify('Výkres se nepodařilo exportovat.'); }
+}
+
+for (const button of byId('tools').querySelectorAll('[data-tool]')) {
+    icon(button,button.dataset.tool);
+    button.addEventListener('click', () => {
+        setTool(button.dataset.tool);
+        canvas.focus({preventScroll:true});
+    });
+}
+for (const id of ['undo','redo','fit']) icon(byId(id),id);
+byId('undo').onclick = () => reflectHistory(past, future);
+byId('redo').onclick = () => reflectHistory(future, past);
+byId('fit').onclick = fit;
+byId('zoom-out').onclick = () => zoomAt(0.8);
+byId('zoom-in').onclick = () => zoomAt(1.25);
+byId('grid').onchange = byId('grid-step').onchange = queueDraw;
+byId('new-project').onclick = () => { if (allowReplace()) replacePlan(blankPlan()); };
+byId('load-example').onclick = () => { if (allowReplace()) replacePlan(samplePlan()); };
+byId('save-project').onclick = saveProject;
+byId('open-project').onclick = () => byId('project-file').click();
+byId('project-file').onchange = event => {
+    void openProject(event.target.files[0]);
+    event.target.value = '';
+};
+byId('import-background').onclick = () => byId('background-file').click();
+byId('background-file').onchange = event => {
+    void importBackground(event.target.files[0]);
+    event.target.value = '';
+};
+byId('open-export').onclick = () => byId('export-dialog').showModal();
+for (const button of document.querySelectorAll('[data-export]')) {
+    button.onclick = () => {
+        byId('export-dialog').close();
+        exportDrawing(button.dataset.export);
+    };
+}
+projectName.onchange = () => {
+    const name = projectName.value.trim() || blankPlan().name;
+    if (name !== plan.name) commit({...plan,name});
+    else projectName.value = name;
+};
+
+const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',d:'door',o:'window',k:'dimension',t:'note'};
+window.addEventListener('keydown', event => {
+    if (byId('export-dialog').open) return;
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && key === 's') {
+        event.preventDefault();
+        saveProject();
+        return;
+    }
+    if (event.target.closest?.('input, select, textarea')) return;
+    if ((event.ctrlKey || event.metaKey) && key === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) reflectHistory(future, past);
+        else reflectHistory(past, future);
+        return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code === 'Space' && !event.target.closest?.('button, a')) {
+        event.preventDefault();
+        isSpaceDown = true;
+    } else if (key === 'escape') {
+        if (drag) finishDrag({pointerId:drag.id,type:'pointercancel'});
+        anchor = null;
+        setSelection(null);
+    } else if (key === 'delete') removeSelected();
+    else if (key === 'f') fit();
+    else if (shortcuts[key]) setTool(shortcuts[key]);
+});
+window.addEventListener('keyup', event => { if (event.code === 'Space') isSpaceDown = false; });
+window.addEventListener('blur', () => { isSpaceDown = false; });
+
+new ResizeObserver(([entry]) => {
+    const previous = drawingWidth && worldAt({x:drawingWidth / 2,y:drawingHeight / 2});
+    drawingWidth = entry.contentRect.width;
+    drawingHeight = entry.contentRect.height;
+    pixelRatio = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(drawingWidth * pixelRatio);
+    canvas.height = Math.round(drawingHeight * pixelRatio);
+    if (previous) {
+        camera.x = drawingWidth / 2 - previous.x * camera.scale;
+        camera.y = drawingHeight / 2 - previous.y * camera.scale;
+    } else fit();
+    queueDraw();
+}).observe(byId('drawing'));
+setTool('select');
+refreshPlan();
