@@ -6,6 +6,9 @@ const byId = id => document.getElementById(id);
 const canvas = byId('plan');
 const ctx = canvas.getContext('2d');
 const projectName = byId('project-name');
+const projectMenu = byId('project-menu');
+const toolPalette = byId('tool-palette');
+const inspector = byId('inspector');
 const storeKey = 'goom-cadgoom-draft-v1';
 const baseScale = 0.065;
 const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 2});
@@ -35,10 +38,22 @@ const iconPaths = {
     note:'M5 7V4h14v3M12 4v16m-4 0h8',
     undo:'m8 5-5 5 5 5m-5-5h11a5 5 0 0 1 0 10',
     redo:'m16 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10',
-    fit:'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M9 9h6v6H9z'
+    fit:'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M9 9h6v6H9z',
+    grid:'M4 4h16v16H4zM9.3 4v16m5.4-16v16M4 9.3h16M4 14.7h16',
+    settings:'M4 5h9m4 0h3M4 12h3m4 0h9M4 19h11m4 0h1M13 3v4m-6 3v4m8 3v4',
+    newFile:'M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z M13 2v7h7M12 12v6m-3-3h6',
+    folder:'M3 19V5h6l3 3h9v11z',
+    image:'M3 3h18v18H3zM3 16l5-5 5 5 3-3 5 5 M8 8h.1',
+    save:'M5 3h12l3 3v15H4V3zM8 3v6h8V3M8 21v-7h8v7',
+    exportFile:'M12 3h8v8m0-8-9 9m-3-7H4v15h15v-5'
 };
 function icon(button, type) {
-    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[type]}"/></svg>`;
+    button.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[type]}"/></svg>`);
+}
+
+function showProperties(visible) {
+    inspector.hidden = !visible;
+    byId('toggle-properties').setAttribute('aria-expanded',String(visible));
 }
 
 function recover() {
@@ -135,6 +150,7 @@ function setTool(type) {
 }
 function setSelection(id) {
     selected = id;
+    if (id) showProperties(true);
     notify('');
     renderProperties();
     queueDraw();
@@ -312,6 +328,7 @@ function drawClick(raw, shift) {
     if (tool === 'note') {
         addShape({kind:tool,a:at,text:'Popisek'});
         setTool('select');
+        showProperties(true);
         const input = byId('properties').querySelector('input');
         input?.focus({preventScroll:true});
         input?.select();
@@ -506,10 +523,11 @@ function allowReplace() {
 }
 function replacePlan(next) {
     backgroundIO++;
-    byId('import-background').disabled = false;
+    setBackgroundLoading(false);
     plan = cleanPlan = next;
     past.length = future.length = 0;
     selected = null;
+    showProperties(false);
     setTool('select');
     refreshPlan();
     fit();
@@ -577,8 +595,7 @@ async function readUnderlay(file) {
 async function importBackground(file) {
     if (!file) return;
     const token = ++backgroundIO;
-    const button = byId('import-background');
-    button.disabled = true;
+    setBackgroundLoading(true);
     notify('Načítám podklad…');
     try {
         const image = await readUnderlay(file);
@@ -586,10 +603,15 @@ async function importBackground(file) {
         const background = {...image,name:file.name,a:{x:0,y:0},width:10000,opacity:0.65};
         if (commit({...plan,background})) {
             fit();
+            showProperties(true);
             notify('Podklad byl přidán. Jeho skutečnou šířku nastavte ve vlastnostech.');
         }
     } catch { if (token === backgroundIO) notify('Podklad nelze otevřít. Použijte PDF, PNG, JPG nebo WebP do 24 MB.'); }
-    finally { if (token === backgroundIO) button.disabled = false; }
+    finally { if (token === backgroundIO) setBackgroundLoading(false); }
+}
+
+function setBackgroundLoading(loading) {
+    byId('import-background').disabled = byId('choose-background').disabled = loading;
 }
 
 function exportDrawing(format) {
@@ -619,26 +641,53 @@ for (const button of byId('tools').querySelectorAll('[data-tool]')) {
     });
 }
 for (const id of ['undo','redo','fit']) icon(byId(id),id);
+icon(byId('toggle-grid'),'grid');
+icon(byId('toggle-properties'),'settings');
+for (const button of projectMenu.querySelectorAll('[data-menu-icon]')) icon(button,button.dataset.menuIcon);
+byId('open-menu').onclick = () => projectMenu.showModal();
+projectMenu.addEventListener('click', event => { if (event.target === projectMenu) projectMenu.close(); });
+byId('toggle-tools').onclick = event => {
+    toolPalette.hidden = !toolPalette.hidden;
+    event.currentTarget.setAttribute('aria-expanded',String(!toolPalette.hidden));
+};
+byId('toggle-properties').onclick = () => showProperties(inspector.hidden);
+byId('close-properties').onclick = () => {
+    showProperties(false);
+    byId('toggle-properties').focus();
+};
 byId('undo').onclick = () => reflectHistory(past, future);
 byId('redo').onclick = () => reflectHistory(future, past);
 byId('fit').onclick = fit;
 byId('zoom-out').onclick = () => zoomAt(0.8);
 byId('zoom-in').onclick = () => zoomAt(1.25);
-byId('grid').onchange = byId('grid-step').onchange = queueDraw;
-byId('new-project').onclick = () => { if (allowReplace()) replacePlan(blankPlan()); };
-byId('load-example').onclick = () => { if (allowReplace()) replacePlan(samplePlan()); };
-byId('save-project').onclick = saveProject;
-byId('open-project').onclick = () => byId('project-file').click();
+const grid = byId('grid');
+grid.onchange = () => {
+    byId('toggle-grid').setAttribute('aria-pressed',String(grid.checked));
+    queueDraw();
+};
+byId('toggle-grid').onclick = () => grid.click();
+byId('grid-step').onchange = queueDraw;
+function menuAction(id, action) {
+    byId(id).onclick = () => {
+        projectMenu.close();
+        action();
+    };
+}
+menuAction('new-project', () => { if (allowReplace()) replacePlan(blankPlan()); });
+menuAction('load-example', () => { if (allowReplace()) replacePlan(samplePlan()); });
+menuAction('save-project', saveProject);
+menuAction('open-project', () => byId('project-file').click());
 byId('project-file').onchange = event => {
     void openProject(event.target.files[0]);
     event.target.value = '';
 };
-byId('import-background').onclick = () => byId('background-file').click();
+menuAction('import-background', () => byId('background-file').click());
+byId('choose-background').onclick = () => byId('background-file').click();
 byId('background-file').onchange = event => {
     void importBackground(event.target.files[0]);
     event.target.value = '';
 };
-byId('open-export').onclick = () => byId('export-dialog').showModal();
+menuAction('open-export', () => byId('export-dialog').showModal());
 for (const button of document.querySelectorAll('[data-export]')) {
     button.onclick = () => {
         byId('export-dialog').close();
@@ -653,7 +702,7 @@ projectName.onchange = () => {
 
 const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',d:'door',o:'window',k:'dimension',t:'note'};
 window.addEventListener('keydown', event => {
-    if (byId('export-dialog').open) return;
+    if (byId('export-dialog').open || projectMenu.open) return;
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && key === 's') {
         event.preventDefault();
@@ -672,11 +721,14 @@ window.addEventListener('keydown', event => {
         event.preventDefault();
         isSpaceDown = true;
     } else if (key === 'escape') {
+        const drawingInProgress = anchor || drag;
         if (drag) finishDrag({pointerId:drag.id,type:'pointercancel'});
         anchor = null;
         setSelection(null);
+        if (!drawingInProgress) showProperties(false);
     } else if (key === 'delete') removeSelected();
-    else if (key === 'f') fit();
+    else if (key === 'f') projectMenu.showModal();
+    else if (key === '0') fit();
     else if (shortcuts[key]) setTool(shortcuts[key]);
 });
 window.addEventListener('keyup', event => { if (event.code === 'Space') isSpaceDown = false; });

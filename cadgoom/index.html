@@ -6,58 +6,61 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" href="../Logo.png">
-    <link rel="stylesheet" href="editor.css?v=1">
+    <link rel="stylesheet" href="editor.css?v=2">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
-    <header class="topbar">
-        <a class="brand" href="../" title="GooM.cz"><img src="../Logo.png" alt=""><strong>CAD<span>GOOM</span></strong></a>
-        <input id="project-name" aria-label="Název projektu" maxlength="80" spellcheck="false">
-        <div class="file-actions">
-            <button type="button" id="new-project">Nový</button>
-            <button type="button" id="open-project">Otevřít</button>
-            <button type="button" id="save-project" class="primary">Uložit</button>
-            <button type="button" id="open-export">Export</button>
+    <header class="toolbar">
+        <div class="topbar">
+            <button type="button" class="arrow-tab" id="toggle-tools" aria-controls="tool-palette" aria-expanded="true" aria-label="Zobrazit nebo skrýt nástroje" title="Zobrazit / skrýt nástroje">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9 6 9-6"/></svg>
+            </button>
+            <button type="button" class="menu-logo-button" id="open-menu" aria-label="Nabídka projektu (F)" title="Nabídka projektu (F)" aria-haspopup="dialog">
+                <img src="../pzts/Link.png?v=20261125-drawing-15" alt="">
+                <img src="../pzts/Link2.png?v=20261125-drawing-15" alt="">
+            </button>
+            <strong class="app-name">CADGOOM</strong>
+            <input id="project-name" aria-label="Název projektu" title="Přejmenovat projekt" maxlength="80" spellcheck="false">
+            <span class="local-status" title="Místní ukládání">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+                <span>Místní ukládání</span>
+            </span>
+            <div class="toolbar-actions">
+                <button type="button" id="undo" aria-label="Zpět (Ctrl+Z)" title="Zpět (Ctrl+Z)"></button>
+                <button type="button" id="redo" aria-label="Znovu (Ctrl+Shift+Z)" title="Znovu (Ctrl+Shift+Z)"></button>
+                <button type="button" id="fit" aria-label="Zobrazit celý výkres (0)" title="Zobrazit celý výkres (0)"></button>
+                <button type="button" id="toggle-grid" aria-label="Mřížka" title="Zobrazit / skrýt mřížku" aria-pressed="true"></button>
+                <button type="button" id="toggle-properties" aria-label="Vlastnosti" title="Vlastnosti a nastavení výkresu" aria-expanded="false" aria-controls="inspector"></button>
+            </div>
+        </div>
+        <div class="palette" id="tool-palette">
+            <div class="tools" aria-label="Nástroje" id="tools">
+                <button type="button" data-tool="select" title="Výběr (V)" aria-label="Výběr (V)"></button>
+                <button type="button" data-tool="hand" title="Posun plánu (H)" aria-label="Posun plánu (H)"></button>
+                <hr>
+                <button type="button" data-tool="wall" title="Stěna (W)" aria-label="Stěna (W)"></button>
+                <button type="button" data-tool="room" title="Místnost (R)" aria-label="Místnost (R)"></button>
+                <button type="button" data-tool="line" title="Čára (L)" aria-label="Čára (L)"></button>
+                <button type="button" data-tool="door" title="Dveře (D)" aria-label="Dveře (D)"></button>
+                <button type="button" data-tool="window" title="Okno (O)" aria-label="Okno (O)"></button>
+                <hr>
+                <button type="button" data-tool="dimension" title="Kóta (K)" aria-label="Kóta (K)"></button>
+                <button type="button" data-tool="note" title="Popisek (T)" aria-label="Popisek (T)"></button>
+            </div>
         </div>
     </header>
     <main>
-        <aside class="tools" aria-label="Nástroje" id="tools">
-            <button type="button" data-tool="select" title="Výběr (V)" aria-label="Výběr (V)"></button>
-            <button type="button" data-tool="hand" title="Posun plánu (H)" aria-label="Posun plánu (H)"></button>
-            <hr>
-            <button type="button" data-tool="wall" title="Stěna (W)" aria-label="Stěna (W)"></button>
-            <button type="button" data-tool="room" title="Místnost (R)" aria-label="Místnost (R)"></button>
-            <button type="button" data-tool="line" title="Čára (L)" aria-label="Čára (L)"></button>
-            <button type="button" data-tool="door" title="Dveře (D)" aria-label="Dveře (D)"></button>
-            <button type="button" data-tool="window" title="Okno (O)" aria-label="Okno (O)"></button>
-            <hr>
-            <button type="button" data-tool="dimension" title="Kóta (K)" aria-label="Kóta (K)"></button>
-            <button type="button" data-tool="note" title="Popisek (T)" aria-label="Popisek (T)"></button>
-        </aside>
         <section class="workspace" aria-label="Výkres">
-            <div class="canvas-bar">
-                <span>1. NP</span>
-                <div>
-                    <button type="button" id="undo" aria-label="Zpět (Ctrl+Z)" title="Zpět (Ctrl+Z)"></button>
-                    <button type="button" id="redo" aria-label="Znovu (Ctrl+Shift+Z)" title="Znovu (Ctrl+Shift+Z)"></button>
-                    <button type="button" id="fit" aria-label="Zobrazit celý výkres (F)" title="Zobrazit celý výkres (F)"></button>
-                </div>
-            </div>
             <div id="drawing">
                 <canvas id="plan" tabindex="0" aria-label="Kreslicí plocha"></canvas>
                 <span id="scale-mark" aria-hidden="true"></span>
             </div>
-            <footer class="statusbar">
-                <span id="hint" role="status"></span>
-                <span id="coordinates" aria-hidden="true"></span>
-                <div class="zoom">
-                    <button type="button" id="zoom-out" aria-label="Oddálit">−</button>
-                    <span id="zoom-level"></span>
-                    <button type="button" id="zoom-in" aria-label="Přiblížit">+</button>
-                </div>
-            </footer>
         </section>
-        <aside class="inspector" aria-label="Vlastnosti výkresu">
+        <aside class="inspector" id="inspector" aria-label="Vlastnosti výkresu" hidden>
+            <div class="inspector-heading">
+                <button type="button" id="close-properties" aria-label="Zavřít vlastnosti" title="Zavřít vlastnosti">×</button>
+                <strong>Vlastnosti výkresu</strong>
+            </div>
             <section>
                 <h2 id="property-title">Vlastnosti</h2>
                 <div id="properties"></div>
@@ -71,14 +74,36 @@
             </section>
             <section>
                 <h2>Podklad</h2>
-                <button type="button" id="import-background">Přidat PDF nebo obrázek</button>
                 <div id="background-properties"></div>
+                <button type="button" id="choose-background">Přidat PDF nebo obrázek</button>
             </section>
-            <button type="button" id="load-example" class="sample">Otevřít ukázkový půdorys</button>
         </aside>
     </main>
+    <footer class="statusbar">
+        <span id="hint" role="status"></span>
+        <span id="coordinates" aria-hidden="true"></span>
+        <div class="zoom">
+            <button type="button" id="zoom-out" aria-label="Oddálit">−</button>
+            <span id="zoom-level"></span>
+            <button type="button" id="zoom-in" aria-label="Přiblížit">+</button>
+        </div>
+        <strong class="floor-name">1. NP</strong>
+    </footer>
     <input type="file" id="project-file" accept=".cadgoom,application/json" hidden>
     <input type="file" id="background-file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden>
+    <dialog id="project-menu" aria-label="Nabídka projektu">
+        <div class="main-menu-layout">
+            <a class="main-menu-brand" href="../" title="GooM.cz"><strong>GooM</strong><img src="../Logo.png" alt=""></a>
+            <div class="main-menu-actions">
+                <button type="button" id="new-project" data-menu-icon="newFile" autofocus>Nový projekt</button>
+                <button type="button" id="open-project" data-menu-icon="folder">Otevřít projekt (.CADGOOM)</button>
+                <button type="button" id="import-background" data-menu-icon="image">PDF / obrázek</button>
+                <button type="button" id="load-example" data-menu-icon="room">Ukázkový půdorys</button>
+                <button type="button" id="save-project" data-menu-icon="save">Uložit</button>
+                <button type="button" id="open-export" data-menu-icon="exportFile">Export</button>
+            </div>
+        </div>
+    </dialog>
     <dialog id="export-dialog" aria-labelledby="export-title">
         <h2 id="export-title">Export výkresu</h2>
         <div class="export-formats">
@@ -89,6 +114,6 @@
     </dialog>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=1"></script>
+    <script type="module" src="editor.js?v=2"></script>
 </body>
 </html>
