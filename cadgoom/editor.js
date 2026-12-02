@@ -1,6 +1,8 @@
-import {blankPlan, canPlaceOpening, clamp, distance, FILE_SIZE_LIMIT, frame, isOpening, nearestWall,
-    point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=1';
-import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=3';
+import {blankPlan, canPlaceOpening, clamp, distance, FILE_SIZE_LIMIT, FIXTURES, frame, isOpening, nearestWall,
+    point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=4';
+import {openingEdge} from './construction.js?v=4';
+import {drawDaylight} from './daylight.js?v=4';
+import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=4';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -11,31 +13,37 @@ const toolPalette = byId('tool-palette');
 const inspector = byId('inspector');
 const main = document.querySelector('main');
 const help = document.querySelector('.quick-help');
-const zoomSlider = byId('zoom-slider');
+const daylight = byId('daylight-slider');
+const fixturesDialog = byId('fixtures-dialog');
 const storeKey = 'goom-cadgoom-draft-v1';
 const themeKey = 'goom-cadgoom-theme';
 const baseScale = 0.065;
 const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 2});
 const camera = {x: 0, y: 0, scale: baseScale};
-const defaults = {thickness: 150, door: 900, window: 1200};
+const defaults = {thickness: 200, door: 900};
+const themes = {dark:'Tmavý',light:'Světlý',mono:'Černobílý',blueprint:'Modrotisk'};
+const gridModes = ['coarse','fine','off'];
+const gridLabels = {coarse:'Hrubá mřížka',fine:'Jemná mřížka',off:'Mřížka vypnuta'};
 const past = [];
 const future = [];
 const labels = {
     select:'Výběr', hand:'Posun', wall:'Stěna', room:'Místnost', line:'Čára',
-    door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek'
+    door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek',arrow:'Směr',fixture:'Vybavení'
 };
 const hints = {
     select:'Vyberte prvek kliknutím. Tažením ho přesuňte.', hand:'Přetáhněte výkres.',
     room:'Klikněte na dva protilehlé rohy.', wall:'Klikněte na začátek a konec stěny.',
     line:'Klikněte na začátek a konec čáry.', dimension:'Klikněte na body, mezi kterými měříte.',
-    door:'Klikněte na stěnu. Směr otevření lze změnit ve vlastnostech.', window:'Klikněte na stěnu.',
-    note:'Klikněte na výkres a upravte text vpravo.'
+    door:'Dveře se otevřou na stranu kurzoru. Klikněte u stěny.', window:'Klikněte na první okraj okna.',
+    note:'Klikněte na výkres a upravte text vpravo.',arrow:'Určete začátek a špičku šipky.',fixture:'Kliknutím umístíte vybavení.'
 };
 const iconPaths = {
     select:'M5 3l14 9-7 1-3 7z',
     hand:'M9 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v5c0 3-2 6-5 7h-3c-2 0-3-1-4-2l-5-7a1.6 1.6 0 0 1 2-2l3 2z',
     wall:'M3 9h18v6H3z M9 9v6m6-6v6', room:'M4 4h16v16H4z M8 8h8v8H8z',
     line:'M5 19 19 5m-2 0h4m-2-2v4M3 19h4m-2-2v4',
+    arrow:'M4 20 20 4m-8 0h8v8',
+    fixture:'M4 7h16v13H4zM8 3v4m8-4v4M4 12h16M8 16h2m4 0h2',
     door:'M4 19h4m8 0h4M8 19V9m0 0a10 10 0 0 1 10 10',
     window:'M3 8h18v8H3z M3 12h18 M12 8v8',
     dimension:'M5 4v16m14-16v16M3 12h18M3 14l4-4m10 4 4-4',
@@ -63,12 +71,12 @@ function showProperties(visible) {
 function setTheme(theme) {
     main.dataset.theme = theme;
     byId('toggle-theme').setAttribute('aria-pressed',String(theme === 'dark'));
-    byId('theme-label').textContent = theme === 'dark' ? 'Tmavý' : 'Světlý';
+    byId('theme-label').textContent = themes[theme];
     queueDraw();
 }
 
 function restoreTheme() {
-    try { return localStorage.getItem(themeKey) === 'light' ? 'light' : 'dark'; }
+    try { const saved=localStorage.getItem(themeKey);return Object.hasOwn(themes,saved)?saved:'dark'; }
     catch { return 'dark'; }
 }
 
@@ -76,8 +84,8 @@ function recover() {
     try {
         const draft = JSON.parse(localStorage.getItem(storeKey));
         if (validatePlan(draft)) return draft;
-    } catch { /* Start with the sample if the browser draft cannot be read. */ }
-    return samplePlan();
+    } catch { /* Open an empty project if the browser draft cannot be read. */ }
+    return blankPlan();
 }
 
 let plan = recover();
@@ -85,6 +93,9 @@ let cleanPlan = plan;
 let tool = 'select';
 let selected = null;
 let anchor = null;
+let windowStart = null;
+let gridMode = 'coarse';
+let fixtureSymbol = 'basin';
 let cursor = null;
 let drag = null;
 let moving = null;
@@ -122,6 +133,7 @@ function refreshPlan() {
     byId('undo').disabled = !past.length;
     byId('redo').disabled = !future.length;
     if (!plan.shapes.some(item => item.id === selected)) selected = null;
+    byId('empty-project-key').hidden = plan.shapes.length > 0 || Boolean(plan.background);
     renderProperties();
     renderBackgroundProperties();
     updateBackground();
@@ -149,6 +161,7 @@ function reflectHistory(source, target) {
     target.push(plan);
     plan = source.pop();
     anchor = null;
+    windowStart = null;
     moving = null;
     notify('');
     refreshPlan();
@@ -157,6 +170,7 @@ function reflectHistory(source, target) {
 function setTool(type) {
     tool = type;
     anchor = null;
+    windowStart = null;
     canvas.dataset.tool = tool;
     for (const button of byId('tools').querySelectorAll('[data-tool]')) {
         button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
@@ -182,10 +196,10 @@ const gridStep = () => Number(byId('grid-step').value);
 const snapActive = () => byId('snap').checked;
 function roundToGrid(value) { return Math.round(value / gridStep()) * gridStep(); }
 
-function smartPoint(raw, from, shift) {
+function smartPoint(raw, from, shift, excludedId) {
     let snapped = raw;
     if (snapActive()) {
-        const endpoints = plan.shapes.flatMap(item => wallEdges(item).flatMap(edge => [edge.a, edge.b]));
+        const endpoints = plan.shapes.filter(item=>item.id!==excludedId).flatMap(item => wallEdges(item).flatMap(edge => [edge.a, edge.b]));
         let closest = 9 / camera.scale;
         for (const candidate of endpoints) {
             const gap = distance(candidate, raw);
@@ -197,6 +211,8 @@ function smartPoint(raw, from, shift) {
         if (snapped === raw) snapped = {x:roundToGrid(raw.x), y:roundToGrid(raw.y)};
     }
     const orthogonal = byId('orthogonal').checked !== Boolean(shift);
+    if (snapped !== raw && snapActive() && ['wall','select'].includes(tool)
+        && plan.shapes.some(item=>item.id!==excludedId&&wallEdges(item).some(edge=>edge.a===snapped||edge.b===snapped))) return snapped;
     if (!from || !orthogonal || !['wall','line','dimension'].includes(tool)) return snapped;
     return Math.abs(raw.x - from.x) >= Math.abs(raw.y - from.y)
         ? {x:snapped.x, y:from.y} : {x:from.x, y:snapped.y};
@@ -228,8 +244,8 @@ function fit() {
 
 function drawGrid() {
     const base = gridStep();
-    const dark = main.dataset.theme === 'dark';
-    const step = base * Math.max(1,Math.ceil(25 / (base * camera.scale)));
+    const dark = ['dark','blueprint'].includes(main.dataset.theme);
+    const step = base * Math.max(1,Math.ceil((gridMode==='coarse'?30:14) / (base * camera.scale)));
     const origin = worldAt({x:0,y:0});
     const limit = worldAt({x:drawingWidth,y:drawingHeight});
     const pixel = 1 / camera.scale;
@@ -248,7 +264,7 @@ function drawGrid() {
         }
         ctx.stroke();
     }
-    ctx.fillStyle = dark ? '#141417' : '#c9d8d5';
+    ctx.fillStyle = main.dataset.theme==='blueprint' ? '#85a9ca65' : dark ? '#141417' : '#c9d8d5';
     const radius = pixel * (dark ? 1.7 : .75);
     ctx.beginPath();
     for (let x = Math.floor(origin.x / step) * step; x <= limit.x; x += step) {
@@ -284,11 +300,22 @@ function provisionalShape(a, b) {
 }
 
 function openingAt(raw) {
+    if (tool==='window' && windowStart) {
+        const edge=openingEdge(plan.shapes,windowStart);
+        const projected=projectOntoEdge(raw,edge);
+        const end=clamp(snapActive()?roundToGrid(projected.offset):projected.offset,1,projected.length-1);
+        const opening={...windowStart,id:'preview',kind:'window',offset:(windowStart.start+end)/2,width:Math.abs(end-windowStart.start),side:1};
+        return opening.width>=200 && opening.width<=10000 && canPlaceOpening(plan.shapes,opening) ? opening : null;
+    }
     const edge = nearestWall(plan.shapes, raw, 11 / camera.scale);
     if (!edge) return null;
+    if (tool==='window') return {host:edge.host,edge:edge.edge,start:clamp(edge.offset,1,edge.length-1)};
     const half = defaults[tool] / 2;
     const offset = clamp(snapActive() ? roundToGrid(edge.offset) : edge.offset, half + 1, edge.length - half - 1);
-    const opening = {id:'preview',kind:tool,host:edge.host,edge:edge.edge,offset,width:defaults[tool],side:1};
+    const wall=openingEdge(plan.shapes,edge), {direction,normal}=frame(wall.a,wall.b);
+    const pivot=point(wall.a,direction,offset);
+    const side=Math.sign((raw.x-pivot.x)*normal.x+(raw.y-pivot.y)*normal.y) || 1;
+    const opening = {id:'preview',kind:tool,host:edge.host,edge:edge.edge,offset,width:defaults[tool],side,hinge:1};
     return canPlaceOpening(plan.shapes, opening) ? opening : null;
 }
 
@@ -303,13 +330,15 @@ function redraw() {
     ctx.clearRect(0, 0, drawingWidth, drawingHeight);
     ctx.translate(camera.x, camera.y);
     ctx.scale(camera.scale, camera.scale);
-    if (byId('grid').checked) drawGrid();
+    if (gridMode!=='off') drawGrid();
     const theme = main.dataset.theme;
     renderUnderlay(ctx,theme);
-    const shapes = moving ? plan.shapes.map(item => item.id === moving.id ? moving : item) : plan.shapes;
-    const preview = cursor && (['door','window'].includes(tool) ? openingAt(cursor.raw) : provisionalShape(anchor, cursor.snap));
+    const shapes = moving ? shapesAfterDrag(moving) : plan.shapes;
+    const preview = cursor && (tool==='door' || tool==='window'&&windowStart ? openingAt(cursor.raw) : provisionalShape(anchor,cursor.snap));
     const visible = preview ? [...shapes, preview] : shapes;
-    drawPlan(ctx, visible, {selected:preview?.id || selected, lineWidth:1.55 / camera.scale, theme});
+    drawDaylight(ctx,visible,daylight.valueAsNumber/100);
+    drawPlan(ctx, visible, {selected:preview?.id || selected, lineWidth:1.8 / camera.scale, theme});
+    if (tool==='select') drawHandles(shapes,theme);
     if (anchor) {
         const radius = 4 / camera.scale;
         ctx.fillStyle = theme === 'dark' ? '#76d6ff' : '#087b74';
@@ -318,7 +347,6 @@ function redraw() {
         ctx.fill();
     }
     byId('zoom-level').textContent = `${Math.round(camera.scale / baseScale * 100)} %`;
-    zoomSlider.value = Math.round(Math.log(camera.scale / baseScale) * 100);
     const distances = [20, 50, 100, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000];
     const mark = distances.findLast(value => value * camera.scale <= 130) || 20;
     const ruler = byId('scale-mark');
@@ -341,7 +369,12 @@ function hitShape(raw) {
             const [a, b] = dimensionPoints(shape);
             if (projectOntoEdge(raw, {a,b}).distance < threshold) return shape;
         }
-        if (shape.kind === 'line' && projectOntoEdge(raw, shape).distance < threshold) return shape;
+        if (['line','arrow'].includes(shape.kind) && projectOntoEdge(raw, shape).distance < threshold) return shape;
+        if (shape.kind==='fixture') {
+            const fixture=FIXTURES[shape.symbol], turned=shape.rotation%180!==0;
+            if (Math.abs(shape.a.x-raw.x)<(turned?fixture.height:fixture.width)*shape.size/2
+                && Math.abs(shape.a.y-raw.y)<(turned?fixture.width:fixture.height)*shape.size/2) return shape;
+        }
         if (shape.kind === 'room' && shape.title
             && Math.abs((shape.a.x + shape.b.x) / 2 - raw.x) < shape.title.length * 65
             && Math.abs((shape.a.y + shape.b.y) / 2 - raw.y) < 145) return shape;
@@ -353,18 +386,30 @@ function hitShape(raw) {
 function addShape(shape) {
     const item = {...shape, id:crypto.randomUUID()};
     selected = item.id;
-    if (!commit({...plan, shapes:[...plan.shapes,item]})) setSelection(null);
-    return item;
+    if (commit({...plan, shapes:[...plan.shapes,item]})) return item;
+    setSelection(null);
+    return null;
 }
 
 function drawClick(raw, shift) {
     if (['door','window'].includes(tool)) {
         const opening = openingAt(raw);
-        if (opening) addShape(opening);
+        if (tool==='window' && !windowStart && opening) {
+            windowStart=opening;
+            notify('Zvolte druhý okraj okna na stejné stěně.');
+            queueDraw();
+        } else if (opening) {
+            const {start,...shape}=opening;
+            if (addShape(shape)) setTool('select');
+        }
         else notify('Vyberte volné místo na dostatečně dlouhé stěně.');
         return;
     }
     const at = smartPoint(raw, anchor, shift);
+    if (tool==='fixture') {
+        if (addShape({kind:tool,a:at,symbol:fixtureSymbol,size:1,rotation:0})) setTool('select');
+        return;
+    }
     if (tool === 'note') {
         addShape({kind:tool,a:at,text:'Popisek'});
         setTool('select');
@@ -383,7 +428,47 @@ function drawClick(raw, shift) {
     const shape = provisionalShape(anchor, at);
     if (!shape) return;
     anchor = null;
-    addShape(shape);
+    if (addShape(shape) && ['wall','room'].includes(tool)) setTool('select');
+}
+
+function handlesFor(shape, shapes) {
+    const center = edge=>({x:(edge.a.x+edge.b.x)/2,y:(edge.a.y+edge.b.y)/2});
+    if (shape.kind==='wall') return [{kind:'a',at:shape.a},{kind:'b',at:shape.b},{kind:'thickness',at:center(shape)}];
+    if (shape.kind==='room') return [{kind:'a',at:shape.a},{kind:'b',at:shape.b},
+        ...wallEdges(shape).map(edge=>({kind:'thickness',at:center(edge)}))];
+    if (shape.kind==='window') {
+        const edge=openingEdge(shapes,shape), direction=frame(edge.a,edge.b).direction;
+        return [{kind:'openingStart',at:point(edge.a,direction,shape.offset-shape.width/2)},
+            {kind:'openingEnd',at:point(edge.a,direction,shape.offset+shape.width/2)}];
+    }
+    return [];
+}
+
+function handleAt(raw, kind) {
+    const hovered=hitShape(raw);
+    const candidates=new Set([plan.shapes.find(shape=>shape.id===selected),hovered,
+        ...plan.shapes.filter(shape=>shape.kind==='window')].filter(Boolean));
+    for (const shape of candidates) {
+        const handle=handlesFor(shape,plan.shapes).find(handle=>(!kind||handle.kind===kind)&&distance(handle.at,raw)<9/camera.scale);
+        if (handle) return {...handle,shape};
+    }
+    return null;
+}
+
+function drawHandles(shapes,theme) {
+    const chosen=shapes.find(shape=>shape.id===selected);
+    const hovered=cursor&&hitShape(cursor.raw);
+    const edge=cursor&&handleAt(cursor.raw)?.shape;
+    for(const shape of new Set([chosen,hovered,edge].filter(Boolean))) for(const handle of handlesFor(shape,shapes)) {
+        const active=cursor&&distance(cursor.raw,handle.at)<9/camera.scale;
+        const radius=(active?5.8:3.8)/camera.scale;
+        ctx.beginPath();
+        ctx.arc(handle.at.x,handle.at.y,radius,0,Math.PI*2);
+        ctx.fillStyle=active?'#51c6f7':theme==='dark'?'#27272c':'#f1f8fb';
+        ctx.strokeStyle='#38aada';
+        ctx.lineWidth=1.5/camera.scale;
+        ctx.fill();ctx.stroke();
+    }
 }
 
 function translateShape(shape, dx, dy) {
@@ -392,16 +477,43 @@ function translateShape(shape, dx, dy) {
 }
 function updateMoving(raw, initial) {
     const shape = drag.shape;
+    if (drag.handle==='a'||drag.handle==='b') {
+        const key=drag.handle;
+        let at=smartPoint(raw,null,false,shape.id);
+        if (shape.kind==='room') {
+            const far=key==='a'?shape.b:shape.a;
+            at=key==='a'?{x:Math.min(at.x,far.x-100),y:Math.min(at.y,far.y-100)}
+                :{x:Math.max(at.x,far.x+100),y:Math.max(at.y,far.y+100)};
+        }
+        const resized={...shape,[key]:at};
+        if (validatePlan({...plan,shapes:shapesAfterDrag(resized)})) moving=resized;
+        return;
+    }
     if (isOpening(shape)) {
         const wall = plan.shapes.find(item => item.id === shape.host);
         const position = projectOntoEdge(raw, wallEdges(wall)[shape.edge]);
-        const offset = snapActive() ? roundToGrid(position.offset) : position.offset;
-        const opening = {...shape,offset:clamp(offset, shape.width / 2 + 1, position.length - shape.width / 2 - 1)};
+        let start=shape.offset-shape.width/2,end=shape.offset+shape.width/2;
+        const target=snapActive()?roundToGrid(position.offset):position.offset;
+        if (drag.handle==='openingStart') start=clamp(target,1,end-200);
+        else if (drag.handle==='openingEnd') end=clamp(target,start+200,position.length-1);
+        else {
+            const original=projectOntoEdge(initial,wallEdges(wall)[shape.edge]).offset;
+            const offset=clamp(shape.offset+target-original,shape.width/2+1,position.length-shape.width/2-1);
+            start=offset-shape.width/2; end=offset+shape.width/2;
+        }
+        const opening = {...shape,offset:(start+end)/2,width:end-start};
         if (canPlaceOpening(plan.shapes, opening)) moving = opening;
         return;
     }
     const dx = raw.x - initial.x, dy = raw.y - initial.y;
     moving = translateShape(shape, snapActive() ? roundToGrid(dx) : Math.round(dx), snapActive() ? roundToGrid(dy) : Math.round(dy));
+}
+
+function shapesAfterDrag(shape) {
+    const original=drag?.shape;
+    const shift=original?.kind==='wall' && drag.handle==='a'
+        ? (shape.a.x-original.a.x)*frame(original.a,original.b).direction.x+(shape.a.y-original.a.y)*frame(original.a,original.b).direction.y : 0;
+    return plan.shapes.map(item=>item.id===shape.id?shape:(shift&&item.host===shape.id?{...item,offset:item.offset-shift}:item));
 }
 
 canvas.addEventListener('pointerdown', event => {
@@ -414,9 +526,10 @@ canvas.addEventListener('pointerdown', event => {
         drag = {id:event.pointerId,screen,x:camera.x,y:camera.y};
         canvas.setAttribute('data-panning','');
     } else if (tool === 'select') {
-        const hit = hitShape(raw);
+        const handle=handleAt(raw);
+        const hit = handle?.shape||hitShape(raw);
         setSelection(hit?.id || null);
-        if (hit) drag = {id:event.pointerId,screen,shape:hit,raw};
+        if (hit) drag = {id:event.pointerId,screen,shape:hit,raw,handle:handle?.kind};
     } else {
         cursor = {raw,snap:smartPoint(raw, anchor, event.shiftKey)};
         drawClick(raw, event.shiftKey);
@@ -430,7 +543,7 @@ canvas.addEventListener('pointermove', event => {
         if (!drag.shape) {
             camera.x = drag.x + screen.x - drag.screen.x;
             camera.y = drag.y + screen.y - drag.screen.y;
-        } else if (distance(drag.screen, screen) > 3 || moving) updateMoving(raw, drag.raw);
+        } else if (drag.handle!=='thickness'&&(distance(drag.screen, screen) > 3 || moving)) updateMoving(raw, drag.raw);
     }
     cursor = {raw,snap:smartPoint(raw, anchor, event.shiftKey)};
     byId('coordinates').textContent = `X ${number.format(Math.round(cursor.snap.x))} · Y ${number.format(Math.round(cursor.snap.y))} mm`;
@@ -438,7 +551,7 @@ canvas.addEventListener('pointermove', event => {
 });
 function finishDrag(event) {
     if (drag?.id !== event.pointerId) return;
-    if (moving && event.type === 'pointerup') replaceShape(moving);
+    if (moving && event.type === 'pointerup') commit({...plan,shapes:shapesAfterDrag(moving)});
     moving = null;
     drag = null;
     canvas.removeAttribute('data-panning');
@@ -450,6 +563,12 @@ canvas.addEventListener('lostpointercapture', finishDrag);
 canvas.addEventListener('pointerleave', () => { cursor = null; queueDraw(); });
 canvas.addEventListener('wheel', event => {
     event.preventDefault();
+    const handle=tool==='select'&&handleAt(worldAt(canvasPoint(event)),'thickness');
+    if (handle && !drag && !event.ctrlKey) {
+        const step=event.shiftKey?5:20;
+        replaceShape({...handle.shape,thickness:clamp(handle.shape.thickness-Math.sign(event.deltaY)*step,30,1200)});
+        return;
+    }
     zoomAt(Math.exp(-clamp(event.deltaY, -160, 160) * 0.003), canvasPoint(event));
 }, {passive:false});
 
@@ -506,8 +625,8 @@ function renderProperties() {
         if (['wall','room'].includes(tool)) {
             properties.append(field('Tloušťka (mm)', defaults.thickness, {min:30,max:1200}, value => { defaults.thickness = value; }));
         }
-        if (['door','window'].includes(tool)) {
-            properties.append(field('Šířka (mm)', defaults[tool], {min:200,max:10000}, value => { defaults[tool] = value; }));
+        if (tool==='door') {
+            properties.append(field('Šířka (mm)', defaults.door, {min:200,max:10000}, value => { defaults.door = value; }));
         }
         return;
     }
@@ -515,11 +634,20 @@ function renderProperties() {
     if (isOpening(editing)) {
         properties.append(field('Šířka (mm)', editing.width, {min:200,max:10000}, value => patch('width',value)));
         properties.append(field('Pozice (mm)', Math.round(editing.offset), {min:1}, value => patch('offset',value)));
-        if (editing.kind === 'door') properties.append(action('Otočit dveře', () => patch('side',-editing.side)));
+        if (editing.kind === 'door') {
+            properties.append(action('Otočit na druhou stranu', () => patch('side',-editing.side)));
+            properties.append(action('Přehodit pant vlevo / vpravo', () => patch('hinge',-(editing.hinge ?? 1))));
+        }
     } else {
         if (editing.kind === 'note' || editing.kind === 'room') {
             const key = editing.kind === 'note' ? 'text' : 'title';
             properties.append(field('Text', editing[key], {type:'text'}, value => patch(key,value.trim())));
+        }
+        if (editing.kind==='fixture') {
+            const name=document.createElement('p');
+            name.textContent=FIXTURES[editing.symbol].name;
+            properties.append(name,action('Otočit o 90°',()=>patch('rotation',(editing.rotation+90)%360)),
+                field('Velikost (%)',editing.size*100,{min:30,max:400},value=>patch('size',value/100)));
         }
         for (const axis of ['x','y']) {
             properties.append(field(`${axis.toUpperCase()} (mm)`, Math.round(editing.a[axis]), {}, value => {
@@ -667,7 +795,7 @@ function exportDrawing(format) {
     target.translate(-bounds.left, -bounds.top);
     try {
         if (includeBackground) renderUnderlay(target);
-        drawPlan(target,plan.shapes);
+        drawPlan(target,plan.shapes,{outlineOnly:format==='dxf'});
         download(format === 'dxf' ? target.toDXF() : target.toSVG(), format, format === 'svg' ? 'image/svg+xml' : 'application/dxf');
         notify(`Výkres byl exportován do ${format.toUpperCase()}.`);
     } catch { notify('Výkres se nepodařilo exportovat.'); }
@@ -684,15 +812,33 @@ for (const id of ['undo','redo','fit']) icon(byId(id),id);
 icon(byId('toggle-grid'),'grid');
 icon(byId('toggle-snap'),'snap');
 icon(byId('toggle-properties'),'settings');
+icon(byId('open-fixtures'),'fixture');
+for (const [symbol,fixture] of Object.entries(FIXTURES)) {
+    const button=action(fixture.name,()=>{
+        fixtureSymbol=symbol;
+        fixturesDialog.close();
+        setTool('fixture');
+        notify(`${fixture.name} · klikněte na výkres.`);
+        canvas.focus({preventScroll:true});
+    });
+    const side=Math.max(fixture.width,fixture.height)*1.18;
+    const preview=new SVGPlanContext(side,side);
+    drawPlan(preview,[{kind:'fixture',symbol,a:{x:side/2,y:side/2},size:1,rotation:0}],{lineWidth:side/25,theme:'dark'});
+    button.insertAdjacentHTML('afterbegin',preview.toSVG().replace('<svg ','<svg aria-hidden="true" '));
+    byId('fixture-list').append(button);
+}
+byId('open-fixtures').onclick=()=>fixturesDialog.showModal();
 for (const button of projectMenu.querySelectorAll('[data-menu-icon]')) icon(button,button.dataset.menuIcon);
 byId('open-menu').onclick = () => projectMenu.showModal();
+byId('empty-project-key').onclick = () => projectMenu.showModal();
 projectMenu.addEventListener('click', event => { if (event.target === projectMenu) projectMenu.close(); });
 byId('toggle-tools').onclick = event => {
     toolPalette.hidden = !toolPalette.hidden;
     event.currentTarget.setAttribute('aria-expanded',String(!toolPalette.hidden));
 };
 byId('toggle-theme').onclick = () => {
-    const theme = main.dataset.theme === 'dark' ? 'light' : 'dark';
+    const options=Object.keys(themes);
+    const theme=options[(options.indexOf(main.dataset.theme)+1)%options.length];
     setTheme(theme);
     try { localStorage.setItem(themeKey,theme); } catch { /* The session can still use the chosen theme. */ }
 };
@@ -706,13 +852,21 @@ byId('redo').onclick = () => reflectHistory(future, past);
 byId('fit').onclick = fit;
 byId('zoom-out').onclick = () => zoomAt(0.8);
 byId('zoom-in').onclick = () => zoomAt(1.25);
-zoomSlider.oninput = () => zoomAt(baseScale * Math.exp(zoomSlider.valueAsNumber / 100) / camera.scale);
+daylight.oninput = queueDraw;
 const grid = byId('grid');
-grid.onchange = () => {
-    byId('toggle-grid').setAttribute('aria-pressed',String(grid.checked));
+function setGrid(mode) {
+    gridMode=mode;
+    grid.checked=mode!=='off';
+    grid.dataset.mode=mode;
+    const button=byId('toggle-grid');
+    button.dataset.mode=mode;
+    button.setAttribute('aria-pressed',String(mode!=='off'));
+    button.setAttribute('aria-label',gridLabels[mode]);
+    button.title=gridLabels[mode]+' · přepnout';
     queueDraw();
-};
-byId('toggle-grid').onclick = () => grid.click();
+}
+grid.onchange=()=>setGrid(grid.checked?'coarse':'off');
+byId('toggle-grid').onclick=()=>setGrid(gridModes[(gridModes.indexOf(gridMode)+1)%gridModes.length]);
 const snap = byId('snap');
 snap.onchange = () => byId('toggle-snap').setAttribute('aria-pressed',String(snap.checked));
 byId('toggle-snap').onclick = () => snap.click();
@@ -753,9 +907,9 @@ document.addEventListener('pointerdown',event => {
     if (help.open && !help.contains(event.target)) help.open = false;
 });
 
-const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',d:'door',o:'window',k:'dimension',t:'note'};
+const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',a:'arrow',d:'door',o:'window',k:'dimension',t:'note'};
 window.addEventListener('keydown', event => {
-    if (byId('export-dialog').open || projectMenu.open) return;
+    if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open) return;
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && key === 's') {
         event.preventDefault();
@@ -778,9 +932,10 @@ window.addEventListener('keydown', event => {
             help.open = false;
             return;
         }
-        const drawingInProgress = anchor || drag;
+        const drawingInProgress = anchor || windowStart || drag;
         if (drag) finishDrag({pointerId:drag.id,type:'pointercancel'});
         anchor = null;
+        windowStart = null;
         setSelection(null);
         if (!drawingInProgress) showProperties(false);
     } else if (key === 'delete') removeSelected();
@@ -805,5 +960,6 @@ new ResizeObserver(([entry]) => {
     queueDraw();
 }).observe(byId('drawing'));
 setTheme(restoreTheme());
+setGrid('coarse');
 setTool('select');
 refreshPlan();

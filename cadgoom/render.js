@@ -1,8 +1,11 @@
-import {distance, frame, isOpening, point, wallEdges} from './geometry.js?v=1';
+import {distance, FIXTURES, frame, isOpening, point, wallEdges} from './geometry.js?v=4';
+import {openingEdge, wallOutline, wallParts} from './construction.js?v=4';
 
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
-    dark: {ink:'#c3d3de', wall:'#424c55', glass:'#58bdf6', selection:'#76d6ff', selectedWall:'#2a516c'}
+    dark: {ink:'#c3d3de', wall:'#424c55', glass:'#58bdf6', selection:'#76d6ff', selectedWall:'#2a516c'},
+    mono: {ink:'#141414',wall:'#dfdfdf',glass:'#141414',selection:'#555555',selectedWall:'#bfbfbf'},
+    blueprint: {ink:'#eff6ff',wall:'#2f5985',glass:'#a3ddff',selection:'#85faff',selectedWall:'#337394'}
 };
 const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 2});
 
@@ -13,16 +16,12 @@ function stroke(ctx, points) {
     ctx.stroke();
 }
 
-function wallSegment(ctx, a, b, normal, width) {
-    if (distance(a, b) < 1) return;
-    const half = width / 2;
-    const corners = [point(a, normal, half), point(b, normal, half), point(b, normal, -half), point(a, normal, -half)];
+function fillWall(ctx, corners) {
     ctx.beginPath();
     ctx.moveTo(corners[0].x, corners[0].y);
     for (const p of corners.slice(1)) ctx.lineTo(p.x, p.y);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
 }
 
 export function dimensionPoints(shape) {
@@ -63,30 +62,78 @@ function renderOpening(ctx, edge, opening, thickness, highlighted, colors) {
         }
         return;
     }
-    const angle = Math.atan2(direction.y, direction.x);
-    const leaf = point(a, normal, opening.width * opening.side);
-    stroke(ctx, [a, leaf]);
+    const hinge = opening.hinge ?? 1;
+    const pivot = hinge === 1 ? a : b;
+    const angle = Math.atan2(direction.y*hinge, direction.x*hinge);
+    const leaf = point(pivot, normal, opening.width * opening.side);
+    stroke(ctx, [pivot, leaf]);
     ctx.beginPath();
-    ctx.arc(a.x, a.y, opening.width, angle, angle + opening.side * Math.PI / 2, opening.side < 0);
+    const swing = opening.side * hinge;
+    ctx.arc(pivot.x, pivot.y, opening.width, angle, angle + swing * Math.PI / 2, swing < 0);
     ctx.stroke();
 }
 
-export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 'light'} = {}) {
-    const colors = palettes[theme];
-    const openings = new Map();
-    for (const shape of shapes) {
-        if (!isOpening(shape)) continue;
-        const key = `${shape.host}:${shape.edge}`;
-        if (!openings.has(key)) openings.set(key, []);
-        openings.get(key).push(shape);
+function drawFixture(ctx, shape) {
+    const {width:w,height:h}=FIXTURES[shape.symbol], l=-w/2, t=-h/2;
+    ctx.save();
+    ctx.translate(shape.a.x,shape.a.y);
+    ctx.rotate(shape.rotation*Math.PI/180);
+    ctx.scale(shape.size,shape.size);
+    const box=(x,y,w,h)=>ctx.strokeRect(x,y,w,h);
+    const oval=(x,y,rx,ry)=>{ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.stroke();};
+    switch (shape.symbol) {
+        case 'basin': case 'sink':
+            box(l,t,w,h);oval(0,h*.09,w*.36,h*.31);oval(0,-h*.33,21,21);break;
+        case 'toilet':
+            box(l,t,w,h*.27);oval(0,h*.12,w*.48,h*.34);oval(0,h*.14,w*.29,h*.22);break;
+        case 'bath':
+            box(l,t,w,h);oval(0,0,w*.44,h*.37);oval(w*.34,0,28,28);break;
+        case 'shower':
+            box(l,t,w,h);stroke(ctx,[{x:l,y:t},{x:w*.5,y:h*.5}]);stroke(ctx,[{x:-l,y:t},{x:l,y:h*.5}]);oval(0,0,60,60);break;
+        case 'bed':
+            box(l,t,w,h);box(l+w*.07,t+h*.07,w*.4,h*.21);box(0,t+h*.07,w*.43,h*.21);
+            stroke(ctx,[{x:l,y:t+h*.34},{x:w*.5,y:t+h*.34}]);break;
+        case 'sofa':
+            box(l,t,w,h);box(l+w*.09,t+h*.25,w*.82,h*.65);stroke(ctx,[{x:0,y:t+h*.25},{x:0,y:h*.4}]);break;
+        case 'table':
+            oval(0,0,w*.46,h*.36);box(-w*.18,t,w*.36,h*.17);box(-w*.18,h*.33,w*.36,h*.17);break;
+        case 'tv':
+            box(l,t,w,h*.38);stroke(ctx,[{x:0,y:-h*.12},{x:0,y:h*.32}]);box(-w*.25,h*.33,w*.5,h*.1);break;
+        case 'cabinet':
+            box(l,t,w,h);stroke(ctx,[{x:0,y:t},{x:0,y:h*.5}]);box(-w*.1,0,w*.04,h*.18);box(w*.06,0,w*.04,h*.18);break;
     }
+    ctx.restore();
+}
+
+export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 'light', outlineOnly = false} = {}) {
+    const colors = palettes[theme] || palettes.light;
+    const parts = wallParts(shapes);
     ctx.save();
     ctx.lineWidth = lineWidth;
     ctx.lineJoin = 'round';
+    if (!outlineOnly) for (const part of parts) {
+        ctx.fillStyle=part.wall.shape.id===selected?colors.selectedWall:colors.wall;
+        fillWall(ctx,part.corners);
+    }
+    for (const part of parts) {
+        ctx.strokeStyle=part.wall.shape.id===selected?colors.selection:colors.ink;
+        for (const line of wallOutline(part,parts)) stroke(ctx,line);
+    }
     for (const shape of shapes) {
-        if (isOpening(shape)) continue;
         ctx.strokeStyle = ctx.fillStyle = shape.id === selected ? colors.selection : colors.ink;
+        if (isOpening(shape)) {
+            const edge = openingEdge(shapes,shape);
+            if (edge) renderOpening(ctx,edge,shape,shapes.find(item=>item.id===shape.host).thickness,shape.id===selected,colors);
+            continue;
+        }
         if (shape.kind === 'line') stroke(ctx, [shape.a, shape.b]);
+        if (shape.kind === 'arrow') {
+            const {direction,normal,length}=frame(shape.a,shape.b), size=Math.min(260,length*.24);
+            const tail=point(shape.b,direction,-size);
+            stroke(ctx,[shape.a,shape.b]);
+            stroke(ctx,[point(tail,normal,-size*.48),shape.b,point(tail,normal,size*.48)]);
+        }
+        if (shape.kind === 'fixture') drawFixture(ctx,shape);
         if (shape.kind === 'dimension') renderDimension(ctx, shape);
         if (shape.kind === 'note') {
             ctx.textAlign = 'center';
@@ -106,20 +153,6 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 
             ctx.font = '155px sans-serif';
             ctx.fillText(`${number.format(netWidth * netHeight / 1e6)} m²`, x, y + 230);
         }
-        wallEdges(shape).forEach((edge, index) => {
-            const {direction, normal, length} = frame(edge.a, edge.b);
-            const entries = (openings.get(`${shape.id}:${index}`) || []).sort((a, b) => a.offset - b.offset);
-            let start = 0;
-            ctx.fillStyle = shape.id === selected ? colors.selectedWall : colors.wall;
-            for (const opening of entries) {
-                ctx.strokeStyle = shape.id === selected ? colors.selection : colors.ink;
-                wallSegment(ctx, point(edge.a, direction, start), point(edge.a, direction, opening.offset - opening.width / 2), normal, shape.thickness);
-                renderOpening(ctx, edge, opening, shape.thickness, opening.id === selected, colors);
-                start = opening.offset + opening.width / 2;
-            }
-            ctx.strokeStyle = shape.id === selected ? colors.selection : colors.ink;
-            wallSegment(ctx, point(edge.a, direction, start), point(edge.a, direction, length), normal, shape.thickness);
-        });
     }
     ctx.restore();
 }
@@ -134,11 +167,16 @@ export function drawingBounds(shapes, background) {
             const half = shape.text.length * 69;
             points.push({x:shape.a.x - half, y:shape.a.y - 145}, {x:shape.a.x + half, y:shape.a.y + 145});
         }
+        if (shape.kind === 'fixture') {
+            const fixture=FIXTURES[shape.symbol], turned=shape.rotation%180!==0;
+            const w=(turned?fixture.height:fixture.width)*shape.size/2,h=(turned?fixture.width:fixture.height)*shape.size/2;
+            points.push({x:shape.a.x-w,y:shape.a.y-h},{x:shape.a.x+w,y:shape.a.y+h});
+        }
         const wall = isOpening(shape) && shapes.find(candidate => candidate.id === shape.host);
         if (wall && shape.kind === 'door') {
             const edge = wallEdges(wall)[shape.edge];
             const {direction, normal} = frame(edge.a, edge.b);
-            const a = point(edge.a, direction, shape.offset - shape.width / 2);
+            const a = point(edge.a, direction, shape.offset - shape.width / 2 * (shape.hinge ?? 1));
             points.push(point(a, normal, shape.width * shape.side));
         }
     }

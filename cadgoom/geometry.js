@@ -1,5 +1,17 @@
 export const MAX_COORDINATE = 1_000_000;
 export const FILE_SIZE_LIMIT = 12 * 1024 * 1024;
+export const FIXTURES = {
+    basin:{name:'Umyvadlo',width:550,height:450},
+    toilet:{name:'Toaleta',width:420,height:680},
+    sink:{name:'Kuchyňský dřez',width:850,height:500},
+    bath:{name:'Vana',width:1700,height:750},
+    shower:{name:'Sprcha',width:900,height:900},
+    bed:{name:'Postel',width:1600,height:2100},
+    sofa:{name:'Pohovka',width:2100,height:850},
+    table:{name:'Stůl',width:1400,height:800},
+    tv:{name:'Televize',width:1100,height:380},
+    cabinet:{name:'Skříň',width:1500,height:600}
+};
 export const vector = (a, b) => ({x: b.x - a.x, y: b.y - a.y});
 export const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
 export const clamp = (number, low, high) => Math.max(low, Math.min(high, number));
@@ -79,13 +91,20 @@ export function validatePlan(plan) {
                     || !thickness(shape.thickness) || !title(shape.title)) return false;
                 break;
             case 'line': if (!segment(shape)) return false; break;
+            case 'arrow': if (!segment(shape)) return false; break;
+            case 'fixture':
+                if (!validPoint(shape.a) || !Object.hasOwn(FIXTURES,shape.symbol)
+                    || ![0,90,180,270].includes(shape.rotation) || !Number.isFinite(shape.size)
+                    || shape.size < .3 || shape.size > 4) return false;
+                break;
             case 'dimension':
                 if (!segment(shape) || !Number.isFinite(shape.extension) || Math.abs(shape.extension) > MAX_COORDINATE) return false;
                 break;
             case 'door':
             case 'window':
                 if (!Number.isFinite(shape.width) || shape.width < 200 || shape.width > 10000
-                    || !Number.isInteger(shape.edge) || ![1, -1].includes(shape.side)) return false;
+                    || !Number.isInteger(shape.edge) || ![1, -1].includes(shape.side)
+                    || (shape.hinge != null && ![1,-1].includes(shape.hinge))) return false;
                 break;
             case 'note': if (!validPoint(shape.a) || !title(shape.text) || !shape.text.trim()) return false; break;
             default: return false;

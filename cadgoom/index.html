@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" href="../Logo.png">
-    <link rel="stylesheet" href="editor.css?v=3">
+    <link rel="stylesheet" href="editor.css?v=4">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -29,7 +29,7 @@
                 <button type="button" id="undo" aria-label="Zpět (Ctrl+Z)" title="Zpět (Ctrl+Z)"></button>
                 <button type="button" id="redo" aria-label="Znovu (Ctrl+Shift+Z)" title="Znovu (Ctrl+Shift+Z)"></button>
                 <button type="button" id="fit" aria-label="Zobrazit celý výkres (0)" title="Zobrazit celý výkres (0)"></button>
-                <input type="range" id="zoom-slider" min="-350" max="365" value="0" aria-label="Měřítko zobrazení" title="Měřítko zobrazení">
+                <input type="range" id="daylight-slider" min="0" max="100" value="0" aria-label="Denní světlo" title="Denní světlo skrz okna">
                 <button type="button" id="toggle-grid" aria-label="Mřížka" title="Zobrazit / skrýt mřížku" aria-pressed="true"></button>
                 <button type="button" id="toggle-properties" aria-label="Vlastnosti" title="Vlastnosti a nastavení výkresu" aria-expanded="false" aria-controls="inspector"></button>
             </div>
@@ -44,11 +44,13 @@
                 <button type="button" data-tool="wall" title="Stěna (W)" aria-label="Stěna (W)"></button>
                 <button type="button" data-tool="room" title="Místnost (R)" aria-label="Místnost (R)"></button>
                 <button type="button" data-tool="line" title="Čára (L)" aria-label="Čára (L)"></button>
+                <button type="button" data-tool="arrow" title="Směr (A)" aria-label="Směr (A)"></button>
                 <button type="button" data-tool="door" title="Dveře (D)" aria-label="Dveře (D)"></button>
                 <button type="button" data-tool="window" title="Okno (O)" aria-label="Okno (O)"></button>
                 <hr>
                 <button type="button" data-tool="dimension" title="Kóta (K)" aria-label="Kóta (K)"></button>
                 <button type="button" data-tool="note" title="Popisek (T)" aria-label="Popisek (T)"></button>
+                <button type="button" id="open-fixtures" title="Vybavení" aria-label="Vybavení" aria-haspopup="dialog"></button>
             </div>
             <button type="button" id="toggle-snap" aria-pressed="true" aria-label="Přichytávání" title="Zapnout / vypnout přichytávání"><span>Přichytávání</span></button>
             </div>
@@ -60,6 +62,7 @@
                 <img class="workspace-whale" src="../Logo.png" alt="">
                 <canvas id="plan" tabindex="0" aria-label="Kreslicí plocha"></canvas>
                 <span id="scale-mark" aria-hidden="true"></span>
+                <button type="button" id="empty-project-key" title="Nabídka projektu (F)" aria-label="Nabídka projektu (F)" hidden>F</button>
             </div>
             <details class="quick-help">
                 <summary title="Klávesové zkratky" aria-label="Klávesové zkratky">?</summary>
@@ -122,8 +125,13 @@
         </div>
         <form method="dialog"><button>Zavřít</button></form>
     </dialog>
+    <dialog id="fixtures-dialog" aria-labelledby="fixtures-title">
+        <h2 id="fixtures-title">Vybavení</h2>
+        <div id="fixture-list" class="export-formats"></div>
+        <form method="dialog"><button>Zavřít</button></form>
+    </dialog>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=3"></script>
+    <script type="module" src="editor.js?v=4"></script>
 </body>
 </html>
