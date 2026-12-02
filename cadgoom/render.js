@@ -1,5 +1,5 @@
-import {distance, FIXTURES, frame, isOpening, point, wallEdges} from './geometry.js?v=4';
-import {openingEdge, wallOutline, wallParts} from './construction.js?v=4';
+import {FIXTURES, fixtureFrame, frame, isOpening, isSwinging, point, wallEdges} from './geometry.js?v=5';
+import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=5';
 
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
@@ -62,15 +62,16 @@ function renderOpening(ctx, edge, opening, thickness, highlighted, colors) {
         }
         return;
     }
-    const hinge = opening.hinge ?? 1;
-    const pivot = hinge === 1 ? a : b;
-    const angle = Math.atan2(direction.y*hinge, direction.x*hinge);
-    const leaf = point(pivot, normal, opening.width * opening.side);
-    stroke(ctx, [pivot, leaf]);
-    ctx.beginPath();
-    const swing = opening.side * hinge;
-    ctx.arc(pivot.x, pivot.y, opening.width, angle, angle + swing * Math.PI / 2, swing < 0);
-    ctx.stroke();
+    for (const {pivot,leaf,angle,sweep,radius} of swingLeaves(edge,opening)) {
+        stroke(ctx,[pivot,leaf]);
+        ctx.beginPath();
+        ctx.arc(pivot.x,pivot.y,radius,angle,angle+sweep,sweep<0);
+        ctx.stroke();
+        if (opening.kind !== 'door') {
+            const post = Math.min(140, thickness*.66);
+            ctx.strokeRect(pivot.x-post/2,pivot.y-post/2,post,post);
+        }
+    }
 }
 
 function drawFixture(ctx, shape) {
@@ -81,6 +82,7 @@ function drawFixture(ctx, shape) {
     ctx.scale(shape.size,shape.size);
     const box=(x,y,w,h)=>ctx.strokeRect(x,y,w,h);
     const oval=(x,y,rx,ry)=>{ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.stroke();};
+    const line=(x,y,xx,yy)=>stroke(ctx,[{x,y},{x:xx,y:yy}]);
     switch (shape.symbol) {
         case 'basin': case 'sink':
             box(l,t,w,h);oval(0,h*.09,w*.36,h*.31);oval(0,-h*.33,21,21);break;
@@ -101,6 +103,63 @@ function drawFixture(ctx, shape) {
             box(l,t,w,h*.38);stroke(ctx,[{x:0,y:-h*.12},{x:0,y:h*.32}]);box(-w*.25,h*.33,w*.5,h*.1);break;
         case 'cabinet':
             box(l,t,w,h);stroke(ctx,[{x:0,y:t},{x:0,y:h*.5}]);box(-w*.1,0,w*.04,h*.18);box(w*.06,0,w*.04,h*.18);break;
+        case 'counter': case 'island':
+            box(l,t,w,h);
+            box(l+w*.07,t+h*.12,w*.34,h*.7);
+            oval(l+w*.24,t+h*.49,w*.11,h*.24);
+            for (const pos of [.48,.65,.82]) line(l+w*pos,t,l+w*pos,-t);
+            break;
+        case 'stove':
+            box(l,t,w,h);
+            for (const x of [-w*.23,w*.23]) for (const y of [-h*.23,h*.23]) oval(x,y,w*.155,h*.155);
+            break;
+        case 'fridge':
+            box(l,t,w,h); line(l,h*.17,-l,h*.17); line(w*.31,-h*.23,w*.31,h*.02); break;
+        case 'light':
+            oval(0,0,w*.45,h*.45); line(l,t,-l,-t); line(l,-t,-l,t); break;
+        case 'stripLight':
+            box(l,t,w,h); line(l,0,-l,0); break;
+        case 'steps': case 'stairs': {
+            box(l,t,w,h);
+            const count=shape.symbol==='stairs'?13:4;
+            for (let i=1;i<count;i++) line(l,t+h*i/count,-l,t+h*i/count);
+            line(0,h*.4,0,-h*.38);
+            stroke(ctx,[{x:-w*.12,y:-h*.27},{x:0,y:-h*.38},{x:w*.12,y:-h*.27}]);
+            break;
+        }
+        case 'spiral':
+            oval(0,0,w*.47,h*.47);oval(0,0,w*.08,h*.08);
+            for (let i=0;i<13;i++) {
+                const angle=i*Math.PI*2/13;
+                line(Math.cos(angle)*w*.08,Math.sin(angle)*h*.08,Math.cos(angle)*w*.47,Math.sin(angle)*h*.47);
+            }
+            break;
+        case 'squareColumn':
+            box(l,t,w,h);line(l,t,-l,-t);line(l,-t,-l,t); break;
+        case 'roundColumn':
+            oval(0,0,w*.49,h*.49);oval(0,0,w*.38,h*.38); break;
+        case 'tree': case 'bush': case 'hedge': {
+            const count=shape.symbol==='hedge'?5:1;
+            for(let i=0;i<count;i++){
+                const x=count===1?0:l+w*(i+.5)/count;
+                ctx.beginPath();
+                for(let j=0;j<=56;j++){
+                    const angle=j/56*Math.PI*2, r=.89+.08*Math.cos(angle*8);
+                    const y=Math.sin(angle)*h*.5*r, xx=x+Math.cos(angle)*w*.5*r/(count===1?1:3.9);
+                    if(j===0)ctx.moveTo(xx,y);else ctx.lineTo(xx,y);
+                }
+                ctx.closePath();ctx.stroke();
+                if(shape.symbol==='tree')oval(x,0,w*.065,h*.065);
+            }
+            break;
+        }
+        case 'conifer': {
+            const points=Array.from({length:24},(_,i)=>{
+                const angle=i/24*Math.PI*2, r=i%2?.32:.49;
+                return {x:Math.cos(angle)*w*r,y:Math.sin(angle)*h*r};
+            });
+            stroke(ctx,[...points,points[0]]);oval(0,0,w*.053,h*.053); break;
+        }
     }
     ctx.restore();
 }
@@ -126,14 +185,32 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 
             if (edge) renderOpening(ctx,edge,shape,shapes.find(item=>item.id===shape.host).thickness,shape.id===selected,colors);
             continue;
         }
+        if (['gateSpan','wicketSpan'].includes(shape.kind)) {
+            renderOpening(ctx,shape,freeGate(shape),200,shape.id===selected,colors);
+            continue;
+        }
         if (shape.kind === 'line') stroke(ctx, [shape.a, shape.b]);
+        if (shape.kind==='barrier') {
+            const {direction,normal}=frame(shape.a,shape.b);
+            stroke(ctx,[point(shape.a,normal,-72),point(shape.b,normal,-72),point(shape.b,normal,72),
+                point(shape.a,normal,72),point(shape.a,normal,-72)]);
+            ctx.strokeRect(shape.a.x-140,shape.a.y-140,280,280);
+            ctx.strokeRect(shape.b.x-70,shape.b.y-70,140,140);
+            const span=Math.min(250,Math.hypot(shape.b.x-shape.a.x,shape.b.y-shape.a.y)/3);
+            stroke(ctx,[point(point(shape.a,direction,span),normal,-72),point(point(shape.a,direction,span*1.35),normal,72)]);
+        }
         if (shape.kind === 'arrow') {
             const {direction,normal,length}=frame(shape.a,shape.b), size=Math.min(260,length*.24);
             const tail=point(shape.b,direction,-size);
             stroke(ctx,[shape.a,shape.b]);
             stroke(ctx,[point(tail,normal,-size*.48),shape.b,point(tail,normal,size*.48)]);
         }
-        if (shape.kind === 'fixture') drawFixture(ctx,shape);
+        if (shape.kind === 'fixture') {
+            if (FIXTURES[shape.symbol].outside && shape.id!==selected && theme!=='mono') {
+                ctx.strokeStyle=theme==='dark'?'#9bc699':theme==='blueprint'?'#aae0c5':'#32694a';
+            }
+            drawFixture(ctx,shape);
+        }
         if (shape.kind === 'dimension') renderDimension(ctx, shape);
         if (shape.kind === 'note') {
             ctx.textAlign = 'center';
@@ -168,16 +245,17 @@ export function drawingBounds(shapes, background) {
             points.push({x:shape.a.x - half, y:shape.a.y - 145}, {x:shape.a.x + half, y:shape.a.y + 145});
         }
         if (shape.kind === 'fixture') {
-            const fixture=FIXTURES[shape.symbol], turned=shape.rotation%180!==0;
-            const w=(turned?fixture.height:fixture.width)*shape.size/2,h=(turned?fixture.width:fixture.height)*shape.size/2;
+            const {w:width,h:height,cos,sin}=fixtureFrame(shape);
+            const w=(Math.abs(cos)*width+Math.abs(sin)*height)/2,h=(Math.abs(sin)*width+Math.abs(cos)*height)/2;
             points.push({x:shape.a.x-w,y:shape.a.y-h},{x:shape.a.x+w,y:shape.a.y+h});
         }
         const wall = isOpening(shape) && shapes.find(candidate => candidate.id === shape.host);
-        if (wall && shape.kind === 'door') {
+        if (wall && isSwinging(shape)) {
             const edge = wallEdges(wall)[shape.edge];
-            const {direction, normal} = frame(edge.a, edge.b);
-            const a = point(edge.a, direction, shape.offset - shape.width / 2 * (shape.hinge ?? 1));
-            points.push(point(a, normal, shape.width * shape.side));
+            for (const leaf of swingLeaves(edge,shape)) points.push(leaf.leaf);
+        }
+        if (['gateSpan','wicketSpan'].includes(shape.kind)) {
+            for (const leaf of swingLeaves(shape,freeGate(shape))) points.push(leaf.leaf);
         }
     }
     if (background) {

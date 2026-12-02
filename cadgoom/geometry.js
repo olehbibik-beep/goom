@@ -10,7 +10,22 @@ export const FIXTURES = {
     sofa:{name:'Pohovka',width:2100,height:850},
     table:{name:'Stůl',width:1400,height:800},
     tv:{name:'Televize',width:1100,height:380},
-    cabinet:{name:'Skříň',width:1500,height:600}
+    cabinet:{name:'Skříň',width:1500,height:600},
+    counter:{name:'Kuchyňská linka',width:2100,height:620},
+    island:{name:'Kuchyňský ostrůvek',width:1800,height:950},
+    stove:{name:'Varná deska',width:600,height:550},
+    fridge:{name:'Lednice',width:650,height:690},
+    light:{name:'Stropní svítidlo',width:460,height:460},
+    stripLight:{name:'Lineární svítidlo',width:1200,height:160},
+    steps:{name:'Stupně',width:1000,height:800},
+    stairs:{name:'Schodiště',width:1100,height:3000},
+    spiral:{name:'Točité schodiště',width:1750,height:1750},
+    squareColumn:{name:'Čtvercový sloup',width:450,height:450},
+    roundColumn:{name:'Kulatý sloup',width:450,height:450},
+    tree:{name:'Listnatý strom',width:2800,height:2800,outside:true},
+    conifer:{name:'Jehličnan',width:2000,height:2000,outside:true},
+    bush:{name:'Keř',width:1000,height:900,outside:true},
+    hedge:{name:'Živý plot',width:2400,height:700,outside:true}
 };
 export const vector = (a, b) => ({x: b.x - a.x, y: b.y - a.y});
 export const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
@@ -51,7 +66,13 @@ export function nearestWall(shapes, cursor, tolerance) {
     return best;
 }
 
-export function isOpening(shape) { return shape.kind === 'door' || shape.kind === 'window'; }
+export function isOpening(shape) { return ['door','window','gate','wicket'].includes(shape.kind); }
+export function isSwinging(shape) { return ['door','gate','wicket'].includes(shape.kind); }
+
+export function fixtureFrame(shape) {
+    const item=FIXTURES[shape.symbol], angle=shape.rotation*Math.PI/180;
+    return {w:item.width*shape.size,h:item.height*shape.size,cos:Math.cos(angle),sin:Math.sin(angle)};
+}
 
 export function canPlaceOpening(shapes, opening) {
     const wall = shapes.find(shape => shape.id === opening.host);
@@ -91,16 +112,22 @@ export function validatePlan(plan) {
                     || !thickness(shape.thickness) || !title(shape.title)) return false;
                 break;
             case 'line': if (!segment(shape)) return false; break;
+            case 'barrier': if (!segment(shape)) return false; break;
+            case 'gateSpan': case 'wicketSpan':
+                if (!segment(shape) || ![1,-1].includes(shape.side) || ![1,-1].includes(shape.hinge)) return false;
+                break;
             case 'arrow': if (!segment(shape)) return false; break;
             case 'fixture':
                 if (!validPoint(shape.a) || !Object.hasOwn(FIXTURES,shape.symbol)
-                    || ![0,90,180,270].includes(shape.rotation) || !Number.isFinite(shape.size)
+                    || !Number.isFinite(shape.rotation) || shape.rotation < 0 || shape.rotation >= 360 || !Number.isFinite(shape.size)
                     || shape.size < .3 || shape.size > 4) return false;
                 break;
             case 'dimension':
                 if (!segment(shape) || !Number.isFinite(shape.extension) || Math.abs(shape.extension) > MAX_COORDINATE) return false;
                 break;
             case 'door':
+            case 'gate':
+            case 'wicket':
             case 'window':
                 if (!Number.isFinite(shape.width) || shape.width < 200 || shape.width > 10000
                     || !Number.isInteger(shape.edge) || ![1, -1].includes(shape.side)

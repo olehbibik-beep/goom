@@ -1,4 +1,4 @@
-import {distance, frame, isOpening, point, wallEdges} from './geometry.js?v=4';
+import {distance, frame, isOpening, point, wallEdges} from './geometry.js?v=5';
 
 const geometry = new WeakMap();
 
@@ -93,4 +93,37 @@ export function wallOutline(part, parts) {
 export function openingEdge(shapes, opening) {
     const host = shapes.find(item => item.id === opening.host);
     return host && wallEdges(host)[opening.edge];
+}
+
+export function freeGate(shape) {
+    const width=distance(shape.a,shape.b);
+    return {...shape,kind:shape.kind==='gateSpan'?'gate':'wicket',width,offset:width/2};
+}
+
+export function swingLeaves(edge,opening) {
+    const {direction,normal}=frame(edge.a,edge.b);
+    const a=point(edge.a,direction,opening.offset-opening.width/2);
+    const b=point(edge.a,direction,opening.offset+opening.width/2);
+    const hinge=opening.hinge ?? 1;
+    const hinges=opening.kind==='gate'?[1,-1]:[hinge];
+    return hinges.map(side=>{
+        const pivot=side===1?a:b, radius=opening.width/hinges.length;
+        const angle=Math.atan2(direction.y*side,direction.x*side), sweep=opening.side*side*Math.PI/2;
+        return {pivot,radius,angle,sweep,leaf:point(pivot,normal,radius*opening.side)};
+    });
+}
+
+export function swingHit(cursor,edge,opening,tolerance) {
+    return swingLeaves(edge,opening).some(({pivot,radius,angle,sweep,leaf})=>{
+        const facing=Math.atan2(cursor.y-pivot.y,cursor.x-pivot.x);
+        const turn=((facing-angle)*Math.sign(sweep)+Math.PI*2)%(Math.PI*2);
+        return (turn<=Math.abs(sweep) && Math.abs(distance(cursor,pivot)-radius)<tolerance)
+            || segmentDistance(cursor,pivot,leaf)<tolerance;
+    });
+}
+
+function segmentDistance(p,a,b) {
+    const along=frame(a,b).direction, local=delta(p,a);
+    const offset=Math.max(0,Math.min(distance(a,b),dot(local,along)));
+    return distance(p,point(a,along,offset));
 }

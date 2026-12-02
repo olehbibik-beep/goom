@@ -1,5 +1,5 @@
-import {frame, point} from './geometry.js?v=4';
-import {interval, openingEdge, wallParts} from './construction.js?v=4';
+import {frame, point} from './geometry.js?v=5';
+import {interval, openingEdge, wallParts} from './construction.js?v=5';
 
 // Each ray stops at the first wall. Multiple bands give the light a soft falloff.
 export function drawDaylight(ctx, shapes, amount) {

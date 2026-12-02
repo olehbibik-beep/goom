@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" href="../Logo.png">
-    <link rel="stylesheet" href="editor.css?v=4">
+    <link rel="stylesheet" href="editor.css?v=5">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -51,8 +51,9 @@
                 <button type="button" data-tool="dimension" title="Kóta (K)" aria-label="Kóta (K)"></button>
                 <button type="button" data-tool="note" title="Popisek (T)" aria-label="Popisek (T)"></button>
                 <button type="button" id="open-fixtures" title="Vybavení" aria-label="Vybavení" aria-haspopup="dialog"></button>
+                <button type="button" id="open-landscape" title="Zeleň a vjezd" aria-label="Zeleň a vjezd" aria-haspopup="dialog"></button>
             </div>
-            <button type="button" id="toggle-snap" aria-pressed="true" aria-label="Přichytávání" title="Zapnout / vypnout přichytávání"><span>Přichytávání</span></button>
+            <button type="button" id="toggle-snap" aria-pressed="true" aria-label="Přichytávání" title="Zapnout / vypnout přichytávání"></button>
             </div>
         </div>
     </header>
@@ -93,11 +94,17 @@
         </aside>
     </main>
     <footer class="statusbar">
-        <span id="hint" role="status"></span>
-        <span id="coordinates" aria-hidden="true"></span>
+        <div class="status-left">
+            <span id="coordinates" aria-hidden="true"></span>
+            <span id="hint" role="status"></span>
+        </div>
         <div class="zoom">
             <button type="button" id="zoom-out" aria-label="Oddálit">−</button>
-            <span id="zoom-level"></span>
+            <select id="zoom-level" aria-label="Měřítko zobrazení">
+                <option value="25">25 %</option><option value="50">50 %</option><option value="75">75 %</option>
+                <option value="100" selected>100 %</option><option value="125">125 %</option><option value="150">150 %</option>
+                <option value="200">200 %</option><option value="300">300 %</option>
+            </select>
             <button type="button" id="zoom-in" aria-label="Přiblížit">+</button>
         </div>
         <strong class="floor-name">1NP</strong>
@@ -114,6 +121,7 @@
                 <button type="button" id="load-example" data-menu-icon="room">Ukázkový půdorys</button>
                 <button type="button" id="save-project" data-menu-icon="save">Uložit</button>
                 <button type="button" id="open-export" data-menu-icon="exportFile">Export</button>
+                <button type="button" id="print-plan" data-menu-icon="print">Tisk</button>
             </div>
         </div>
     </dialog>
@@ -130,8 +138,9 @@
         <div id="fixture-list" class="export-formats"></div>
         <form method="dialog"><button>Zavřít</button></form>
     </dialog>
+    <article id="print-sheet" aria-hidden="true"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=4"></script>
+    <script type="module" src="editor.js?v=5"></script>
 </body>
 </html>

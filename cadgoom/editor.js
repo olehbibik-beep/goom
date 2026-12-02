@@ -1,8 +1,8 @@
-import {blankPlan, canPlaceOpening, clamp, distance, FILE_SIZE_LIMIT, FIXTURES, frame, isOpening, nearestWall,
-    point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=4';
-import {openingEdge} from './construction.js?v=4';
-import {drawDaylight} from './daylight.js?v=4';
-import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=4';
+import {blankPlan, canPlaceOpening, clamp, distance, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isSwinging, nearestWall,
+    point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=5';
+import {freeGate, openingEdge, swingHit} from './construction.js?v=5';
+import {drawDaylight} from './daylight.js?v=5';
+import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=5';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -15,12 +15,15 @@ const main = document.querySelector('main');
 const help = document.querySelector('.quick-help');
 const daylight = byId('daylight-slider');
 const fixturesDialog = byId('fixtures-dialog');
+const zoomLevel = byId('zoom-level');
+const zoomCustom = document.createElement('option');
+const printSheet = byId('print-sheet');
 const storeKey = 'goom-cadgoom-draft-v1';
 const themeKey = 'goom-cadgoom-theme';
 const baseScale = 0.065;
 const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 2});
 const camera = {x: 0, y: 0, scale: baseScale};
-const defaults = {thickness: 200, door: 900};
+const defaults = {thickness: 200, door: 900, gate: 3000, wicket: 1000};
 const themes = {dark:'Tmavý',light:'Světlý',mono:'Černobílý',blueprint:'Modrotisk'};
 const gridModes = ['coarse','fine','off'];
 const gridLabels = {coarse:'Hrubá mřížka',fine:'Jemná mřížka',off:'Mřížka vypnuta'};
@@ -28,14 +31,17 @@ const past = [];
 const future = [];
 const labels = {
     select:'Výběr', hand:'Posun', wall:'Stěna', room:'Místnost', line:'Čára',
-    door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek',arrow:'Směr',fixture:'Vybavení'
+    door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek',arrow:'Směr',fixture:'Vybavení',
+    gate:'Brána',wicket:'Branka',barrier:'Závora',gateSpan:'Brána',wicketSpan:'Branka'
 };
 const hints = {
     select:'Vyberte prvek kliknutím. Tažením ho přesuňte.', hand:'Přetáhněte výkres.',
     room:'Klikněte na dva protilehlé rohy.', wall:'Klikněte na začátek a konec stěny.',
     line:'Klikněte na začátek a konec čáry.', dimension:'Klikněte na body, mezi kterými měříte.',
     door:'Dveře se otevřou na stranu kurzoru. Klikněte u stěny.', window:'Klikněte na první okraj okna.',
-    note:'Klikněte na výkres a upravte text vpravo.',arrow:'Určete začátek a špičku šipky.',fixture:'Kliknutím umístíte vybavení.'
+    note:'Klikněte na výkres a upravte text vpravo.',arrow:'Určete začátek a špičku šipky.',fixture:'Kliknutím umístíte vybavení.',
+    gate:'Klikněte u stěny nebo vyznačte dva sloupky.',wicket:'Klikněte u stěny nebo vyznačte dva sloupky.',
+    barrier:'Určete sloupek a konec ramene závory.'
 };
 const iconPaths = {
     select:'M5 3l14 9-7 1-3 7z',
@@ -44,6 +50,7 @@ const iconPaths = {
     line:'M5 19 19 5m-2 0h4m-2-2v4M3 19h4m-2-2v4',
     arrow:'M4 20 20 4m-8 0h8v8',
     fixture:'M4 7h16v13H4zM8 3v4m8-4v4M4 12h16M8 16h2m4 0h2',
+    landscape:'M12 17v4M8 17h8a4 4 0 0 0 2-7 6 6 0 1 0-12 0 4 4 0 0 0 2 7z',
     door:'M4 19h4m8 0h4M8 19V9m0 0a10 10 0 0 1 10 10',
     window:'M3 8h18v8H3z M3 12h18 M12 8v8',
     dimension:'M5 4v16m14-16v16M3 12h18M3 14l4-4m10 4 4-4',
@@ -58,7 +65,11 @@ const iconPaths = {
     folder:'M3 19V5h6l3 3h9v11z',
     image:'M3 3h18v18H3zM3 16l5-5 5 5 3-3 5 5 M8 8h.1',
     save:'M5 3h12l3 3v15H4V3zM8 3v6h8V3M8 21v-7h8v7',
-    exportFile:'M12 3h8v8m0-8-9 9m-3-7H4v15h15v-5'
+    exportFile:'M12 3h8v8m0-8-9 9m-3-7H4v15h15v-5',
+    print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',
+    gate:'M3 20V4m18 16V4M5 8h14v10H5zM12 8v10m-7 0 7-10 7 10',
+    wicket:'M4 20V4m16 16V4M6 8h12v10H6zm1 8 10-7',
+    barrier:'M4 20v-7h4v7m0-5h12v-3H8m5 0-3 3m8-3-3 3'
 };
 function icon(button, type) {
     button.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[type]}"/></svg>`);
@@ -96,6 +107,9 @@ let anchor = null;
 let windowStart = null;
 let gridMode = 'coarse';
 let fixtureSymbol = 'basin';
+let fixtureRotation = 0;
+let resizeFeedback;
+let resizeTimeout;
 let cursor = null;
 let drag = null;
 let moving = null;
@@ -175,13 +189,16 @@ function setTool(type) {
     for (const button of byId('tools').querySelectorAll('[data-tool]')) {
         button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
     }
+    const activeLibrary=type==='fixture'?FIXTURES[fixtureSymbol].outside?'open-landscape':'open-fixtures'
+        :['gate','wicket','barrier'].includes(type)?'open-landscape':'';
+    for (const id of ['open-fixtures','open-landscape']) byId(id).dataset.active=String(id===activeLibrary);
     notify('');
     renderProperties();
     queueDraw();
 }
-function setSelection(id) {
+function setSelection(id, reveal = true) {
     selected = id;
-    if (id) showProperties(true);
+    if (id && reveal) showProperties(true);
     notify('');
     renderProperties();
     queueDraw();
@@ -213,7 +230,7 @@ function smartPoint(raw, from, shift, excludedId) {
     const orthogonal = byId('orthogonal').checked !== Boolean(shift);
     if (snapped !== raw && snapActive() && ['wall','select'].includes(tool)
         && plan.shapes.some(item=>item.id!==excludedId&&wallEdges(item).some(edge=>edge.a===snapped||edge.b===snapped))) return snapped;
-    if (!from || !orthogonal || !['wall','line','dimension'].includes(tool)) return snapped;
+    if (!from || !orthogonal || !['wall','line','dimension','gate','wicket','barrier'].includes(tool)) return snapped;
     return Math.abs(raw.x - from.x) >= Math.abs(raw.y - from.y)
         ? {x:snapped.x, y:from.y} : {x:from.x, y:snapped.y};
 }
@@ -224,6 +241,23 @@ function zoomAt(multiplier, screen = {x:drawingWidth / 2, y:drawingHeight / 2}) 
     camera.x = screen.x - fixed.x * camera.scale;
     camera.y = screen.y - fixed.y * camera.scale;
     queueDraw();
+}
+const zoomPercent = () => Math.round(camera.scale / baseScale * 100);
+function setZoomPercent(percent) {
+    zoomAt(baseScale * percent / 100 / camera.scale);
+    updateZoomDisplay();
+}
+
+function updateZoomDisplay() {
+    const percent=zoomPercent();
+    const value=String(percent);
+    if ([...zoomLevel.options].some(option=>option!==zoomCustom&&option.value===value)) zoomCustom.remove();
+    else {
+        zoomCustom.value=value;
+        zoomCustom.textContent=`${percent} %`;
+        if (!zoomCustom.parentNode) zoomLevel.prepend(zoomCustom);
+    }
+    zoomLevel.value=value;
 }
 
 function fit() {
@@ -295,6 +329,9 @@ function provisionalShape(a, b) {
         return {id,kind:tool,a:{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y)},b:{x:Math.max(a.x,b.x),y:Math.max(a.y,b.y)},thickness:defaults.thickness,title:'Místnost'};
     }
     if (tool === 'wall') return {id,kind:tool,a,b,thickness:defaults.thickness};
+    if (['gate','wicket'].includes(tool)) {
+        return distance(a,b)<200?null:{id,kind:tool==='gate'?'gateSpan':'wicketSpan',a,b,side:1,hinge:1};
+    }
     if (tool === 'dimension') return {id,kind:tool,a,b,extension:400};
     return {id,kind:tool,a,b};
 }
@@ -334,19 +371,26 @@ function redraw() {
     const theme = main.dataset.theme;
     renderUnderlay(ctx,theme);
     const shapes = moving ? shapesAfterDrag(moving) : plan.shapes;
-    const preview = cursor && (tool==='door' || tool==='window'&&windowStart ? openingAt(cursor.raw) : provisionalShape(anchor,cursor.snap));
+    const preview = cursor && (['door','gate','wicket'].includes(tool)&&!anchor || tool==='window'&&windowStart
+        ? openingAt(cursor.raw) : tool==='fixture'
+            ? {kind:'fixture',id:'preview',a:cursor.snap,symbol:fixtureSymbol,size:1,rotation:fixtureRotation}
+            : provisionalShape(anchor,cursor.snap));
     const visible = preview ? [...shapes, preview] : shapes;
     drawDaylight(ctx,visible,daylight.valueAsNumber/100);
     drawPlan(ctx, visible, {selected:preview?.id || selected, lineWidth:1.8 / camera.scale, theme});
     if (tool==='select') drawHandles(shapes,theme);
-    if (anchor) {
+    if (resizeFeedback) drawResizeFeedback(shapes);
+    const windowEdge=windowStart&&openingEdge(plan.shapes,windowStart);
+    const windowMarker=windowEdge&&point(windowEdge.a,frame(windowEdge.a,windowEdge.b).direction,windowStart.start);
+    const marker=anchor||windowMarker;
+    if (marker) {
         const radius = 4 / camera.scale;
         ctx.fillStyle = theme === 'dark' ? '#76d6ff' : '#087b74';
         ctx.beginPath();
-        ctx.arc(anchor.x, anchor.y, radius, 0, Math.PI * 2);
+        ctx.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
         ctx.fill();
     }
-    byId('zoom-level').textContent = `${Math.round(camera.scale / baseScale * 100)} %`;
+    updateZoomDisplay();
     const distances = [20, 50, 100, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000];
     const mark = distances.findLast(value => value * camera.scale <= 130) || 20;
     const ruler = byId('scale-mark');
@@ -361,7 +405,8 @@ function hitShape(raw) {
             const wall = plan.shapes.find(item => item.id === shape.host);
             const edge = wallEdges(wall)[shape.edge];
             const projected = projectOntoEdge(raw, edge);
-            if (projected.distance < threshold + wall.thickness / 2 && Math.abs(projected.offset - shape.offset) < shape.width / 2) return shape;
+            if ((projected.distance < threshold + wall.thickness / 2 && Math.abs(projected.offset - shape.offset) < shape.width / 2)
+                || (isSwinging(shape)&&swingHit(raw,edge,shape,threshold))) return shape;
         }
         if (shape.kind === 'note' && Math.abs(shape.a.x - raw.x) < shape.text.length * 69
             && Math.abs(shape.a.y - raw.y) < Math.max(threshold, 135)) return shape;
@@ -369,11 +414,12 @@ function hitShape(raw) {
             const [a, b] = dimensionPoints(shape);
             if (projectOntoEdge(raw, {a,b}).distance < threshold) return shape;
         }
-        if (['line','arrow'].includes(shape.kind) && projectOntoEdge(raw, shape).distance < threshold) return shape;
+        if (['line','arrow','barrier'].includes(shape.kind) && projectOntoEdge(raw, shape).distance < threshold) return shape;
+        if (['gateSpan','wicketSpan'].includes(shape.kind) &&
+            (projectOntoEdge(raw,shape).distance<threshold||swingHit(raw,shape,freeGate(shape),threshold))) return shape;
         if (shape.kind==='fixture') {
-            const fixture=FIXTURES[shape.symbol], turned=shape.rotation%180!==0;
-            if (Math.abs(shape.a.x-raw.x)<(turned?fixture.height:fixture.width)*shape.size/2
-                && Math.abs(shape.a.y-raw.y)<(turned?fixture.width:fixture.height)*shape.size/2) return shape;
+            const {w,h,cos,sin}=fixtureFrame(shape),dx=raw.x-shape.a.x,dy=raw.y-shape.a.y;
+            if (Math.abs(dx*cos+dy*sin)<w/2 && Math.abs(-dx*sin+dy*cos)<h/2) return shape;
         }
         if (shape.kind === 'room' && shape.title
             && Math.abs((shape.a.x + shape.b.x) / 2 - raw.x) < shape.title.length * 65
@@ -392,8 +438,8 @@ function addShape(shape) {
 }
 
 function drawClick(raw, shift) {
-    if (['door','window'].includes(tool)) {
-        const opening = openingAt(raw);
+    if (['door','window','gate','wicket'].includes(tool)) {
+        const opening = !anchor&&openingAt(raw);
         if (tool==='window' && !windowStart && opening) {
             windowStart=opening;
             notify('Zvolte druhý okraj okna na stejné stěně.');
@@ -402,12 +448,23 @@ function drawClick(raw, shift) {
             const {start,...shape}=opening;
             if (addShape(shape)) setTool('select');
         }
-        else notify('Vyberte volné místo na dostatečně dlouhé stěně.');
+        else if (['door','window'].includes(tool)) notify('Vyberte volné místo na dostatečně dlouhé stěně.');
+        else {
+            const at=smartPoint(raw,anchor,shift);
+            if (!anchor) {
+                anchor=at;
+                notify('Zvolte druhý sloupek.');
+                queueDraw();
+            } else {
+                const span=provisionalShape(anchor,at);
+                if (span&&addShape(span)) setTool('select');
+            }
+        }
         return;
     }
     const at = smartPoint(raw, anchor, shift);
     if (tool==='fixture') {
-        if (addShape({kind:tool,a:at,symbol:fixtureSymbol,size:1,rotation:0})) setTool('select');
+        if (addShape({kind:tool,a:at,symbol:fixtureSymbol,size:1,rotation:fixtureRotation})) setTool('select');
         return;
     }
     if (tool === 'note') {
@@ -428,7 +485,7 @@ function drawClick(raw, shift) {
     const shape = provisionalShape(anchor, at);
     if (!shape) return;
     anchor = null;
-    if (addShape(shape) && ['wall','room'].includes(tool)) setTool('select');
+    if (addShape(shape) && ['wall','room','barrier'].includes(tool)) setTool('select');
 }
 
 function handlesFor(shape, shapes) {
@@ -441,6 +498,8 @@ function handlesFor(shape, shapes) {
         return [{kind:'openingStart',at:point(edge.a,direction,shape.offset-shape.width/2)},
             {kind:'openingEnd',at:point(edge.a,direction,shape.offset+shape.width/2)}];
     }
+    if (shape.kind==='fixture') return [{kind:'size',at:shape.a}];
+    if (['barrier','gateSpan','wicketSpan'].includes(shape.kind)) return [{kind:'a',at:shape.a},{kind:'b',at:shape.b}];
     return [];
 }
 
@@ -469,6 +528,40 @@ function drawHandles(shapes,theme) {
         ctx.lineWidth=1.5/camera.scale;
         ctx.fill();ctx.stroke();
     }
+}
+
+function drawResizeFeedback(shapes) {
+    const shape=shapes.find(item=>item.id===resizeFeedback.id);
+    if (!shape?.a) return;
+    const {w,h,cos,sin}=fixtureFrame(shape), unit=1/camera.scale;
+    const width=(Math.abs(cos)*w+Math.abs(sin)*h)/2;
+    const height=(Math.abs(sin)*w+Math.abs(cos)*h)/2;
+    ctx.save();
+    ctx.lineWidth=1.8*unit;
+    ctx.strokeStyle='#38aada';
+    const sign=resizeFeedback.increasing?1:-1;
+    for (const dir of [{x:-1,y:0},{x:1,y:0},{x:0,y:-1},{x:0,y:1}]) {
+        const center=point(shape.a,dir,(dir.x?width:height)+14*unit);
+        const tip=point(center,dir,sign*6*unit), tail=point(center,dir,-sign*6*unit);
+        const base=point(tip,dir,-sign*5*unit), across={x:-dir.y,y:dir.x};
+        const a=point(base,across,4*unit), b=point(base,across,-4*unit);
+        ctx.beginPath();
+        ctx.moveTo(tail.x,tail.y);ctx.lineTo(tip.x,tip.y);
+        ctx.moveTo(a.x,a.y);ctx.lineTo(tip.x,tip.y);ctx.lineTo(b.x,b.y);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function scaleFixture(shape, increase, fine) {
+    const step=fine ? .025 : .1;
+    const size=clamp(Math.round((shape.size+(increase?step:-step))*1000)/1000,.3,4);
+    if (size===shape.size) return;
+    setSelection(shape.id,false);
+    replaceShape({...shape,size});
+    resizeFeedback={id:shape.id,increasing:increase};
+    clearTimeout(resizeTimeout);
+    resizeTimeout=setTimeout(()=>{resizeFeedback=null;queueDraw();},540);
 }
 
 function translateShape(shape, dx, dy) {
@@ -563,8 +656,12 @@ canvas.addEventListener('lostpointercapture', finishDrag);
 canvas.addEventListener('pointerleave', () => { cursor = null; queueDraw(); });
 canvas.addEventListener('wheel', event => {
     event.preventDefault();
-    const handle=tool==='select'&&handleAt(worldAt(canvasPoint(event)),'thickness');
-    if (handle && !drag && !event.ctrlKey) {
+    const handle=tool==='select'&&handleAt(worldAt(canvasPoint(event)));
+    if (handle?.kind==='size' && !drag && !event.ctrlKey && event.deltaY) {
+        scaleFixture(handle.shape,event.deltaY<0,event.shiftKey);
+        return;
+    }
+    if (handle?.kind==='thickness' && !drag && !event.ctrlKey) {
         const step=event.shiftKey?5:20;
         replaceShape({...handle.shape,thickness:clamp(handle.shape.thickness-Math.sign(event.deltaY)*step,30,1200)});
         return;
@@ -625,8 +722,8 @@ function renderProperties() {
         if (['wall','room'].includes(tool)) {
             properties.append(field('Tloušťka (mm)', defaults.thickness, {min:30,max:1200}, value => { defaults.thickness = value; }));
         }
-        if (tool==='door') {
-            properties.append(field('Šířka (mm)', defaults.door, {min:200,max:10000}, value => { defaults.door = value; }));
+        if (['door','gate','wicket'].includes(tool)) {
+            properties.append(field('Šířka (mm)', defaults[tool], {min:200,max:10000}, value => { defaults[tool] = value; }));
         }
         return;
     }
@@ -634,9 +731,9 @@ function renderProperties() {
     if (isOpening(editing)) {
         properties.append(field('Šířka (mm)', editing.width, {min:200,max:10000}, value => patch('width',value)));
         properties.append(field('Pozice (mm)', Math.round(editing.offset), {min:1}, value => patch('offset',value)));
-        if (editing.kind === 'door') {
+        if (isSwinging(editing)) {
             properties.append(action('Otočit na druhou stranu', () => patch('side',-editing.side)));
-            properties.append(action('Přehodit pant vlevo / vpravo', () => patch('hinge',-(editing.hinge ?? 1))));
+            if (editing.kind!=='gate') properties.append(action('Přehodit pant vlevo / vpravo', () => patch('hinge',-(editing.hinge ?? 1))));
         }
     } else {
         if (editing.kind === 'note' || editing.kind === 'room') {
@@ -648,6 +745,10 @@ function renderProperties() {
             name.textContent=FIXTURES[editing.symbol].name;
             properties.append(name,action('Otočit o 90°',()=>patch('rotation',(editing.rotation+90)%360)),
                 field('Velikost (%)',editing.size*100,{min:30,max:400},value=>patch('size',value/100)));
+        }
+        if (['gateSpan','wicketSpan'].includes(editing.kind)) {
+            properties.append(action('Otočit na druhou stranu',()=>patch('side',-editing.side)));
+            if(editing.kind==='wicketSpan') properties.append(action('Přehodit pant vlevo / vpravo',()=>patch('hinge',-editing.hinge)));
         }
         for (const axis of ['x','y']) {
             properties.append(field(`${axis.toUpperCase()} (mm)`, Math.round(editing.a[axis]), {}, value => {
@@ -801,6 +902,23 @@ function exportDrawing(format) {
     } catch { notify('Výkres se nepodařilo exportovat.'); }
 }
 
+function printDrawing() {
+    const bounds=drawingBounds(plan.shapes,plan.background);
+    if (!bounds) {
+        notify('Výkres je prázdný.');
+        return;
+    }
+    const target=new SVGPlanContext(Math.ceil(bounds.right-bounds.left),Math.ceil(bounds.bottom-bounds.top));
+    target.translate(-bounds.left,-bounds.top);
+    renderUnderlay(target);
+    drawPlan(target,plan.shapes,{theme:'mono'});
+    const title=document.createElement('h1');
+    title.textContent=`${plan.name} · 1NP`;
+    printSheet.replaceChildren(title);
+    printSheet.insertAdjacentHTML('beforeend',target.toSVG());
+    requestAnimationFrame(()=>window.print());
+}
+
 for (const button of byId('tools').querySelectorAll('[data-tool]')) {
     icon(button,button.dataset.tool);
     button.addEventListener('click', () => {
@@ -813,21 +931,38 @@ icon(byId('toggle-grid'),'grid');
 icon(byId('toggle-snap'),'snap');
 icon(byId('toggle-properties'),'settings');
 icon(byId('open-fixtures'),'fixture');
-for (const [symbol,fixture] of Object.entries(FIXTURES)) {
-    const button=action(fixture.name,()=>{
-        fixtureSymbol=symbol;
-        fixturesDialog.close();
-        setTool('fixture');
-        notify(`${fixture.name} · klikněte na výkres.`);
-        canvas.focus({preventScroll:true});
+icon(byId('open-landscape'),'landscape');
+function chooseLibrary(outside) {
+    byId('fixtures-title').textContent=outside?'Zeleň a vjezd':'Vybavení';
+    const buttons=Object.entries(FIXTURES).filter(([,item])=>Boolean(item.outside)===outside).map(([symbol,fixture])=>{
+        const button=action(fixture.name,()=>{
+            fixtureSymbol=symbol;
+            fixtureRotation=0;
+            fixturesDialog.close();
+            setTool('fixture');
+            notify(`${fixture.name} · klikněte na výkres.`);
+            canvas.focus({preventScroll:true});
+        });
+        const side=Math.max(fixture.width,fixture.height)*1.18;
+        const preview=new SVGPlanContext(side,side);
+        drawPlan(preview,[{kind:'fixture',symbol,a:{x:side/2,y:side/2},size:1,rotation:0}],{lineWidth:side/26,theme:'dark'});
+        button.insertAdjacentHTML('afterbegin',preview.toSVG().replace('<svg ','<svg aria-hidden="true" '));
+        return button;
     });
-    const side=Math.max(fixture.width,fixture.height)*1.18;
-    const preview=new SVGPlanContext(side,side);
-    drawPlan(preview,[{kind:'fixture',symbol,a:{x:side/2,y:side/2},size:1,rotation:0}],{lineWidth:side/25,theme:'dark'});
-    button.insertAdjacentHTML('afterbegin',preview.toSVG().replace('<svg ','<svg aria-hidden="true" '));
-    byId('fixture-list').append(button);
+    if (outside) for (const kind of ['gate','wicket','barrier']) {
+        const button=action(labels[kind],()=>{
+            fixturesDialog.close();
+            setTool(kind);
+            canvas.focus({preventScroll:true});
+        });
+        icon(button,kind);
+        buttons.push(button);
+    }
+    byId('fixture-list').replaceChildren(...buttons);
+    fixturesDialog.showModal();
 }
-byId('open-fixtures').onclick=()=>fixturesDialog.showModal();
+byId('open-fixtures').onclick=()=>chooseLibrary(false);
+byId('open-landscape').onclick=()=>chooseLibrary(true);
 for (const button of projectMenu.querySelectorAll('[data-menu-icon]')) icon(button,button.dataset.menuIcon);
 byId('open-menu').onclick = () => projectMenu.showModal();
 byId('empty-project-key').onclick = () => projectMenu.showModal();
@@ -850,8 +985,9 @@ byId('close-properties').onclick = () => {
 byId('undo').onclick = () => reflectHistory(past, future);
 byId('redo').onclick = () => reflectHistory(future, past);
 byId('fit').onclick = fit;
-byId('zoom-out').onclick = () => zoomAt(0.8);
-byId('zoom-in').onclick = () => zoomAt(1.25);
+byId('zoom-out').onclick = () => setZoomPercent(zoomPercent()-10);
+byId('zoom-in').onclick = () => setZoomPercent(zoomPercent()+10);
+zoomLevel.onchange=()=>setZoomPercent(Number(zoomLevel.value));
 daylight.oninput = queueDraw;
 const grid = byId('grid');
 function setGrid(mode) {
@@ -892,6 +1028,8 @@ byId('background-file').onchange = event => {
     event.target.value = '';
 };
 menuAction('open-export', () => byId('export-dialog').showModal());
+menuAction('print-plan',printDrawing);
+window.addEventListener('afterprint',()=>printSheet.replaceChildren());
 for (const button of document.querySelectorAll('[data-export]')) {
     button.onclick = () => {
         byId('export-dialog').close();
@@ -908,6 +1046,18 @@ document.addEventListener('pointerdown',event => {
 });
 
 const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',a:'arrow',d:'door',o:'window',k:'dimension',t:'note'};
+function rotateFixture(change) {
+    const turn=angle=>(angle+change+360)%360;
+    if (tool==='fixture') {
+        fixtureRotation=turn(fixtureRotation);
+        queueDraw();
+        return true;
+    }
+    const shape=plan.shapes.find(item=>item.id===selected);
+    if (tool!=='select'||shape?.kind!=='fixture') return false;
+    replaceShape({...shape,rotation:turn(shape.rotation)});
+    return true;
+}
 window.addEventListener('keydown', event => {
     if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open) return;
     const key = event.key.toLowerCase();
@@ -924,6 +1074,10 @@ window.addEventListener('keydown', event => {
         return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if ((key==='s'||key==='d')&&rotateFixture(key==='s'?15:-15)) {
+        event.preventDefault();
+        return;
+    }
     if (event.code === 'Space' && !event.target.closest?.('button, a')) {
         event.preventDefault();
         isSpaceDown = true;
