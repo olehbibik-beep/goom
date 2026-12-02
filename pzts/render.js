@@ -592,6 +592,7 @@ function redraw() {
     const floor = floors[currentFloorIndex];
     if (!floor.image && !isExporting) {
         ctx.fillStyle = "#252529"; ctx.fillRect(0, 0, planCanvasWidth(), planCanvasHeight());
+        drawEmptyCanvasLogo();
         const spacing = 28;
         for (let x = spacing / 2; x < planCanvasWidth(); x += spacing) {
             for (let y = spacing / 2; y < planCanvasHeight(); y += spacing) {
@@ -624,7 +625,6 @@ function redraw() {
     if (!floor.image) {
         drawDetectedWalls(ctx,floor);
         drawPlanGrid(ctx,floor);
-        if (!isExporting) drawEmptyCanvasLogo();
     }
     drawPIRCoverage(ctx, floor);
 

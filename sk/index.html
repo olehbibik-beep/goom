@@ -294,14 +294,6 @@
             #printPage[data-tablet-print] .plan-print-header strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
             #printPage[data-tablet-print] .plan-print-image { height: auto; max-height: 174mm; }
         }
-        #mainMenuModal .main-menu-content { box-sizing: border-box; max-width: 680px; width: min(680px, calc(100vw - 40px)); }
-        .main-menu-layout {
-            display: grid; grid-template-columns: minmax(90px, 0.75fr) minmax(140px, 1fr);
-            align-items: center; gap: 18px; margin-top: 20px;
-        }
-        .main-menu-brand { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-        .main-menu-brand-logo { width: clamp(56px, 10vw, 100px); height: auto; display: block; }
-        .main-menu-actions { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
         #iconEditorModal .modal-content { max-width: 1120px; width: min(1120px, calc(100vw - 32px)); max-height: 92vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #77777f #242428; box-sizing: border-box; padding: 10px 12px 14px 20px; }
         #iconEditorModal .modal-content::-webkit-scrollbar { width: 9px; }
         #iconEditorModal .modal-content::-webkit-scrollbar-track { background: #242428; border-radius: 8px; }
@@ -375,15 +367,6 @@
             .icon-editor-layout > div:last-child { grid-row: 2; }
             .icon-editor-palette { grid-template-columns: repeat(12, minmax(12px, 1fr)); }
             .icon-editor-color-swatch { width: 100%; }
-        }
-        @media (max-width: 340px) {
-            .main-menu-layout { grid-template-columns: 1fr; gap: 20px; }
-            .main-menu-brand { gap: 5px; }
-        }
-        @media (min-width: 341px) and (max-width: 480px) {
-            #mainMenuModal .main-menu-content { padding: 24px; }
-            .main-menu-actions { gap: 8px; }
-            .main-menu-actions .btn-cad { padding: 10px 8px; font-size: 13px; }
         }
         .modal-title { font-size: 20px; font-weight: 600; margin-bottom: 25px; text-align: center; color: #22c55e; display: flex; justify-content: center; align-items: center; gap: 10px;}
         .modal-text { font-size: 13px; color: var(--text-muted); margin-bottom: 22px; text-align: center;}
@@ -459,7 +442,7 @@
 <link rel="stylesheet" href="editor-experience.css?v=20261125-drawing-15">
 <link rel="stylesheet" href="sk-theme.css?v=20261125-drawing-15">
 <script src="silent-video.js?v=20261125-drawing-15"></script>
-<link rel="stylesheet" href="editor-polish.css?v=20261202-catalog-sidebar">
+<link rel="stylesheet" href="editor-polish.css?v=20261202-menu-tiles">
 <link rel="canonical" href="https://goom.cz/sk/">
 </head>
 <body>
@@ -817,12 +800,12 @@
 
                 </div>
                 <div class="main-menu-actions">
-                <button id="btnMenuNew" class="btn-cad" title="Nový projekt" style="width: 100%; justify-content: flex-start; background: #ef4444; color: #ffffff; font-weight: bold;">
+                <button id="btnMenuNew" class="btn-cad" title="Nový projekt" type="button">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
                     Nový projekt
                 </button>
-                <button id="btnMenuOpenBIPS" class="btn-cad" style="width: 100%; justify-content: flex-start; background: #cbd5e1; color: #0f0f11; font-weight: bold;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#0f0f11" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                <button id="btnMenuOpenBIPS" class="btn-cad" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
                     Otevřít projekt (.TECH)
                 </button>
                 <div class="plan-source-actions">
@@ -831,11 +814,11 @@
                 <button id="btnMenuPhoto" class="btn-cad" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 5 2-2h4l2 2h4a2 2 0 0 1 2 2v12H2V7a2 2 0 0 1 2-2Z"/><circle cx="12" cy="12" r="4"/></svg><span>Foto</span></button>
                 </div>
                 <div class="plan-output-actions">
-                <button id="btnMenuSave" class="btn-cad" title="Uložit / Export" style="width: 100%; justify-content: flex-start;">
+                <button id="btnMenuSave" class="btn-cad" title="Uložit / Export" type="button">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                     Uložit / Export
                 </button>
-                <button id="btnMenuPrint" class="btn-cad" style="width: 100%; justify-content: flex-start;">
+                <button id="btnMenuPrint" class="btn-cad" type="button">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                     Tisk
                 </button>
@@ -1110,6 +1093,6 @@
         document.getElementById('startupLoading').hidden = false;
     }, true);
     </script>
-    <script src="bootstrap.js?v=20261202-catalog-sidebar"></script>
+    <script src="bootstrap.js?v=20261202-menu-tiles"></script>
 </body>
 </html>

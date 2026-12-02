@@ -79,9 +79,56 @@
   --program-accent:#8bdcf4; --program-accent-strong:#53badf; --program-accent-light:#b5e9f8;
   --program-ink:#132b37; --program-focus:#087b9e;
 }
-#mainMenuModal { inset:0; width:100%; height:100%; border-radius:0; }
-#mainMenuModal .main-menu-content{background:linear-gradient(110deg,var(--program-menu-start),var(--program-menu-end) 68%)}
-#mainMenuModal .main-menu-layout { margin-top:0; }
+#mainMenuModal {
+    inset:0; width:100%; height:100%; box-sizing:border-box; border-radius:0;
+    justify-content:flex-start; padding:12px clamp(12px,4vw,70px);
+}
+#mainMenuModal .main-menu-content {
+    width:min(770px,100%); max-width:100%; max-height:100%; box-sizing:border-box;
+    padding:8px; overflow:auto;
+    background:linear-gradient(110deg,var(--program-menu-start),var(--program-menu-end));
+}
+.main-menu-layout {
+    display:grid; grid-template-columns:minmax(0,180px) minmax(0,1fr);
+    align-items:stretch; gap:7px;
+}
+.main-menu-layout .main-menu-brand {
+    min-width:0; padding:14px; border-radius:7px; background:rgb(255 255 255 / .055);
+}
+.main-menu-brand-logo { display:block; width:min(100%,100px); height:auto; }
+#mainMenuModal .main-menu-feedback { width:min(100%,112px); box-sizing:border-box; }
+.main-menu-actions { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; }
+.main-menu-actions :is(.plan-source-actions,.plan-output-actions) { display:contents; }
+#mainMenuModal .main-menu-actions .btn-cad {
+    grid-column:span 3; min-width:0; width:100%; min-height:66px; padding:10px 12px;
+    justify-content:flex-start; gap:8px; white-space:normal; overflow-wrap:anywhere; text-align:left;
+    border:0; border-radius:7px; box-shadow:none; background:rgb(239 241 247 / .085); color:#f0f0f3;
+}
+#mainMenuModal .main-menu-actions svg { width:20px; height:20px; flex:none; }
+#mainMenuModal .plan-source-actions .btn-cad { grid-column:span 2; }
+#mainMenuModal .plan-source-actions span { white-space:normal; }
+#mainMenuModal :is(#btnMenuNew,#btnMenuOpenBIPS) { font-weight:680; }
+#mainMenuModal .main-menu-actions #btnMenuNew {
+    background:color-mix(in srgb,var(--program-accent) 24%,transparent); color:var(--program-accent-light);
+}
+#mainMenuModal .main-menu-actions .btn-cad:not(:disabled):hover { background-color:rgb(239 241 247 / .16); }
+#mainMenuModal .main-menu-actions #btnMenuNew:hover {
+    background:color-mix(in srgb,var(--program-accent) 36%,transparent);
+}
+#mainMenuModal .main-menu-actions .btn-cad:disabled { opacity:.52; cursor:default; }
+#mainMenuModal .main-menu-actions .btn-cad:focus-visible { outline:2px solid var(--program-accent-light); outline-offset:-3px; }
+@media (max-width:620px) {
+    .main-menu-layout { grid-template-columns:clamp(64px,19vw,108px) minmax(0,1fr); gap:5px; }
+    .main-menu-layout .main-menu-brand { padding:8px 4px; }
+    .main-menu-brand .goom-site-link { font-size:clamp(15px,3.8vw,22px); margin-bottom:8px; }
+    .main-menu-actions { gap:5px; }
+    #mainMenuModal .main-menu-actions .btn-cad { min-height:48px; padding:7px; font-size:12px; }
+    #mainMenuModal .main-menu-actions svg { width:17px; height:17px; }
+    #mainMenuModal .plan-source-actions .btn-cad { flex-direction:column; justify-content:center; gap:4px; text-align:center; }
+}
+@media (max-width:480px) {
+    #mainMenuModal :is(#btnMenuNew,#btnMenuOpenBIPS) { grid-column:1 / -1; }
+}
 #arrowTabBtn { width:var(--toolbar-tab-width); background:var(--program-accent); color:var(--program-ink); }
 #arrowTabBtn.open { background:var(--program-accent-strong); }
 #arrowTabBtn:hover { background:var(--program-accent-light); }
@@ -90,7 +137,7 @@
 :is(.goom-site-link:hover, .main-menu-feedback:hover, #feedbackEmail, #feedbackStatus:not([data-error="true"]),
     #togglePlanGrid[aria-pressed="true"], .toolbar-icon-button[aria-pressed="true"]) { color:var(--program-accent); }
 :is(#btnLogo, #arrowTabBtn, .main-menu-feedback, #btnFeedbackSend):focus-visible { outline-color:var(--program-accent-light); }
-:is(#btnMenuNew, #btnFeedbackSend, #btnWelcomeContinue, #btnSaveDetectionSettings,
+:is(#btnFeedbackSend, #btnWelcomeContinue, #btnSaveDetectionSettings,
     #btnAccountCloudProjects, #onboardingNext) {
   background:var(--program-accent) !important;
   color:var(--program-ink) !important;
