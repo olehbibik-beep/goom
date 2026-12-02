@@ -53,6 +53,7 @@
         const popup = document.createElement('div');
         popup.id = `${widget.trigger.id}-list`;
         popup.className = 'ui-select-popup'; popup.setAttribute('role', 'listbox');
+        if (widget.select.closest('#iconEditorModal')) popup.classList.add('icon-editor-select-popup');
         const welcomeLanguage = Boolean(widget.select.closest('.welcome-controls, .account-language-controls')) && widget.select.hasAttribute('data-language-select');
         if (welcomeLanguage) popup.classList.add('welcome-language-popup');
         if (widget.select.id === 'loopSelect') popup.classList.add('bus-select-popup');

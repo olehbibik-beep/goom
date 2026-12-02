@@ -639,7 +639,10 @@ function renderIconEditorTemplate() {
     else preview.removeAttribute('src');
     preview.hidden = !url;
     document.getElementById('iconTemplateEmpty').hidden = Boolean(url);
-    document.getElementById('btnSaveIconTemplate').textContent = tr(url ? 'Přepsat šablonu' : 'Uložit šablonu');
+    const saveTemplate = document.getElementById('btnSaveIconTemplate');
+    const saveLabel = tr(url ? 'Přepsat šablonu' : 'Uložit šablonu');
+    if (window.iconEditorAction) window.iconEditorAction(saveTemplate,'save',saveLabel);
+    else saveTemplate.textContent = saveLabel;
     updateIconEditorControls();
 }
 

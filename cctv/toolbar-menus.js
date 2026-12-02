@@ -4,7 +4,7 @@ function previewLockedToolbarMenu(menu){
     window.goomDrawingSymbols = false;
     selectedTool = 'select';
     activeDeviceIds.clear();
-    const types=new Set([...menu.deviceTypes,'floorPassage','trunkTool']);
+    const types=new Set([...menu.deviceTypes.filter(type=>!window.isStockDeviceArchived?.(type)),'floorPassage','trunkTool']);
     toolbarMenuDeviceButtons.forEach(button=>{button.hidden=!types.has(button.dataset.type);button.innerHTML=button.dataset.type==='trunkTool'?trunkRouteSwatch(getTrunkRouteStyle()):toolbarMenuButtonContent(button.dataset.type,menu);button.classList.remove('active');});
     document.getElementById('textTools').hidden=!types.has('textNode');document.getElementById('deviceSetTools').dataset.previewLocked='true';
     const button=document.getElementById('btnCycleToolbarMenu');button.dataset.menuId=menu.id;button.classList.remove('pro-lock');button.setAttribute('data-project-locked','false');button.title=tr('Pro nástroje: pouze náhled');document.getElementById('activeToolbarMenuName').textContent=window.goomPlanLabel(menu.name);window.goomRefreshDeviceStrip?.();
@@ -86,7 +86,6 @@ let toolbarMenus = [...builtInToolbarMenus];
 let activeToolbarMenuId = defaultToolbarMenu.id;
 let editingToolbarMenu = null;
 let editingToolbarMenuIsNew = false;
-let toolbarMenuPreviousActiveId = null;
 let toolbarMenuEditorOriginal = '';
 let sharedToolbarMenus = {};
 let toolbarAccountUid = null;
@@ -294,7 +293,7 @@ function applyToolbarMenu(menu, persist = true) {
         displayedToolbarMenu = menu;
         applyToolbarMenuIcons(menu);
     }
-    const visibleTypes = new Set([...menu.deviceTypes,'floorPassage','trunkTool']);
+    const visibleTypes = new Set([...menu.deviceTypes.filter(type=>!window.isStockDeviceArchived?.(type)),'floorPassage','trunkTool']);
     toolbarMenuDeviceButtons.forEach(button => {
         button.hidden = !visibleTypes.has(button.dataset.type);
     });
@@ -384,9 +383,12 @@ function renderToolbarMenuPresets() {
         const icons = document.createElement('span');
         icons.className = 'toolbar-menu-preset-icons';
         withInfrastructureTools(preview.deviceTypes).forEach(type => {
+            const archived = window.isStockDeviceArchived?.(type);
+            if (archived && !window.hasAdminAccess?.()) return;
             const iconButton = document.createElement('button');
             iconButton.type = 'button';
             iconButton.dataset.type = type;
+            iconButton.toggleAttribute('data-stock-archived',Boolean(archived));
             const typeInfo = toolbarMenuTypes.find(item => item.type === type);
             iconButton.title = tr`Выбрать значок: ${typeInfo?.title || type}`;
             iconButton.setAttribute('aria-label', iconButton.title);
@@ -427,6 +429,7 @@ function renderToolbarMenuPresets() {
 }
 
 function updateToolbarMenuRowHighlights() {
+    window.updateStockArchiveAction?.();
     document.querySelectorAll('.toolbar-menu-preset').forEach(row => {
         row.classList.toggle('selected', row.dataset.menuId === activeToolbarMenuId);
         row.querySelectorAll('.toolbar-menu-preset-icons button').forEach(button => {
@@ -455,34 +458,33 @@ function updateToolbarMenuEditorStatus() {
     const addButton = document.getElementById('btnToolbarMenuNew');
     const copyDrawing = isDrawingToolbarMenu(editingToolbarMenu) && !canEditToolbarPreset(editingToolbarMenu);
     const addLabel = copyDrawing ? window.goomUI('Upravit kopii','Edit a copy','Kopie bearbeiten','Редактировать копию','Edytuj kopię') : tr('Добавить меню');
-    addButton.textContent = copyDrawing ? addLabel : '+ ' + window.goomUI('Nové','New','Neu','Новое','Nowe');
-    addButton.setAttribute('aria-label',addLabel);
+    if (window.iconEditorAction) window.iconEditorAction(addButton,copyDrawing?'copy':'add',addLabel);
+    else addButton.textContent = addLabel;
     addButton.title = addButton.disabled ? tr('Можно создать не более 7 меню') : addLabel;
     share.closest('label').hidden = !window.hasAdminAccess?.() || !editingToolbarMenu || !isPersonalToolbarMenu(editingToolbarMenu);
     share.checked = toolbarShareRequested;
     share.disabled = Boolean(toolbarSavePending);
     publishButton.hidden = !editingToolbarMenu || !window.hasAdminAccess?.() || !isPersonalToolbarMenu(editingToolbarMenu);
     publishButton.disabled = Boolean(toolbarSavePending) || editorHasUnsavedChanges();
-    publishButton.title = publishButton.disabled ? tr('Сначала сохраните меню') : '';
+    publishButton.title = publishButton.disabled ? tr('Сначала сохраните меню') : tr('Publikovat pro PROJECT');
     document.getElementById('btnToolbarLegacyPreset').hidden = !getLegacyToolbarPreset();
     document.getElementById('btnToolbarImportMenus').hidden = !getLegacyPersonalToolbarMenus().length;
     if (!editingToolbarMenu) return;
     saveButton.hidden = !canEditToolbarPreset(editingToolbarMenu);
     if (!canEditToolbarPreset(editingToolbarMenu)) {
         saveButton.disabled = true;
-        saveButton.textContent = tr('Сохранено');
         document.getElementById('toolbarMenuEditorStatus').textContent = '';
         return;
     }
     const changed = toolbarShareRequested || editingToolbarMenuIsNew
         || JSON.stringify(editingToolbarMenu) !== toolbarMenuEditorOriginal;
-    document.getElementById('toolbarMenuEditorStatus').textContent = changed
-        ? tr('Есть несохранённые изменения')
-        : (activeToolbarMenuId === editingToolbarMenu.id ? tr('Этот набор используется на панели') : tr('Выберите набор, измените его и сохраните'));
+    document.getElementById('toolbarMenuEditorStatus').textContent = changed ? tr('Есть несохранённые изменения') : '';
     saveButton.disabled = !changed || Boolean(toolbarSavePending);
-    saveButton.textContent = toolbarSavePending ? tr('Publikujeme…') : changed
+    const saveLabel = toolbarSavePending ? tr('Publikujeme…') : changed
         ? tr(isPersonalToolbarMenu(editingToolbarMenu) && !toolbarShareRequested ? 'Сохранить меню' : 'Publikovat sdílenou sadu') : tr('Сохранено');
-    saveButton.style.opacity = changed ? '1' : '.48';
+    if (window.iconEditorAction) window.iconEditorAction(saveButton,'save',saveLabel);
+    else saveButton.textContent = saveLabel;
+    window.updateStockArchiveAction?.();
 }
 
 function getLegacyPersonalToolbarMenus() {
@@ -517,13 +519,13 @@ function editorHasUnsavedChanges() {
     return toolbarShareRequested || editingToolbarMenuIsNew || JSON.stringify(editingToolbarMenu) !== toolbarMenuEditorOriginal;
 }
 
-function discardUnsavedNewMenu() {
-    if (!editingToolbarMenuIsNew || !editingToolbarMenu) return;
-    toolbarMenus = toolbarMenus.filter(menu => menu.id !== editingToolbarMenu.id);
-    const previousMenu = toolbarMenus.find(menu => menu.id === toolbarMenuPreviousActiveId) || toolbarMenus[0];
-    editingToolbarMenuIsNew = false;
-    toolbarMenuPreviousActiveId = null;
-    applyToolbarMenu(previousMenu, false);
+function canLeaveToolbarDraft() {
+    if (toolbarSavePending) return false;
+    document.querySelector('.icon-editor-text-input')?.blur();
+    if (!editingToolbarMenu || !editorHasUnsavedChanges()) return true;
+    window.iconEditorSaveRequired?.(document.getElementById('btnToolbarMenuSave'),
+        document.getElementById('toolbarMenuEditorStatus'));
+    return false;
 }
 
 async function selectToolbarMenuForEditing(id, focusName = false, preferredType) {
@@ -532,8 +534,7 @@ async function selectToolbarMenuForEditing(id, focusName = false, preferredType)
         if (preferredType) selectIconEditorTarget(preferredType);
         return true;
     }
-    if (editorHasUnsavedChanges() && !await showAppConfirm(tr('Отбросить несохранённые изменения?'))) return false;
-    discardUnsavedNewMenu();
+    if (!canLeaveToolbarDraft()) return false;
     const menu = toolbarMenus.find(item => item.id === id);
     if (!menu) return false;
     document.querySelector('.icon-editor-text-input')?.blur();
@@ -570,31 +571,33 @@ document.getElementById('iconEditorModal').addEventListener('click', event => {
         event.stopImmediatePropagation();
     }
 }, true);
-document.getElementById('btnIconEditorClose').addEventListener('click', async event => {
+const iconEditorClose = document.getElementById('btnIconEditorClose');
+iconEditorClose.addEventListener('click', event => {
     event.preventDefault();
     event.stopImmediatePropagation();
     if (toolbarSavePending) return;
-    if (window.closeCatalogDeviceEditor && !await window.closeCatalogDeviceEditor()) return;
-    if (editorHasUnsavedChanges() && !await showAppConfirm(tr('Закрыть редактор меню без сохранения изменений?'))) return;
-    discardUnsavedNewMenu();
+    if (window.closeCatalogDeviceEditor && !window.closeCatalogDeviceEditor()) return;
+    if (!canLeaveToolbarDraft()) return;
     saveToolbarMenus();
     document.getElementById('iconEditorModal').style.display = 'none';
 }, true);
-document.getElementById('btnToolbarMenuNew').addEventListener('click', async () => {
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || iconEditorModal.style.display !== 'flex'
+        || event.target.closest?.('.icon-editor-text-input') || document.querySelector('.ui-select-popup:not(.popup-closing)')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    iconEditorClose.click();
+}, true);
+document.getElementById('btnToolbarMenuNew').addEventListener('click', () => {
     if (toolbarSavePending || !canEditToolbarMenus()) return;
     if (personalToolbarMenuCount() >= toolbarMenuLimit) {
         showAppAlert(tr('Достигнут лимит в 7 меню.'), tr('Лимит меню'));
         return;
     }
-    if (editorHasUnsavedChanges() && !await showAppConfirm(tr('Сохранить текущие изменения перед созданием меню?'))) return;
-    if (editorHasUnsavedChanges()) {
-        document.getElementById('btnToolbarMenuSave').click();
-        if (editorHasUnsavedChanges()) return;
-    }
+    if (!canLeaveToolbarDraft()) return;
     const source = getActiveToolbarMenu();
     const copyDrawing = isDrawingToolbarMenu(source);
     const selectedType = iconEditorTarget.value;
-    toolbarMenuPreviousActiveId = activeToolbarMenuId;
     editingToolbarMenu = {
         id: `menu-${Date.now()}`,
         name: copyDrawing ? `${source.name} ${personalToolbarMenuCount() + 1}` : tr`Меню ${personalToolbarMenuCount() + 1}`,
@@ -620,6 +623,7 @@ document.getElementById('btnToolbarMenuNew').addEventListener('click', async () 
 async function deleteToolbarMenu(id) {
     const menu = toolbarMenus.find(item => item.id === id);
     if (toolbarSavePending || !canEditToolbarPreset(menu) || isBuiltInToolbarMenu(menu)) return;
+    if (!canLeaveToolbarDraft()) return;
     const uid = toolbarAccountUid;
     const premium = isPremiumToolbarId(id);
     const confirmed = await showAppConfirm(premium ? tr`Снять меню «${menu.name}» с публикации?` : tr`Удалить меню «${menu.name}»?`);
@@ -740,7 +744,6 @@ document.getElementById('btnToolbarMenuSave').addEventListener('click', async ()
     else toolbarMenus[index] = saved;
     editingToolbarMenu = JSON.parse(JSON.stringify(saved));
     editingToolbarMenuIsNew = false;
-    toolbarMenuPreviousActiveId = null;
     if (!saveToolbarMenus()) return;
     applyToolbarMenu(saved, false);
     updateProjectLegendsFromMenu(saved);
@@ -793,7 +796,6 @@ function updateToolbarAccount() {
         toolbarSavePending = false;
         editingToolbarMenu = null;
         editingToolbarMenuIsNew = false;
-        toolbarMenuPreviousActiveId = null;
         iconEditorModal.style.display = 'none';
     }
     if (accountChanged) {

@@ -1,6 +1,6 @@
 (() => {
     // Change this version whenever publishing application files together.
-    const version = "20261202-menu-tiles";
+    const version = "20261202-light-icon-editor";
     let started = false;
     let pdfLoading = null;
     let pdfAttempt = 0;
