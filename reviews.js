@@ -121,11 +121,22 @@
             publicLead:"Opinie użytkowników o edytorach GooM."
         },
     };
+    const reviewCopy = {
+        cs:{pros:'Co funguje dobře',cons:'Co zlepšit',tooShort:'Napište alespoň 3 znaky.',tooLong:'Zkraťte text podle uvedeného limitu.'},
+        en:{pros:'What works well',cons:'What could improve',tooShort:'Enter at least 3 characters.',tooLong:'Shorten the text to the indicated limit.'},
+        de:{pros:'Was gut funktioniert',cons:'Was besser werden könnte',tooShort:'Geben Sie mindestens 3 Zeichen ein.',tooLong:'Kürzen Sie den Text auf die angegebene Länge.'},
+        ru:{pros:'Что понравилось',cons:'Что улучшить',tooShort:'Напишите хотя бы 3 символа.',tooLong:'Сократите текст до указанного лимита.'},
+        pl:{pros:'Co działa dobrze',cons:'Co można poprawić',tooShort:'Wpisz co najmniej 3 znaki.',tooLong:'Skróć tekst do wskazanego limitu.'}
+    };
     const section = document.querySelector('.reviews-section');
     if (!section) return;
     const $ = id => document.getElementById(id);
     const base = 'https://europe-west1-pztsepscctv.cloudfunctions.net/';
-    const tr = key => (words[document.documentElement.lang] || words.cs)[key];
+    const tr = key => {
+        const lang = document.documentElement.lang;
+        return (words[lang] || words.cs)[key] ?? (reviewCopy[lang] || reviewCopy.cs)[key];
+    };
+    const reviewKinds = {pros:'+',cons:'−'};
     const pageSize = 6;
     let page = 0, items = [], next = null, loading = false, loadError = false;
 
@@ -166,7 +177,18 @@
             const identity = node('div');
             identity.append(node('strong',item.authorName),practice(item.activeSeconds));
             head.append(node('span',initials,'review-avatar'),identity);
-            card.append(head,node('p',item.message,'review-message'),node('small',item.application === 'GOOM' ? 'GooM' : item.application,'review-program'));
+            card.append(head);
+            if (item.message) card.append(node('p',item.message,'review-message'));
+            const details = node('div',undefined,'review-details');
+            for (const [kind,sign] of Object.entries(reviewKinds)) {
+                if (typeof item[kind] !== 'string' || !item[kind]) continue;
+                const detail = node('div',undefined,'review-detail');
+                detail.dataset.reviewKind = kind;
+                detail.append(node('strong',`${sign} ${tr(kind)}`),node('p',item[kind],'review-message'));
+                details.append(detail);
+            }
+            if (details.children.length) card.append(details);
+            card.append(node('small',item.application === 'GOOM' ? 'GooM' : item.application,'review-program'));
             return card;
         });
         $('reviewList').replaceChildren(...cards);
@@ -213,6 +235,7 @@
 
     const compose = section.querySelector('.review-compose');
     const form = $('reviewForm');
+    const fields = form ? [...form.querySelectorAll('textarea')] : [];
     let user, revision = 0, mine, checking = false, checkFailed = false, posting = false, operation, status;
 
     function renderComposer() {
@@ -229,6 +252,10 @@
         const state = submitted ? 'today' : checking ? 'checking' : checkFailed ? 'stateError' : status;
         $('reviewStatus').textContent = state ? tr(state) : '';
         $('reviewStatus').hidden = !state;
+        for (const field of fields) {
+            const counter = $(field.getAttribute('aria-describedby'));
+            counter.textContent = `${field.value.length} / ${field.maxLength}`;
+        }
     }
 
     async function reviewRequest(account, data, timeout, generation) {
@@ -258,18 +285,33 @@
 
     if (compose) {
         $('reviewStateRetry').onclick = () => void checkMine();
+        form.addEventListener('input', () => {
+            if (status === 'tooShort' || status === 'tooLong') status = undefined;
+            renderComposer();
+        });
         form.addEventListener('submit', async event => {
             event.preventDefault();
             if (posting || form.hidden || !user?.emailVerified) return;
-            const message = $('reviewMessage').value.trim();
-            if (message.length < 3) return;
+            const content = Object.fromEntries(fields.map(field => [field.name,field.value.trim()]));
+            if (fields.some(field => field.value.length > field.maxLength)) {
+                status = 'tooLong';
+                renderComposer();
+                return;
+            }
+            if (Object.values(content).join('').length < 3) {
+                status = 'tooShort';
+                renderComposer();
+                fields[0].focus();
+                return;
+            }
             const generation = revision;
-            if (operation?.message !== message) operation = {message,id:crypto.randomUUID()};
+            const fingerprint = JSON.stringify(content);
+            if (operation?.fingerprint !== fingerprint) operation = {fingerprint,id:crypto.randomUUID()};
             posting = true;
             status = undefined;
             renderComposer();
             try {
-                await reviewRequest(user,{action:'submit',message,application:'GOOM',publishConsent:true,operationId:operation.id},20000,generation);
+                await reviewRequest(user,{action:'submit',...content,application:'GOOM',publishConsent:true,operationId:operation.id},20000,generation);
                 if (generation !== revision) return;
                 form.reset();
                 operation = undefined;
@@ -280,7 +322,7 @@
                 else status = 'error';
             } finally { if (generation === revision) { posting = false; renderComposer(); } }
         });
-        window.getGoomSiteAuth().then(auth => auth.onAuthStateChanged(account => {
+        window.observeGoomSiteAccount(account => {
             user = account;
             revision++;
             checking = checkFailed = posting = false;
@@ -288,7 +330,7 @@
             form.reset();
             if (user?.emailVerified) void checkMine();
             else renderComposer();
-        })).catch(() => {});
+        });
     }
 
     function renderLanguage() {

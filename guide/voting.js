@@ -1,15 +1,12 @@
 (() => {
     const endpoint = 'https://europe-west1-pztsepscctv.cloudfunctions.net/goomFeatureVotes';
     const dialog = document.getElementById('voteLogin');
-    const accountButton = document.getElementById('voteAccount');
-    const status = document.getElementById('voteLoginStatus');
-    const emailForm = document.getElementById('voteEmailForm');
     const cards = new Map([...document.querySelectorAll('[data-feature]')].map(card => [card.dataset.feature, card]));
     const groups = new Map([...document.querySelectorAll('[data-topic-section]')].map(section => [section.id,section.querySelector('.topics')]));
     const locale = document.documentElement.lang;
     const number = new Intl.NumberFormat(locale);
     const voteTemplate = document.querySelector('.feature-vote').cloneNode(true);
-    let auth, user, initializing, signingIn = false, revision = 0, voteVersion = 0;
+    let user, revision = 0, voteVersion = 0;
     const activeVotes = new Set();
     const changedVotes = new Map();
     const published = new Map();
@@ -281,53 +278,6 @@
         } catch { /* Individual votes still report a failed request and can be retried. */ }
     }
 
-    function initAuth() {
-        initializing ||= (async () => {
-            auth = await window.getGoomSiteAuth();
-            await new Promise(resolve => auth.onAuthStateChanged(account => {
-                user = account;
-                showAdmin(false);
-                accountButton.hidden = Boolean(account);
-                window.renderGoomAccountBadge(document.getElementById('communityAccountIdentity'),account);
-                if (account && dialog.open) dialog.close();
-                for (const card of cards.values()) paintCard(card, null, null);
-                void refresh();
-                resolve();
-            }));
-        })().catch(error => { initializing = undefined; throw error; });
-        return initializing;
-    }
-
-    function openLogin() {
-        status.textContent = '';
-        if (!dialog.open) dialog.showModal();
-    }
-
-    async function signIn(action) {
-        if (signingIn) return;
-        signingIn = true;
-        dialog.setAttribute('aria-busy','true');
-        status.textContent = '';
-        try {
-            await initAuth();
-            await action();
-        } catch { status.textContent = dialog.dataset.loginError; }
-        finally {
-            signingIn = false;
-            dialog.removeAttribute('aria-busy');
-            emailForm.elements.password.value = '';
-        }
-    }
-
-    accountButton.addEventListener('click', openLogin);
-    document.getElementById('voteClose').onclick = () => dialog.close();
-    document.getElementById('voteGoogle').onclick = () => void signIn(() => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()));
-    emailForm.addEventListener('submit', event => {
-        event.preventDefault();
-        const {email,password} = emailForm.elements;
-        void signIn(() => auth.signInWithEmailAndPassword(email.value.trim(),password.value));
-    });
-
     document.querySelector('main').addEventListener('click', async event => {
         const button = event.target.closest('[data-choice]');
         if (!button) return;
@@ -335,7 +285,7 @@
         const topic = card.dataset.feature, choice = button.getAttribute('aria-pressed') === 'true' ? 0 : Number(button.dataset.choice), account = user;
         const message = card.querySelector('[data-vote-status]');
         message.textContent = '';
-        if (!account) { openLogin(); return; }
+        if (!account) { window.openGoomSiteLogin(); return; }
         if (!account.emailVerified) { message.textContent = dialog.dataset.verify; return; }
         if (activeVotes.has(topic)) return;
         const buttons = card.querySelectorAll('[data-choice]');
@@ -356,5 +306,10 @@
     });
 
     void refresh();
-    void initAuth().catch(() => {});
+    window.observeGoomSiteAccount(account => {
+        user = account;
+        showAdmin(false);
+        for (const card of cards.values()) paintCard(card, null, null);
+        void refresh();
+    });
 })();

@@ -5,13 +5,13 @@
 <link rel="canonical" href="https://goom.cz/guide/de/"><link rel="alternate" hreflang="cs" href="https://goom.cz/guide/"><link rel="alternate" hreflang="en" href="https://goom.cz/guide/en/"><link rel="alternate" hreflang="de" href="https://goom.cz/guide/de/"><link rel="alternate" hreflang="ru" href="https://goom.cz/guide/ru/"><link rel="alternate" hreflang="pl" href="https://goom.cz/guide/pl/">
 <meta name="theme-color" content="#171a1c"><link rel="icon" href="/Logosite.png">
 <link rel="stylesheet" href="/guide/guide.css?v=20261130-community-images-25"><script src="/guide/search.js?v=20261130-community-images-25" defer></script>
-<link rel="stylesheet" href="/site-account.css?v=26"><script src="/site-account.js?v=20261130-community-reviews-29" defer></script><script src="/compact-scroll.js?v=27" defer></script>
-<script src="/reviews-config.js" defer></script><script src="/guide/voting.js?v=20261130-community-reviews-29" defer></script>
-<link rel="stylesheet" href="/reviews.css?v=20261130-community-reviews-29"><script src="/reviews.js?v=20261130-community-reviews-29" defer></script>
+<link rel="stylesheet" href="/site-account.css?v=20261202-site-account-reviews"><script src="/site-account.js?v=20261202-site-account-reviews" defer></script><script src="/compact-scroll.js?v=27" defer></script>
+<script src="/reviews-config.js" defer></script><script src="/guide/voting.js?v=20261202-site-account-reviews" defer></script>
+<link rel="stylesheet" href="/reviews.css?v=20261202-site-account-reviews"><script src="/reviews.js?v=20261202-site-account-reviews" defer></script>
 </head><body>
 <header class="community-header"><a class="brand" href="/?lang=de" aria-label="GooM"><img src="/Logo.png" width="32" height="32" alt="">GooM<span>.</span></a>
 <nav><a href="/?lang=de">Startseite</a><a href="#updates">Neuigkeiten</a><a href="#start">Handbuch</a><a href="#pro">Pro</a><a href="#user-reviews">Erfahrungen</a></nav>
-<div class="header-actions"><span id="communityAccountIdentity" class="site-account-identity" hidden></span><button id="voteAccount" type="button">Anmelden</button><select id="communityLanguage" aria-label="Sprache"><option value="/guide/">CS</option><option value="/guide/en/">EN</option><option value="/guide/de/" selected>DE</option><option value="/guide/ru/">RU</option><option value="/guide/pl/">PL</option></select></div></header>
+<div class="header-actions"><span id="communityAccountIdentity" class="site-account-identity" hidden></span><button id="voteAccount" class="site-account-button" type="button" data-site-sign-in>Anmelden</button><button id="reviewSignOut" class="site-account-button" type="button" data-site-sign-out hidden>Abmelden</button><select id="communityLanguage" aria-label="Sprache"><option value="/guide/">CS</option><option value="/guide/en/">EN</option><option value="/guide/de/" selected>DE</option><option value="/guide/ru/">RU</option><option value="/guide/pl/">PL</option></select></div></header>
 <main><div class="intro"><h1>GooM-Community</h1><p>Neuigkeiten ansehen, Anleitungen finden und hilfreiche Funktionen bewerten.</p>
 <div class="search-stack"><label for="guideSearch" class="visually-hidden">Funktion, Anleitung oder Format finden</label>
 <div class="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5"/></svg><input id="guideSearch" type="search" placeholder="Funktion, Anleitung oder Format finden"></div>
@@ -65,7 +65,21 @@
   <section id="user-reviews" class="reviews-section" aria-labelledby="reviewsTitle"><div class="reviews-heading"><h2 id="reviewsTitle" data-review-i18n="title">Erfahrungen aus der Praxis</h2><p data-review-i18n="lead">Wie hilft Ihnen GooM? Teilen Sie Ihre Erfahrung.</p></div>
 <div class="review-list" id="reviewList" aria-live="polite"></div><p id="reviewListEmpty"></p><button id="reviewRetry" type="button" data-review-i18n="retry" hidden>Znovu načíst</button><nav id="reviewPagination" class="review-pagination" aria-label="Komentáře" hidden><button id="reviewPrevious" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><span id="reviewRange" data-user-content></span><button id="reviewMore" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></nav>
 <div class="review-compose" hidden><h3 id="reviewWriteTitle">Kommentar schreiben</h3><p id="reviewVerify" data-review-i18n="verify" hidden>Bitte zuerst die E-Mail im GooM-Konto bestätigen.</p>
-<form id="reviewForm" hidden><fieldset id="reviewFields" disabled><label><span data-review-i18n="text">Ihr Kommentar</span><textarea id="reviewMessage" minlength="3" maxlength="800" required></textarea></label>
+<form id="reviewForm" hidden><fieldset id="reviewFields" disabled>
+    <label>
+        <span class="review-field-title"><span data-review-i18n="text">Ihr Kommentar</span><span class="review-counter" id="reviewMessageCount">0 / 800</span></span>
+        <textarea id="reviewMessage" name="message" maxlength="800" aria-describedby="reviewMessageCount"></textarea>
+    </label>
+    <div class="review-fields">
+        <label>
+            <span class="review-field-title"><span><b aria-hidden="true">+</b> <span data-review-i18n="pros">Was gut funktioniert</span></span><span class="review-counter" id="reviewProsCount">0 / 300</span></span>
+            <textarea id="reviewPros" name="pros" maxlength="300" aria-describedby="reviewProsCount"></textarea>
+        </label>
+        <label>
+            <span class="review-field-title"><span><b class="review-minus" aria-hidden="true">−</b> <span data-review-i18n="cons">Was besser werden könnte</span></span><span class="review-counter" id="reviewConsCount">0 / 300</span></span>
+            <textarea id="reviewCons" name="cons" maxlength="300" aria-describedby="reviewConsCount"></textarea>
+        </label>
+    </div>
 <p class="review-hint" data-review-i18n="hint">Nach Freigabe werden Ihr Kommentar, Name und die bei der Einsendung erfasste GooM-Nutzungszeit veröffentlicht.</p><button id="reviewSubmit" type="submit">Zur Freigabe senden</button></fieldset></form>
 <p id="reviewStatus" role="status" hidden></p><button id="reviewStateRetry" type="button" data-review-i18n="retry" hidden>Erneut laden</button></div>
 </section>

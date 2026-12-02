@@ -1,13 +1,41 @@
 .site-header-account,
 .site-account-identity { display:flex; align-items:center; gap:8px; min-width:0; }
-.site-account-identity { color:inherit; font-size:.85rem; line-height:1.2; }
-.site-account-identity[hidden] { display:none; }
+.site-header-account { flex:none; }
+.site-account-identity { flex:none; color:inherit; font-size:.85rem; line-height:1.2; }
+.site-account-identity[hidden], .site-account-button[hidden] { display:none; }
 .site-account-avatar {
     display:grid; place-items:center; width:27px; height:27px; flex:none;
     border-radius:50%; background:#d7e9c7; color:#283b21; font-weight:750;
 }
 .site-account-name { max-width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .header-actions { align-items:center; }
+.site-header-account, .header-actions { position:relative; }
+.site-account-button {
+    flex:none; border:0; border-radius:5px; background:#303741; color:#f1f4f7;
+    padding:8px 10px; white-space:nowrap; font:inherit; font-size:.8rem; cursor:pointer;
+}
+.site-account-button:hover { background:#414a55; }
+.site-account-button:disabled { opacity:.6; }
+.site-account-error { position:absolute; top:100%; right:0; z-index:2; }
+.site-account-error:empty, #voteLoginStatus:empty { display:none; }
+.site-account-error:not(:empty) { background:#23292c; color:#ffc0b5; margin-top:5px; padding:6px 9px; font-size:.8rem; white-space:nowrap; }
+#voteLogin {
+    width:min(390px,calc(100% - 28px)); max-width:none; box-sizing:border-box; margin:auto; padding:22px;
+    border:0; border-radius:6px; background:#23292c; color:#e8ebe7;
+}
+#voteLogin::backdrop { background:#0b0e12bb; }
+#voteLogin h2 { margin:0 0 12px; font-size:1.45rem; }
+#voteLogin button, #voteLogin input {
+    box-sizing:border-box; width:100%; border:0; border-radius:5px; padding:9px 10px; font:inherit; color:inherit;
+}
+#voteLogin button { margin:4px 0; background:#373f3b; }
+#voteLogin button:is(#voteGoogle,[type=submit]) { background:#b9ed72; color:#202a16; font-weight:650; }
+#voteLogin button:disabled { opacity:.55; cursor:default; }
+#voteLogin label { display:grid; gap:4px; margin-block:8px; font-size:.875rem; }
+#voteLogin input { background:#141819; }
+#voteLoginStatus { color:#ffc0b5; font-size:.85rem; }
 @media (max-width:500px) {
-    .site-account-name { max-width:78px; }
+    .site-account-name { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .site-header-account { gap:5px; }
+    .site-account-button { padding-inline:7px; }
 }
