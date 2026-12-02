@@ -1,4 +1,7 @@
 function deviceBriefName(device){
+    if (typeof device.catalogDevice?.name === 'string' && device.catalogDevice.name.trim()) {
+        return isOwnPlanEntity(device) ? device.catalogDevice.name : device.ownerApplication + ' · ' + device.catalogDevice.name + ' 🔒';
+    }
     if(!isOwnPlanEntity(device))return device.ownerApplication+' · '+(device.manualName||device.type)+' 🔒';
     if (device.type === 'textNode' && device.plainText === true) return tr('Text na výkresu');
     if(isInfrastructureDevice(device))return tr(device.type==='floorPassage'?'Mezipodlažní průchod':'Hlavní trasa');

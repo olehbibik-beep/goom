@@ -17,6 +17,7 @@ function sanitizeProjectLegend(value) {
         scale: finite(value.scale, 1, .01, 1000),
         entries: value.entries.slice(0, 100).filter(entry => entry && legendDeviceTypes.has(entry.type)).map(entry => ({
             type: entry.type, ...(entry.cadSymbol === true ? {cadSymbol: true} : {}), label: typeof entry.label === 'string' ? entry.label.slice(0, 160) : entry.type,
+            ...(/^[a-f0-9-]{36}$/.test(entry.catalogDeviceId) ? {catalogDeviceId: entry.catalogDeviceId} : {}),
             // Keep the snapshot even during early startup, before the icon editor has loaded.
             shapes: Array.isArray(entry.shapes) ? entry.shapes.slice(0, 100).filter(s => s && typeof s === 'object').map(s => ({
                 kind:s.kind,x:s.x,y:s.y,size:s.size,rotation:s.rotation,color:s.color,fill:s.fill,fillColor:s.fillColor,stroke:s.stroke,fontWeight:s.fontWeight,
@@ -32,6 +33,11 @@ function sanitizeProjectLegend(value) {
 }
 function makeProjectLegendEntry(symbol, icons = customDeviceIcons) {
     const {type, cadSymbol} = symbol;
+    const catalogShapes = window.catalogArtworkFor?.(symbol, cadSymbol);
+    if (catalogShapes?.length) return {
+        type, cadSymbol, catalogDeviceId: symbol.catalogDevice.id,
+        label: String(symbol.catalogDevice.name || type).slice(0, 80), shapes: catalogShapes
+    };
     const shapes = typeof sanitizeIconShapes === 'function' ? sanitizeIconShapes(icons[type]) : [];
     if (cadSymbol) {
         const name = typeof deviceBriefName === 'function' ? deviceBriefName(symbol) : type;
@@ -46,7 +52,7 @@ function getProjectLegendEntries(floor, symbols = floorLegendSymbols(floor, APP_
     for (const entry of floor.legend.entries) {
         const key = floorLegendSymbolKey(entry);
         if (symbols.has(key) && !seen.has(key)) {
-            entries.push(entry.cadSymbol ? makeProjectLegendEntry(symbols.get(key)) : entry);
+            entries.push(entry.cadSymbol || entry.catalogDeviceId ? makeProjectLegendEntry(symbols.get(key)) : entry);
             seen.add(key);
         }
     }
@@ -60,7 +66,7 @@ function updateProjectLegendsFromMenu(menu) {
     for (const floor of floors) {
         if (!floor.legend) continue;
         const icons = isDrawingToolbarMenu(menu) ? customDeviceIcons : menu.icons || {};
-        const entries = getProjectLegendEntries(floor).map(entry => makeProjectLegendEntry(entry, icons));
+        const entries = getProjectLegendEntries(floor).map(entry => entry.catalogDeviceId ? entry : makeProjectLegendEntry(entry, icons));
         if (JSON.stringify(floor.legend.entries) === JSON.stringify(entries)) continue;
         floor.legend.entries = entries;
         changed = true;

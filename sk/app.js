@@ -940,6 +940,8 @@ window.addEventListener('pointerup', (e) => {
                 const newId = genId(); const loopId = parseInt(loopSelect.value);
                 
                 let tempDev = { id: newId, x: snap.x, y: snap.y, type: selectedTool, manualName: "", loopId: loopId, rotation: 0, manualNumber: null };
+                const catalogDevice = window.catalogDeviceForPlacement?.(selectedTool);
+                if (catalogDevice) tempDev.catalogDevice = catalogDevice;
                 if (selectedTool === 'plainText' || selectedTool === 'textNode') {
                     tempDev.type = 'textNode';
                     if (selectedTool === 'plainText') tempDev.plainText = true;

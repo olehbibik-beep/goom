@@ -25,7 +25,8 @@ const iconEditorStockTypes = new Set(iconEditorDeviceTypes.map(([type]) => type)
 const iconEditorOpenShapes = new Set(['line', 'arc', 'arrow']);
 const iconTemplateKey = productStorageKey('goom-icon-editor-template-v1');
 let iconTemplateShapes = loadIconEditorTemplate();
-const canChangeIcon = () => typeof canEditToolbarPreset === 'function' && canEditToolbarPreset(editingToolbarMenu);
+const canChangeIcon = () => window.canEditCatalogArtwork?.()
+    ?? (typeof canEditToolbarPreset === 'function' && canEditToolbarPreset(editingToolbarMenu));
 let iconEditorShapes = [];
 let iconEditorSelectedIndex = -1;
 let iconEditorHistory = [];
@@ -324,6 +325,7 @@ function saveIconEditorChanges() {
     if (!canChangeIcon()) return;
     const target = iconEditorTarget.value;
     const shapes = sanitizeIconShapes(iconEditorShapes);
+    if (window.saveCatalogArtwork?.(shapes)) return;
     editingToolbarMenu.icons ||= {};
     if (shapes.length) editingToolbarMenu.icons[target] = shapes;
     else if (isDrawingToolbarMenu(editingToolbarMenu) && drawingToolbarMenu.icons[target]) {
@@ -416,10 +418,10 @@ function updateIconEditorDrawPreview(event) {
     redrawIconEditor();
 }
 
-function selectIconEditorTarget(type) {
+function selectIconEditorTarget(type, artwork = null) {
     if (!iconEditorDeviceTypes.some(([deviceType]) => deviceType === type)) return;
     iconEditorTarget.value = type;
-    iconEditorShapes = sanitizeIconShapes(editingToolbarMenu?.icons?.[type]
+    iconEditorShapes = sanitizeIconShapes(artwork ?? editingToolbarMenu?.icons?.[type]
         ?? (isDrawingToolbarMenu(editingToolbarMenu) ? drawingToolbarMenu.icons[type] : undefined));
     iconEditorSelectedIndex = -1;
     iconEditorPendingShapeKind = null;

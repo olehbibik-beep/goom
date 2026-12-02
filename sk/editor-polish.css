@@ -163,6 +163,21 @@
     background:#1b1b1e; padding:6px 0; margin:0 0 6px; border:0;
 }
 #iconEditorHeading { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#iconEditorModal[data-catalog-editing] :is(#toolbarMenuPresets,.toolbar-menu-editor-actions,.icon-template) { display:none; }
+#detectorCatalogForm {
+    display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 14px; margin:4px 0 16px;
+}
+#detectorCatalogForm[hidden], #btnOpenDetectorCatalog[hidden], #btnArchiveCatalogDevice[hidden] { display:none; }
+#detectorCatalogForm > label { display:grid; gap:5px; }
+#detectorCatalogForm :is(input:not([type="checkbox"]),select) {
+    min-height:34px; max-width:100%; padding:6px 9px; border:0; border-radius:5px; background:#28282d; color:inherit;
+}
+#detectorCatalogForm fieldset { display:flex; flex-wrap:wrap; gap:8px; padding:0; border:0; min-width:0; }
+#detectorCatalogForm fieldset label { display:flex; align-items:center; gap:4px; min-height:34px; }
+#detectorCatalogForm legend { padding:0; }
+#detectorCatalogForm .detector-catalog-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+#btnPublishCatalogDevice { background:var(--program-accent)!important; color:var(--program-ink)!important; }
+#deviceSetTools .device-btn[data-catalog-locked="true"] { opacity:.5; }
 #iconEditorModal .toolbar-menu-preset { min-width:0; border:0; box-shadow:none; background:#e0e3e7; }
 #iconEditorModal .toolbar-menu-preset.selected { background:#f4f5f6; opacity:1; }
 #iconEditorModal .toolbar-menu-preset[data-readonly] { filter:grayscale(1); background:#d5d6d9; }

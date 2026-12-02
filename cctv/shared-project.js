@@ -20,7 +20,9 @@ function sanitizeSharedSymbol(symbol){
     return {ops,stock:symbol.stock===true,size:Math.max(5,Math.min(80,Number(symbol.size)||14)),address:{prefix:String(symbol.address?.prefix||'').slice(0,20),number:String(symbol.address?.number||'').slice(0,30)},color:/^#[a-f0-9]{3,8}$/i.test(symbol.color)?symbol.color:'#8b9caa'};
 }
 function recordSharedSymbol(device,size=Number(document.getElementById('deviceSizeSlider')?.value)||14,shapes=null){
-    const shapeSource=shapes||window.getCustomDeviceShapes?.(device.type),asset=window.epsSymbolAssets?.get(device.type)||window.skSymbolAssets?.get(device.type),key=APP_PRODUCT+':'+device.type+':'+(device.cadSymbol===true?'cad':'native')+':'+size+(isInfrastructureDevice(device)?':'+(device.targetFloorName||''):''),cached=sharedSymbolCache.get(key);
+    const catalogShapes = window.catalogArtworkFor?.(device, device.cadSymbol === true);
+    const catalogKey = catalogShapes?.length ? ':' + device.catalogDevice.id : '';
+    const shapeSource=shapes||catalogShapes||window.getCustomDeviceShapes?.(device.type),asset=window.epsSymbolAssets?.get(device.type)||window.skSymbolAssets?.get(device.type),key=APP_PRODUCT+':'+device.type+':'+(device.cadSymbol===true?'cad':'native')+':'+size+catalogKey+(isInfrastructureDevice(device)?':'+(device.targetFloorName||''):''),cached=sharedSymbolCache.get(key);
     if(cached&&cached.shapeSource===shapeSource&&cached.asset===asset)return{...cached.symbol,address:getDeviceAddressParts(device)};
     const surface=document.createElement('canvas');surface.width=surface.height=128;const target=surface.getContext('2d'),ops=[];
     const recorder=new Proxy(target,{set(object,key,value){if(sharedSymbolProperties.has(key))ops.push(['property',key,value]);object[key]=value;return true;},get(object,key){
@@ -77,7 +79,10 @@ function drawForeignPlanDevice(context,device,skipLabels=false,theme='dark'){
 }
 
 function sanitizeForeignLegends(legends){return Array.isArray(legends)?legends.slice(0,8).filter(l=>l&&GOOM_APPLICATIONS.has(l.ownerApplication)&&Number.isFinite(l.x)&&Number.isFinite(l.y)&&Array.isArray(l.entries)).map(l=>({...l,entries:l.entries.slice(0,100).filter(e=>e&&typeof e.type==='string'&&typeof e.label==='string').map(e=>({...e,label:e.label.slice(0,160)}))})):[];}
-const floorLegendSymbolKey = ({type, cadSymbol}) => cadSymbol === true ? 'cad:' + type : type;
+const floorLegendSymbolKey = ({type, cadSymbol, catalogDevice, catalogDeviceId}) => {
+    const id = catalogDevice?.id || catalogDeviceId;
+    return (cadSymbol === true ? 'cad:' : '') + type + (id ? ':' + id : '');
+};
 function floorLegendSymbols(floor, application, drawing = Boolean(window.goomDrawingSymbols)) {
     const symbols = new Map();
     for (const device of floor.devices || []) {

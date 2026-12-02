@@ -8,6 +8,7 @@ function previewLockedToolbarMenu(menu){
     toolbarMenuDeviceButtons.forEach(button=>{button.hidden=!types.has(button.dataset.type);button.innerHTML=button.dataset.type==='trunkTool'?trunkRouteSwatch(getTrunkRouteStyle()):toolbarMenuButtonContent(button.dataset.type,menu);button.classList.remove('active');});
     document.getElementById('textTools').hidden=!types.has('textNode');document.getElementById('deviceSetTools').dataset.previewLocked='true';
     const button=document.getElementById('btnCycleToolbarMenu');button.dataset.menuId=menu.id;button.classList.remove('pro-lock');button.setAttribute('data-project-locked','false');button.title=tr('Pro nástroje: pouze náhled');document.getElementById('activeToolbarMenuName').textContent=window.goomPlanLabel(menu.name);window.goomRefreshDeviceStrip?.();
+    window.syncDetectorCatalogButtons?.(menu);
     requestRedraw();
 }
 document.addEventListener('click',event=>{if(document.getElementById('deviceSetTools').dataset.previewLocked==='true'&&event.target.closest('#deviceSelector .device-btn:not([data-type="floorPassage"]):not([data-type="trunkTool"]),#btnCameraPicker')){event.preventDefault();event.stopImmediatePropagation();window.requestProUpgrade?.();}},true);
@@ -326,7 +327,8 @@ function applyToolbarMenu(menu, persist = true) {
         saveToolbarMenus();
         if (!isDrawingToolbarMenu(menu)) updateProjectLegendsFromMenu(menu);
     }
-    window.goomRefreshDeviceStrip?.();
+    if (window.syncDetectorCatalogButtons) window.syncDetectorCatalogButtons(menu);
+    else window.goomRefreshDeviceStrip?.();
     if (typeof requestRedraw === 'function') requestRedraw();
 }
 
@@ -397,6 +399,7 @@ function renderToolbarMenuPresets() {
             });
             icons.append(iconButton);
         });
+        window.appendCatalogPresetIcons?.(icons, preview);
         const removeMenu = document.createElement('button');
         removeMenu.type = 'button';
         removeMenu.className = 'toolbar-menu-remove';
@@ -441,9 +444,12 @@ function updateToolbarMenuEditorStatus() {
     if (!window.hasAdminAccess?.()) toolbarShareRequested = false;
     const heading = document.getElementById('iconEditorHeading');
     const title = tr('Editor nabídek a ikon');
-    heading.textContent = editingToolbarMenu?.name ? `${title} · ${editingToolbarMenu.name}` : title;
+    heading.textContent = window.catalogEditorTitle?.()
+        || (editingToolbarMenu?.name ? `${title} · ${editingToolbarMenu.name}` : title);
     const saveButton = document.getElementById('btnToolbarMenuSave');
     const publishButton = document.getElementById('btnToolbarMenuPublish');
+    const catalogButton = document.getElementById('btnOpenDetectorCatalog');
+    if (catalogButton) catalogButton.disabled = Boolean(toolbarSavePending) || editorHasUnsavedChanges();
     const share = document.getElementById('toolbarMenuShare');
     const addButton = document.getElementById('btnToolbarMenuNew');
     const copyDrawing = isDrawingToolbarMenu(editingToolbarMenu) && !canEditToolbarPreset(editingToolbarMenu);
@@ -567,6 +573,7 @@ document.getElementById('btnIconEditorClose').addEventListener('click', async ev
     event.preventDefault();
     event.stopImmediatePropagation();
     if (toolbarSavePending) return;
+    if (window.closeCatalogDeviceEditor && !await window.closeCatalogDeviceEditor()) return;
     if (editorHasUnsavedChanges() && !await showAppConfirm(tr('Закрыть редактор меню без сохранения изменений?'))) return;
     discardUnsavedNewMenu();
     saveToolbarMenus();
