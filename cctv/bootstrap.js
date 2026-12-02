@@ -1,6 +1,6 @@
 (() => {
     // Change this version whenever publishing application files together.
-    const version = "20261202-detector-catalog";
+    const version = "20261202-catalog-sidebar";
     let started = false;
     let pdfLoading = null;
     let pdfAttempt = 0;

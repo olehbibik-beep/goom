@@ -5,7 +5,15 @@ const catalogPresetIds = ['default', 'pro', 'drawing'];
 const catalogIdPattern = /^[a-f0-9-]{36}$/;
 const catalogBaseTypes = toolbarMenuTypes.filter(({type}) =>
     !['floorPassage', 'trunkTool', 'textNode'].includes(type) && iconEditorStockTypes.has(type));
+const catalogConnectionTypes = {
+    PZTS: {line:'pir', control:'acs_module', voice:'siren'},
+    EPS: {line:'eps_smoke', control:'eps_output', voice:'eps_voice'},
+    CCTV: {line:'cctv_dome', control:'acs_reader', voice:'cctv_doorbell'},
+    SK: {line:'sk_switch', control:'sk_wifi_controller', voice:'sk_ip_phone'}
+}[APP_PRODUCT];
 let catalogDraft = null;
+let pausedCatalogDraft = null;
+let previousCatalogTarget = null;
 let catalogUid;
 let catalogUnsubscribe;
 let catalogSaving = false;
@@ -16,11 +24,14 @@ const catalogText = {
     newDevice: ['Nové zařízení', 'New device', 'Neues Gerät', 'Новое устройство', 'Nowe urządzenie'],
     name: ['Název', 'Name', 'Name', 'Название', 'Nazwa'],
     base: ['Výchozí typ', 'Base type', 'Basistyp', 'Базовый тип', 'Typ bazowy'],
+    line: ['Linka', 'Line', 'Linie', 'Линия', 'Linia'],
+    control: ['Ovládací trasa', 'Control route', 'Steuerleitung', 'Трасса управления', 'Trasa sterowania'],
+    voice: ['Rozhlas', 'Public address', 'Lautsprecheranlage', 'Речевое оповещение', 'Nagłośnienie'],
     menus: ['Zobrazit v nabídkách', 'Show in menus', 'In Menüs anzeigen', 'Показывать в наборах', 'Pokaż w zestawach'],
     icon: ['Upravovaný symbol', 'Symbol to edit', 'Symbol bearbeiten', 'Какой значок редактировать', 'Edytowany symbol'],
     standard: ['Běžný', 'Standard', 'Standard', 'Обычный', 'Standardowy'],
     publish: ['Publikovat zařízení', 'Publish device', 'Gerät veröffentlichen', 'Опубликовать устройство', 'Opublikuj urządzenie'],
-    back: ['Zpět k nabídkám', 'Back to menus', 'Zurück zu den Menüs', 'Назад к наборам', 'Wróć do zestawów'],
+    back: ['Zpět do editoru', 'Back to editor', 'Zurück zum Editor', 'Назад в редактор', 'Wróć do edytora'],
     archive: ['Archivovat', 'Archive', 'Archivieren', 'В архив', 'Archiwizuj'],
     restore: ['Obnovit z archivu', 'Restore from archive', 'Aus Archiv wiederherstellen', 'Вернуть из архива', 'Przywróć z archiwum'],
     archived: ['Archivováno', 'Archived', 'Archiviert', 'В архиве', 'Zarchiwizowano'],
@@ -31,17 +42,18 @@ const catalogText = {
     saved: ['Zařízení bylo uloženo.', 'Device saved.', 'Gerät gespeichert.', 'Устройство сохранено.', 'Zapisano urządzenie.']
 };
 const catalogLabel = key => window.goomUI(...catalogText[key]);
-const catalogActions = document.querySelector('.toolbar-menu-editor-actions-group');
 const catalogOpen = document.createElement('button');
 catalogOpen.type = 'button';
 catalogOpen.id = 'btnOpenDetectorCatalog';
 catalogOpen.className = 'btn-cad';
-catalogActions.prepend(catalogOpen);
+catalogOpen.setAttribute('aria-controls', 'detectorCatalogForm');
+document.getElementById('btnToolbarMenuNew').after(catalogOpen);
 
 const catalogForm = document.createElement('form');
 catalogForm.id = 'detectorCatalogForm';
 catalogForm.hidden = true;
 catalogForm.innerHTML = `
+    <button type="button" class="btn-cad" id="btnCloseDetectorCatalog"><span aria-hidden="true">←</span> <span data-catalog-text="back"></span></button>
     <select id="detectorCatalogEntry" aria-label="Catalog"></select>
     <label><span data-catalog-text="name"></span><input id="detectorCatalogName" maxlength="80" required></label>
     <label><span data-catalog-text="base"></span><select id="detectorCatalogBase"></select></label>
@@ -57,10 +69,17 @@ catalogForm.innerHTML = `
     <div class="detector-catalog-actions">
         <button type="submit" class="btn-cad" id="btnPublishCatalogDevice" data-catalog-text="publish"></button>
         <button type="button" class="btn-cad" id="btnArchiveCatalogDevice" hidden></button>
-        <button type="button" class="btn-cad" id="btnCloseDetectorCatalog" data-catalog-text="back"></button>
         <output id="detectorCatalogStatus" aria-live="polite"></output>
     </div>`;
-document.getElementById('iconEditorCurrentType').before(catalogForm);
+const catalogWorkspace = document.createElement('div');
+catalogWorkspace.className = 'detector-catalog-workspace';
+const iconDesign = document.createElement('div');
+iconDesign.className = 'detector-catalog-design';
+const iconHeading = document.getElementById('iconEditorCurrentType');
+const iconLayout = iconEditorModal.querySelector('.icon-editor-layout');
+iconHeading.before(catalogWorkspace);
+catalogWorkspace.append(catalogForm, iconDesign);
+iconDesign.append(iconHeading, iconLayout);
 
 const catalogEntry = document.getElementById('detectorCatalogEntry');
 const catalogName = document.getElementById('detectorCatalogName');
@@ -78,9 +97,9 @@ function refreshCatalogLanguage() {
     for (const element of catalogForm.querySelectorAll('[data-catalog-drawing]')) {
         element.textContent = drawingToolbarMenuName();
     }
-    const prototype = catalogBase.value;
-    catalogBase.replaceChildren(...catalogBaseTypes.map(({type, title}) => new Option(tr(title), type)));
-    if (prototype) catalogBase.value = prototype;
+    const connection = catalogBase.value || 'line';
+    catalogBase.replaceChildren(...Object.keys(catalogConnectionTypes).map(type => new Option(catalogLabel(type), type)));
+    catalogBase.value = connection;
     catalogEntry.setAttribute('aria-label', catalogLabel('title'));
     if (catalogDraft) document.getElementById('iconEditorHeading').textContent = catalogLabel('title');
     refreshCatalogPicker();
@@ -204,6 +223,7 @@ window.catalogArtworkFor = function(device, drawing) {
 async function watchDetectorCatalog() {
     const uid = window.getFirebaseUser?.()?.uid || null;
     catalogOpen.hidden = !window.hasAdminAccess?.();
+    if (catalogOpen.hidden || catalogUid !== uid) pausedCatalogDraft = null;
     if (catalogDraft && catalogOpen.hidden) endCatalogEditor();
     if (catalogUid === uid) return;
     catalogUnsubscribe?.();
@@ -242,21 +262,24 @@ function selectCatalogArtwork() {
 window.catalogEditorTitle = () => catalogDraft ? catalogLabel('title') : '';
 
 function openCatalogDraft(entry) {
-    const prototype = entry?.prototype
-        || catalogBaseTypes.find(({type}) => type === iconEditorTarget.value)?.type
-        || catalogBaseTypes[0].type;
+    const prototype = entry?.prototype || catalogConnectionTypes.line;
     catalogDraft = entry ? cloneIconShapes(entry) : {
         id: '', name: '', prototype, archived: false, shapes: catalogSeed(prototype), drawingShapes: [],
         menus: [catalogPresetIds.includes(activeToolbarMenuId) ? activeToolbarMenuId : 'default']
     };
     catalogDraft.original = JSON.stringify(catalogDraft);
+    showCatalogDraft();
+}
+
+function showCatalogDraft(variant = 'shapes') {
     catalogName.value = catalogDraft.name;
-    catalogBase.value = prototype;
-    catalogBase.disabled = Boolean(entry);
-    catalogVariant.value = 'shapes';
+    catalogBase.value = Object.keys(catalogConnectionTypes)
+        .find(type => catalogConnectionTypes[type] === catalogDraft.prototype) || 'line';
+    catalogBase.disabled = Boolean(catalogDraft.id);
+    catalogVariant.value = variant;
     for (const check of catalogChecks) check.checked = catalogDraft.menus.includes(check.value);
-    catalogArchive.hidden = !entry;
-    catalogArchive.textContent = catalogLabel(entry?.archived ? 'restore' : 'archive');
+    catalogArchive.hidden = !catalogDraft.id;
+    catalogArchive.textContent = catalogLabel(catalogDraft.archived ? 'restore' : 'archive');
     catalogStatus.textContent = '';
     refreshCatalogPicker();
     selectCatalogArtwork();
@@ -278,7 +301,9 @@ function endCatalogEditor() {
     catalogDraft = null;
     catalogForm.hidden = true;
     iconEditorModal.removeAttribute('data-catalog-editing');
-    const target = editingToolbarMenu?.deviceTypes.find(type => iconEditorStockTypes.has(type));
+    const target = editingToolbarMenu?.deviceTypes.includes(previousCatalogTarget)
+        ? previousCatalogTarget : editingToolbarMenu?.deviceTypes.find(type => iconEditorStockTypes.has(type));
+    previousCatalogTarget = null;
     if (target) selectIconEditorTarget(target);
     renderToolbarMenuEditor();
 }
@@ -298,12 +323,22 @@ window.saveCatalogArtwork = shapes => {
     return true;
 };
 
-function beginCatalogEditor(entry) {
+async function beginCatalogEditor(entry) {
     if (!window.hasAdminAccess?.() || editorHasUnsavedChanges()) return;
+    if (entry && pausedCatalogDraft && pausedCatalogDraft.draft.id !== entry.id
+        && !await showAppConfirm(tr('Отбросить несохранённые изменения?'))) return;
+    if (!window.hasAdminAccess?.()) return;
+    previousCatalogTarget = iconEditorTarget.value;
     catalogForm.hidden = false;
     iconEditorModal.setAttribute('data-catalog-editing', '');
-    openCatalogDraft(entry);
+    const paused = pausedCatalogDraft;
+    pausedCatalogDraft = null;
+    if (paused && (!entry || entry.id === paused.draft.id)) {
+        catalogDraft = paused.draft;
+        showCatalogDraft(paused.variant);
+    } else openCatalogDraft(entry);
     document.getElementById('iconEditorHeading').textContent = catalogLabel('title');
+    catalogForm.closest('.modal-content').scrollTop = 0;
     catalogName.focus();
 }
 catalogOpen.addEventListener('click', () => beginCatalogEditor());
@@ -314,13 +349,22 @@ catalogEntry.addEventListener('change', async () => {
 });
 catalogBase.addEventListener('change', () => {
     if (catalogDraft.id || catalogSaving) return;
-    catalogDraft.prototype = catalogBase.value;
-    catalogDraft.shapes = catalogSeed(catalogBase.value);
-    catalogDraft.drawingShapes = [];
+    const previous = catalogDraft.prototype;
+    catalogDraft.prototype = catalogConnectionTypes[catalogBase.value];
+    for (const variant of ['shapes','drawingShapes']) {
+        catalogDraft[variant] = catalogDraft[variant].map(shape => shape.kind === 'stockIcon' && shape.stockType === previous
+            ? {...shape, stockType:catalogDraft.prototype} : shape);
+    }
     selectCatalogArtwork();
 });
 catalogVariant.addEventListener('change', selectCatalogArtwork);
-document.getElementById('btnCloseDetectorCatalog').addEventListener('click', window.closeCatalogDeviceEditor);
+document.getElementById('btnCloseDetectorCatalog').addEventListener('click', () => {
+    if (!catalogDraft || catalogSaving) return;
+    document.querySelector('.icon-editor-text-input')?.blur();
+    if (readCatalogForm()) pausedCatalogDraft = {draft:catalogDraft, variant:catalogVariant.value};
+    endCatalogEditor();
+    catalogOpen.focus();
+});
 
 async function publishCatalogDevice(archive = false) {
     if (catalogSaving || !catalogDraft || !window.hasAdminAccess?.() || !catalogForm.reportValidity()) return;
