@@ -74,7 +74,7 @@ function trunkRouteStyleFromShapes(shapes) {
 }
 function getTrunkRouteStyle(cable = null) {
     if (cable && !isOwnPlanEntity(cable)) return normalizeTrunkRouteStyle(cable.routeStyle);
-    return trunkRouteStyleFromShapes(window.goomDrawingSymbols ? [] : customDeviceIcons?.trunkTool);
+    return trunkRouteStyleFromShapes(customDeviceIcons?.trunkTool);
 }
 function trunkRouteSwatch(style) {
     const {color,width} = style;

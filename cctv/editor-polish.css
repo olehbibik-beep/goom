@@ -172,10 +172,7 @@
 #iconEditorModal .toolbar-menu-preset-icons button.selected { background:#dce4eb; }
 #iconEditorModal .toolbar-menu-active-indicator.active { background:var(--program-focus); }
 #iconEditorModal .toolbar-menu-editor-actions { flex-wrap:wrap; }
-#iconEditorModal .toolbar-menu-editor-actions-group,
-#iconEditorModal .toolbar-slot-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
-#iconEditorModal .toolbar-slot-actions[hidden] { display:none; }
-#iconEditorModal .toolbar-slot-actions :is(.ui-select-trigger,.btn-cad) { font-size:12px; }
+#iconEditorModal .toolbar-menu-editor-actions-group { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
 #iconEditorModal #btnToolbarMenuSave[hidden] { display:none; }
 #iconEditorModal #btnToolbarMenuNew {
     width:auto; height:auto; min-height:34px; padding:7px 12px!important; flex:none;
@@ -186,6 +183,20 @@
 #iconEditorModal :is(.icon-editor-canvas-wrap,#iconEditorCanvas) { width:100%; max-width:420px; border:0; }
 #iconEditorModal .icon-editor-palette { grid-template-columns:repeat(12,minmax(0,1fr)); max-width:225px; }
 #iconEditorModal .icon-editor-color-swatch { width:100%; min-width:0; }
+#iconEditorModal .icon-editor-field input[type="range"] {
+    appearance:none; width:min(100%,190px); height:22px; margin:0;
+    background:transparent; color:#e4e6e9; cursor:pointer;
+}
+#iconEditorModal .icon-editor-field input[type="range"]:disabled { opacity:.45; cursor:default; }
+#iconEditorModal .icon-editor-field input[type="range"]:focus-visible { outline:2px solid var(--program-focus); outline-offset:2px; }
+#iconEditorModal .icon-editor-field input[type="range"]::-webkit-slider-runnable-track {
+    height:4px; background:#636367; border-radius:4px;
+}
+#iconEditorModal .icon-editor-field input[type="range"]::-webkit-slider-thumb {
+    appearance:none; width:12px; height:12px; margin-top:-4px; border-radius:50%; background:currentColor;
+}
+#iconEditorModal .icon-editor-field input[type="range"]::-moz-range-track { height:4px; background:#636367; border-radius:4px; }
+#iconEditorModal .icon-editor-field input[type="range"]::-moz-range-thumb { width:12px; height:12px; border:0; border-radius:50%; background:currentColor; }
 #iconEditorModal .icon-editor-operations { min-width:0; }
 #iconEditorModal .icon-template { border:0; background:#29292e; width:100%; max-width:250px; box-sizing:border-box; }
 #iconEditorModal .icon-editor-actions button { padding:7px 9px!important; }

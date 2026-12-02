@@ -251,7 +251,9 @@ function redrawIconEditor() {
     window.refreshTrunkStyleEditor?.();
     iconEditorCtx.clearRect(0, 0, 400, 400);
     if (!iconEditorShapes.length && iconEditorStockTypes.has(iconEditorTarget.value)) {
-        drawEditorShape(iconEditorCtx,{kind:'stockIcon',stockType:iconEditorTarget.value,x:200,y:200,size:230,rotation:0});
+        const type = iconEditorTarget.value;
+        const stock = isDrawingToolbarMenu(editingToolbarMenu) ? drawingToolbarMenu.icons[type]?.[0] : null;
+        drawEditorShape(iconEditorCtx, stock || {kind:'stockIcon',stockType:type,x:200,y:200,size:230,rotation:0});
     }
     iconEditorShapes.forEach((shape, index) => {
         drawEditorShape(iconEditorCtx, shape);
@@ -324,7 +326,9 @@ function saveIconEditorChanges() {
     const shapes = sanitizeIconShapes(iconEditorShapes);
     editingToolbarMenu.icons ||= {};
     if (shapes.length) editingToolbarMenu.icons[target] = shapes;
-    else delete editingToolbarMenu.icons[target];
+    else if (isDrawingToolbarMenu(editingToolbarMenu) && drawingToolbarMenu.icons[target]) {
+        editingToolbarMenu.icons[target] = drawingToolbarMenu.icons[target];
+    } else delete editingToolbarMenu.icons[target];
     updateIconEditorControls();
     renderToolbarMenuEditor();
 }
@@ -415,7 +419,8 @@ function updateIconEditorDrawPreview(event) {
 function selectIconEditorTarget(type) {
     if (!iconEditorDeviceTypes.some(([deviceType]) => deviceType === type)) return;
     iconEditorTarget.value = type;
-    iconEditorShapes = sanitizeIconShapes(editingToolbarMenu?.icons?.[type]);
+    iconEditorShapes = sanitizeIconShapes(editingToolbarMenu?.icons?.[type]
+        ?? (isDrawingToolbarMenu(editingToolbarMenu) ? drawingToolbarMenu.icons[type] : undefined));
     iconEditorSelectedIndex = -1;
     iconEditorPendingShapeKind = null;
     document.querySelectorAll('[data-icon-shape]').forEach(tool => tool.classList.remove('active'));

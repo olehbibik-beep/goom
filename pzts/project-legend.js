@@ -32,12 +32,12 @@ function sanitizeProjectLegend(value) {
 }
 function makeProjectLegendEntry(symbol, icons = customDeviceIcons) {
     const {type, cadSymbol} = symbol;
+    const shapes = typeof sanitizeIconShapes === 'function' ? sanitizeIconShapes(icons[type]) : [];
     if (cadSymbol) {
         const name = typeof deviceBriefName === 'function' ? deviceBriefName(symbol) : type;
-        return {type, cadSymbol: true, label: name + ' · CAD', shapes: []};
+        return {type, cadSymbol: true, label: name + ' · CAD', shapes};
     }
     const label = typeof toolbarMenuTypes === 'undefined' ? null : toolbarMenuTypes.find(item => item.type === type)?.title;
-    const shapes = typeof sanitizeIconShapes === 'function' ? sanitizeIconShapes(icons[type]) : [];
     return {type, label: label || (typeof deviceBriefName === 'function' ? deviceBriefName(symbol) : type), shapes};
 }
 function getProjectLegendEntries(floor, symbols = floorLegendSymbols(floor, APP_PRODUCT)) {
@@ -46,7 +46,7 @@ function getProjectLegendEntries(floor, symbols = floorLegendSymbols(floor, APP_
     for (const entry of floor.legend.entries) {
         const key = floorLegendSymbolKey(entry);
         if (symbols.has(key) && !seen.has(key)) {
-            entries.push(entry);
+            entries.push(entry.cadSymbol ? makeProjectLegendEntry(symbols.get(key)) : entry);
             seen.add(key);
         }
     }
@@ -59,7 +59,8 @@ function updateProjectLegendsFromMenu(menu) {
     let changed = false;
     for (const floor of floors) {
         if (!floor.legend) continue;
-        const entries = getProjectLegendEntries(floor).map(entry => makeProjectLegendEntry(entry, menu.icons || {}));
+        const icons = isDrawingToolbarMenu(menu) ? customDeviceIcons : menu.icons || {};
+        const entries = getProjectLegendEntries(floor).map(entry => makeProjectLegendEntry(entry, icons));
         if (JSON.stringify(floor.legend.entries) === JSON.stringify(entries)) continue;
         floor.legend.entries = entries;
         changed = true;

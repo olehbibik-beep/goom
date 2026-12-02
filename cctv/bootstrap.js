@@ -1,6 +1,6 @@
 (() => {
     // Change this version whenever publishing application files together.
-    const version = "20261201-showcase-32";
+    const version = "20261202-drawing-editor";
     let started = false;
     let pdfLoading = null;
     let pdfAttempt = 0;
