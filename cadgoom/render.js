@@ -1,9 +1,9 @@
 import {distance, frame, isOpening, point, wallEdges} from './geometry.js?v=1';
 
-const ink = '#253942';
-const wallFill = '#c9d3d4';
-const glass = '#247685';
-const selection = '#087b74';
+const palettes = {
+    light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
+    dark: {ink:'#c3d3de', wall:'#424c55', glass:'#58bdf6', selection:'#76d6ff', selectedWall:'#2a516c'}
+};
 const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 2});
 
 function stroke(ctx, points) {
@@ -52,11 +52,11 @@ function renderDimension(ctx, shape) {
     ctx.restore();
 }
 
-function renderOpening(ctx, edge, opening, thickness, highlighted) {
+function renderOpening(ctx, edge, opening, thickness, highlighted, colors) {
     const {direction, normal} = frame(edge.a, edge.b);
     const a = point(edge.a, direction, opening.offset - opening.width / 2);
     const b = point(edge.a, direction, opening.offset + opening.width / 2);
-    ctx.strokeStyle = highlighted ? selection : opening.kind === 'window' ? glass : ink;
+    ctx.strokeStyle = highlighted ? colors.selection : opening.kind === 'window' ? colors.glass : colors.ink;
     if (opening.kind === 'window') {
         for (const offset of [-thickness * 0.32, 0, thickness * 0.32]) {
             stroke(ctx, [point(a, normal, offset), point(b, normal, offset)]);
@@ -71,7 +71,8 @@ function renderOpening(ctx, edge, opening, thickness, highlighted) {
     ctx.stroke();
 }
 
-export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12} = {}) {
+export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 'light'} = {}) {
+    const colors = palettes[theme];
     const openings = new Map();
     for (const shape of shapes) {
         if (!isOpening(shape)) continue;
@@ -84,7 +85,7 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12} = {}) {
     ctx.lineJoin = 'round';
     for (const shape of shapes) {
         if (isOpening(shape)) continue;
-        ctx.strokeStyle = ctx.fillStyle = shape.id === selected ? selection : ink;
+        ctx.strokeStyle = ctx.fillStyle = shape.id === selected ? colors.selection : colors.ink;
         if (shape.kind === 'line') stroke(ctx, [shape.a, shape.b]);
         if (shape.kind === 'dimension') renderDimension(ctx, shape);
         if (shape.kind === 'note') {
@@ -109,14 +110,14 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12} = {}) {
             const {direction, normal, length} = frame(edge.a, edge.b);
             const entries = (openings.get(`${shape.id}:${index}`) || []).sort((a, b) => a.offset - b.offset);
             let start = 0;
-            ctx.fillStyle = shape.id === selected ? '#a4d6ce' : wallFill;
+            ctx.fillStyle = shape.id === selected ? colors.selectedWall : colors.wall;
             for (const opening of entries) {
-                ctx.strokeStyle = shape.id === selected ? selection : ink;
+                ctx.strokeStyle = shape.id === selected ? colors.selection : colors.ink;
                 wallSegment(ctx, point(edge.a, direction, start), point(edge.a, direction, opening.offset - opening.width / 2), normal, shape.thickness);
-                renderOpening(ctx, edge, opening, shape.thickness, opening.id === selected);
+                renderOpening(ctx, edge, opening, shape.thickness, opening.id === selected, colors);
                 start = opening.offset + opening.width / 2;
             }
-            ctx.strokeStyle = shape.id === selected ? selection : ink;
+            ctx.strokeStyle = shape.id === selected ? colors.selection : colors.ink;
             wallSegment(ctx, point(edge.a, direction, start), point(edge.a, direction, length), normal, shape.thickness);
         });
     }

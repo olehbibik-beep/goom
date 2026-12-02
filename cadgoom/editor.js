@@ -1,6 +1,6 @@
 import {blankPlan, canPlaceOpening, clamp, distance, FILE_SIZE_LIMIT, frame, isOpening, nearestWall,
     point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=1';
-import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=1';
+import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=3';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -9,7 +9,11 @@ const projectName = byId('project-name');
 const projectMenu = byId('project-menu');
 const toolPalette = byId('tool-palette');
 const inspector = byId('inspector');
+const main = document.querySelector('main');
+const help = document.querySelector('.quick-help');
+const zoomSlider = byId('zoom-slider');
 const storeKey = 'goom-cadgoom-draft-v1';
+const themeKey = 'goom-cadgoom-theme';
 const baseScale = 0.065;
 const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 2});
 const camera = {x: 0, y: 0, scale: baseScale};
@@ -40,6 +44,7 @@ const iconPaths = {
     redo:'m16 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10',
     fit:'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M9 9h6v6H9z',
     grid:'M4 4h16v16H4zM9.3 4v16m5.4-16v16M4 9.3h16M4 14.7h16',
+    snap:'M4 5v8a8 8 0 0 0 16 0V5h-5v8a3 3 0 0 1-6 0V5zM4 9h5m6 0h5',
     settings:'M4 5h9m4 0h3M4 12h3m4 0h9M4 19h11m4 0h1M13 3v4m-6 3v4m8 3v4',
     newFile:'M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z M13 2v7h7M12 12v6m-3-3h6',
     folder:'M3 19V5h6l3 3h9v11z',
@@ -54,6 +59,17 @@ function icon(button, type) {
 function showProperties(visible) {
     inspector.hidden = !visible;
     byId('toggle-properties').setAttribute('aria-expanded',String(visible));
+}
+function setTheme(theme) {
+    main.dataset.theme = theme;
+    byId('toggle-theme').setAttribute('aria-pressed',String(theme === 'dark'));
+    byId('theme-label').textContent = theme === 'dark' ? 'Tmavý' : 'Světlý';
+    queueDraw();
+}
+
+function restoreTheme() {
+    try { return localStorage.getItem(themeKey) === 'light' ? 'light' : 'dark'; }
+    catch { return 'dark'; }
 }
 
 function recover() {
@@ -88,6 +104,7 @@ function notify(text) {
 
 function updateBackground() {
     const data = plan.background?.data;
+    byId('drawing').toggleAttribute('data-underlay',Boolean(data));
     if (backgroundImage?.source === data) return;
     if (!data) {
         backgroundImage = undefined;
@@ -211,24 +228,45 @@ function fit() {
 
 function drawGrid() {
     const base = gridStep();
-    const step = base * (base * camera.scale < 11 ? 5 : 1);
-    if (step * camera.scale < 5) return;
+    const dark = main.dataset.theme === 'dark';
+    const step = base * Math.max(1,Math.ceil(25 / (base * camera.scale)));
     const origin = worldAt({x:0,y:0});
     const limit = worldAt({x:drawingWidth,y:drawingHeight});
     const pixel = 1 / camera.scale;
-    ctx.fillStyle = '#c9d8d5';
-    const size = pixel * 1.4;
-    for (let x = Math.floor(origin.x / step) * step; x <= limit.x; x += step) {
-        for (let y = Math.floor(origin.y / step) * step; y <= limit.y; y += step) ctx.fillRect(x, y, size, size);
+    if (dark) {
+        const major = step * 4;
+        ctx.strokeStyle = '#ffffff10';
+        ctx.lineWidth = pixel;
+        ctx.beginPath();
+        for (let x = Math.floor(origin.x / major) * major; x <= limit.x; x += major) {
+            ctx.moveTo(x, origin.y);
+            ctx.lineTo(x, limit.y);
+        }
+        for (let y = Math.floor(origin.y / major) * major; y <= limit.y; y += major) {
+            ctx.moveTo(origin.x, y);
+            ctx.lineTo(limit.x, y);
+        }
+        ctx.stroke();
     }
+    ctx.fillStyle = dark ? '#141417' : '#c9d8d5';
+    const radius = pixel * (dark ? 1.7 : .75);
+    ctx.beginPath();
+    for (let x = Math.floor(origin.x / step) * step; x <= limit.x; x += step) {
+        for (let y = Math.floor(origin.y / step) * step; y <= limit.y; y += step) {
+            ctx.moveTo(x+radius,y);
+            ctx.arc(x,y,radius,0,Math.PI*2);
+        }
+    }
+    ctx.fill();
 }
 
-function renderUnderlay(target) {
+function renderUnderlay(target, theme) {
     const bg = plan.background;
     const image = backgroundImage?.image;
     if (!bg || !image?.complete || !image.naturalWidth) return;
     target.save();
     target.globalAlpha = bg.opacity;
+    if (theme === 'dark') target.filter = 'invert(1) hue-rotate(180deg)';
     target.drawImage(image, bg.a.x, bg.a.y, bg.width, bg.width / bg.ratio);
     target.restore();
 }
@@ -266,19 +304,21 @@ function redraw() {
     ctx.translate(camera.x, camera.y);
     ctx.scale(camera.scale, camera.scale);
     if (byId('grid').checked) drawGrid();
-    renderUnderlay(ctx);
+    const theme = main.dataset.theme;
+    renderUnderlay(ctx,theme);
     const shapes = moving ? plan.shapes.map(item => item.id === moving.id ? moving : item) : plan.shapes;
     const preview = cursor && (['door','window'].includes(tool) ? openingAt(cursor.raw) : provisionalShape(anchor, cursor.snap));
     const visible = preview ? [...shapes, preview] : shapes;
-    drawPlan(ctx, visible, {selected:preview?.id || selected, lineWidth:1.55 / camera.scale});
+    drawPlan(ctx, visible, {selected:preview?.id || selected, lineWidth:1.55 / camera.scale, theme});
     if (anchor) {
         const radius = 4 / camera.scale;
-        ctx.fillStyle = '#087b74';
+        ctx.fillStyle = theme === 'dark' ? '#76d6ff' : '#087b74';
         ctx.beginPath();
         ctx.arc(anchor.x, anchor.y, radius, 0, Math.PI * 2);
         ctx.fill();
     }
     byId('zoom-level').textContent = `${Math.round(camera.scale / baseScale * 100)} %`;
+    zoomSlider.value = Math.round(Math.log(camera.scale / baseScale) * 100);
     const distances = [20, 50, 100, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000];
     const mark = distances.findLast(value => value * camera.scale <= 130) || 20;
     const ruler = byId('scale-mark');
@@ -642,6 +682,7 @@ for (const button of byId('tools').querySelectorAll('[data-tool]')) {
 }
 for (const id of ['undo','redo','fit']) icon(byId(id),id);
 icon(byId('toggle-grid'),'grid');
+icon(byId('toggle-snap'),'snap');
 icon(byId('toggle-properties'),'settings');
 for (const button of projectMenu.querySelectorAll('[data-menu-icon]')) icon(button,button.dataset.menuIcon);
 byId('open-menu').onclick = () => projectMenu.showModal();
@@ -649,6 +690,11 @@ projectMenu.addEventListener('click', event => { if (event.target === projectMen
 byId('toggle-tools').onclick = event => {
     toolPalette.hidden = !toolPalette.hidden;
     event.currentTarget.setAttribute('aria-expanded',String(!toolPalette.hidden));
+};
+byId('toggle-theme').onclick = () => {
+    const theme = main.dataset.theme === 'dark' ? 'light' : 'dark';
+    setTheme(theme);
+    try { localStorage.setItem(themeKey,theme); } catch { /* The session can still use the chosen theme. */ }
 };
 byId('toggle-properties').onclick = () => showProperties(inspector.hidden);
 byId('close-properties').onclick = () => {
@@ -660,12 +706,16 @@ byId('redo').onclick = () => reflectHistory(future, past);
 byId('fit').onclick = fit;
 byId('zoom-out').onclick = () => zoomAt(0.8);
 byId('zoom-in').onclick = () => zoomAt(1.25);
+zoomSlider.oninput = () => zoomAt(baseScale * Math.exp(zoomSlider.valueAsNumber / 100) / camera.scale);
 const grid = byId('grid');
 grid.onchange = () => {
     byId('toggle-grid').setAttribute('aria-pressed',String(grid.checked));
     queueDraw();
 };
 byId('toggle-grid').onclick = () => grid.click();
+const snap = byId('snap');
+snap.onchange = () => byId('toggle-snap').setAttribute('aria-pressed',String(snap.checked));
+byId('toggle-snap').onclick = () => snap.click();
 byId('grid-step').onchange = queueDraw;
 function menuAction(id, action) {
     byId(id).onclick = () => {
@@ -699,6 +749,9 @@ projectName.onchange = () => {
     if (name !== plan.name) commit({...plan,name});
     else projectName.value = name;
 };
+document.addEventListener('pointerdown',event => {
+    if (help.open && !help.contains(event.target)) help.open = false;
+});
 
 const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',d:'door',o:'window',k:'dimension',t:'note'};
 window.addEventListener('keydown', event => {
@@ -721,6 +774,10 @@ window.addEventListener('keydown', event => {
         event.preventDefault();
         isSpaceDown = true;
     } else if (key === 'escape') {
+        if (help.open) {
+            help.open = false;
+            return;
+        }
         const drawingInProgress = anchor || drag;
         if (drag) finishDrag({pointerId:drag.id,type:'pointercancel'});
         anchor = null;
@@ -747,5 +804,6 @@ new ResizeObserver(([entry]) => {
     } else fit();
     queueDraw();
 }).observe(byId('drawing'));
+setTheme(restoreTheme());
 setTool('select');
 refreshPlan();

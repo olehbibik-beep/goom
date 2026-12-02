@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" href="../Logo.png">
-    <link rel="stylesheet" href="editor.css?v=2">
+    <link rel="stylesheet" href="editor.css?v=3">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -29,11 +29,14 @@
                 <button type="button" id="undo" aria-label="Zpět (Ctrl+Z)" title="Zpět (Ctrl+Z)"></button>
                 <button type="button" id="redo" aria-label="Znovu (Ctrl+Shift+Z)" title="Znovu (Ctrl+Shift+Z)"></button>
                 <button type="button" id="fit" aria-label="Zobrazit celý výkres (0)" title="Zobrazit celý výkres (0)"></button>
+                <input type="range" id="zoom-slider" min="-350" max="365" value="0" aria-label="Měřítko zobrazení" title="Měřítko zobrazení">
                 <button type="button" id="toggle-grid" aria-label="Mřížka" title="Zobrazit / skrýt mřížku" aria-pressed="true"></button>
                 <button type="button" id="toggle-properties" aria-label="Vlastnosti" title="Vlastnosti a nastavení výkresu" aria-expanded="false" aria-controls="inspector"></button>
             </div>
         </div>
         <div class="palette" id="tool-palette">
+            <div class="palette-card">
+            <button type="button" id="toggle-theme" aria-label="Tmavý výkres" aria-pressed="true" title="Přepnout světlý nebo tmavý výkres"><span id="theme-label">Tmavý</span></button>
             <div class="tools" aria-label="Nástroje" id="tools">
                 <button type="button" data-tool="select" title="Výběr (V)" aria-label="Výběr (V)"></button>
                 <button type="button" data-tool="hand" title="Posun plánu (H)" aria-label="Posun plánu (H)"></button>
@@ -47,14 +50,21 @@
                 <button type="button" data-tool="dimension" title="Kóta (K)" aria-label="Kóta (K)"></button>
                 <button type="button" data-tool="note" title="Popisek (T)" aria-label="Popisek (T)"></button>
             </div>
+            <button type="button" id="toggle-snap" aria-pressed="true" aria-label="Přichytávání" title="Zapnout / vypnout přichytávání"><span>Přichytávání</span></button>
+            </div>
         </div>
     </header>
-    <main>
+    <main data-theme="dark">
         <section class="workspace" aria-label="Výkres">
             <div id="drawing">
+                <img class="workspace-whale" src="../Logo.png" alt="">
                 <canvas id="plan" tabindex="0" aria-label="Kreslicí plocha"></canvas>
                 <span id="scale-mark" aria-hidden="true"></span>
             </div>
+            <details class="quick-help">
+                <summary title="Klávesové zkratky" aria-label="Klávesové zkratky">?</summary>
+                <div><p><kbd>F</kbd> Nabídka projektu</p><p><kbd>Mezerník</kbd> Posun výkresu</p><p><kbd>Ctrl+Z</kbd> Zpět</p><p><kbd>Del</kbd> Odstranit prvek</p></div>
+            </details>
         </section>
         <aside class="inspector" id="inspector" aria-label="Vlastnosti výkresu" hidden>
             <div class="inspector-heading">
@@ -87,7 +97,7 @@
             <span id="zoom-level"></span>
             <button type="button" id="zoom-in" aria-label="Přiblížit">+</button>
         </div>
-        <strong class="floor-name">1. NP</strong>
+        <strong class="floor-name">1NP</strong>
     </footer>
     <input type="file" id="project-file" accept=".cadgoom,application/json" hidden>
     <input type="file" id="background-file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden>
@@ -114,6 +124,6 @@
     </dialog>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=2"></script>
+    <script type="module" src="editor.js?v=3"></script>
 </body>
 </html>
