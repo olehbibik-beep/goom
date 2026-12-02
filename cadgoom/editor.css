@@ -145,7 +145,7 @@ dialog form { display: flex; justify-content: end; }
     min-width: 0; padding: 9px; border-radius: 7px; background: linear-gradient(130deg, #244251, #20262a);
     color: #e0e7dc; text-decoration: none; font-size: 22px;
 }
-.main-menu-brand img { width: min(71px, 84%); height: auto; opacity: .8; }
+.main-menu-brand img { width: min(94px, 84%); height: auto; }
 .main-menu-brand:hover { color: var(--accent); }
 .main-menu-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .main-menu-actions button {
