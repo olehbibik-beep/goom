@@ -150,6 +150,10 @@ dialog form { display: flex; justify-content: end; }
 .pdf-page-form { display:grid; gap:14px; justify-content:stretch; }
 .pdf-page-form input { width:68px; padding:6px; }
 .pdf-page-form>div { display:flex; justify-content:end; gap:6px; }
+.cad-scale-form { display:grid; gap:10px; }
+.cad-scale-form input { width:100%; min-width:0; padding:8px; }
+.cad-scale-form>div { display:flex; justify-content:flex-end; gap:6px; }
+.cad-scale-form p { max-width:32ch; margin:0; color:#ffb7ab; }
 #fixture-list button { align-items:center; grid-template-columns:38px minmax(0,1fr); gap:8px; min-height:46px; }
 #fixture-list svg { width:38px; height:36px; }
 #fixtures-dialog { max-height: calc(100dvh - 26px); width:min(440px,calc(100vw - 30px)); }

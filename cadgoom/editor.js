@@ -1,5 +1,5 @@
 import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging,
-    MAX_COORDINATE, nearestWall, noteFrame, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=14';
+    MAX_COORDINATE, nearestWall, noteFrame, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=15';
 import {freeOpening, openingEdge, swingHit} from './construction.js?v=14';
 import {drawDaylight} from './daylight.js?v=12';
 import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=14';
@@ -8,9 +8,10 @@ import {findSnap} from './snap.js?v=14';
 import {renderPrintSheet} from './print.js?v=14';
 import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=12';
 import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=12';
-import {drawingTypes, importDrawing} from './drawing-import.js?v=14';
-import {OriginalPlan} from './original-plan.js?v=14';
+import {drawingTypes, importDrawing} from './drawing-import.js?v=15';
+import {OriginalPlan} from './original-plan.js?v=15';
 import {loadOriginal, originalDataUrl, originalFromDataUrl, SOURCE_FILE_LIMIT, storeOriginal} from './source-storage.js?v=14';
+import {withCadScale} from './drawing-scale.js?v=15';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -27,6 +28,8 @@ const zoomLevel = byId('zoom-level');
 const zoomCustom = document.createElement('option');
 const printSheet = byId('print-sheet');
 const pdfPageDialog = byId('pdf-page-dialog');
+const cadScaleDialog = byId('cad-scale-dialog');
+const cadScaleInput = byId('cad-scale-value');
 const drawingFile = byId('background-file');
 const sourceView = byId('source-view');
 const renderLoading = byId('render-loading');
@@ -45,12 +48,12 @@ const gridModes = ['coarse','fine','off'];
 const gridLabels = {coarse:'Hrubá mřížka',fine:'Jemná mřížka',off:'Mřížka vypnuta'};
 const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',a:'arrow',d:'door',o:'window',k:'dimension',t:'note',e:'erase'};
 const toolKeys = Object.fromEntries(Object.entries(shortcuts).map(([key,type])=>[type,key.toUpperCase()]));
-const snapTools = ['wall','room','line','polyline','arrow','dimension','gate','wicket','gateSpan','wicketSpan','doorSpan','windowSpan','barrier'];
+const snapTools = ['wall','room','line','polyline','arrow','dimension','gate','wicket','gateSpan','wicketSpan','doorSpan','windowSpan','barrier','calibrate'];
 const past = [];
 const future = [];
 const labels = {
     select:'Výběr', hand:'Posun', wall:'Stěna', room:'Místnost', line:'Čára',
-    door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek',arrow:'Směr',fixture:'Vybavení',erase:'Guma',polyline:'Křivka',
+    door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek',arrow:'Směr',fixture:'Vybavení',erase:'Guma',polyline:'Křivka',calibrate:'Měřítko',
     gate:'Brána',wicket:'Branka',barrier:'Závora',gateSpan:'Brána',wicketSpan:'Branka',doorSpan:'Dveře',windowSpan:'Okno'
 };
 const hints = {
@@ -61,7 +64,8 @@ const hints = {
     note:'Klikněte na výkres a upravte text vpravo.',arrow:'Určete začátek a špičku šipky.',fixture:'Kliknutím umístíte vybavení.',
     gate:'Klikněte u stěny nebo vyznačte dva sloupky.',wicket:'Klikněte u stěny nebo vyznačte dva sloupky.',
     barrier:'Určete sloupek a konec ramene závory.',
-    erase:'Klikněte na první bod úseku stěny.'
+    erase:'Klikněte na první bod úseku stěny.',
+    calibrate:'Klikněte na první bod úseku se známou délkou.'
 };
 const iconPaths = {
     select:'M5 3l14 9-7 1-3 7z',
@@ -169,6 +173,8 @@ let backgroundImage;
 let backgroundIO = 0;
 let originalPlan;
 let zoomReference=baseScale;
+let viewFitted=true;
+let calibrationLength=null;
 let renderTimer;
 const renderWork=new Set();
 const originalViews=new WeakMap();
@@ -206,6 +212,7 @@ function updateBackground() {
     const bg=plan.background, data=bg?.data;
     byId('drawing').toggleAttribute('data-underlay',Boolean(bg?.source?.type==='cad'||data&&!bg.hidden));
     sourceView.hidden=!bg?.source;
+    byId('cad-scale').hidden=bg?.source?.type!=='cad';
     for (const button of sourceView.querySelectorAll('[data-source-mode]')) {
         button.setAttribute('aria-pressed',String(bg?.mode===button.dataset.sourceMode));
     }
@@ -257,6 +264,7 @@ function commit(next) {
 
 function reflectHistory(source, target) {
     if (!source.length) return;
+    const previousScale=plan.background?.modelScale;
     target.push(plan);
     plan = source.pop();
     anchor = null;
@@ -266,6 +274,7 @@ function reflectHistory(source, target) {
     moving = null;
     notify('');
     refreshPlan();
+    if (previousScale!==plan.background?.modelScale) fit();
 }
 
 function setTool(type) {
@@ -312,7 +321,7 @@ function snapPoint(raw, from, shift, kind = tool, excludedId) {
     const useSnap = snapActive();
     const magnetic = useSnap && snapTools.includes(kind)
         && findSnap(displayedShapes(),raw,14/camera.scale,{joinWalls:kind==='wall'||kind==='room',exclude:excludedId,dimension:kind==='dimension'});
-    const round=useSnap&&kind!=='doorSpan'&&kind!=='windowSpan';
+    const round=useSnap&&!['doorSpan','windowSpan','calibrate'].includes(kind);
     let at = magnetic ? magnetic.at : round ? {x:roundToGrid(raw.x),y:roundToGrid(raw.y)} : raw;
     if (kind==='room' && from && shift) {
         const corner = squareCorner(from,at);
@@ -325,6 +334,7 @@ function snapPoint(raw, from, shift, kind = tool, excludedId) {
 }
 
 function zoomAt(multiplier, screen = {x:drawingWidth / 2, y:drawingHeight / 2}) {
+    viewFitted=false;
     const fixed = worldAt(screen);
     camera.scale = clamp(camera.scale * multiplier,minScale,maxScale);
     camera.x = screen.x - fixed.x * camera.scale;
@@ -350,6 +360,7 @@ function updateZoomDisplay() {
 }
 
 function fit() {
+    viewFitted=true;
     const sourceOnly=plan.background?.mode==='original'&&plan.background.source;
     const bounds=drawingBounds(sourceOnly?[]:plan.shapes,plan.background);
     if (!bounds) {
@@ -428,6 +439,7 @@ function renderUnderlay(target,theme,screen=null,output=null) {
 }
 
 function provisionalShape(a, b, endLink) {
+    if (tool==='calibrate'&&a&&b) return {id:'preview',kind:'line',a,b};
     if (!a || !b || distance(a, b) < 1) return null;
     const id = 'preview';
     if (tool === 'room') {
@@ -630,6 +642,19 @@ function addShape(shape) {
 
 function drawClick(raw, shift) {
     if (tool==='erase') { eraseClick(raw); return; }
+    if (tool==='calibrate') {
+        const {at}=snapPoint(raw,null,shift);
+        if (!anchor) {
+            anchor=at;
+            notify('Klikněte na druhý bod stejného úseku.');
+            queueDraw();
+        } else if (distance(anchor,at)*camera.scale>=3) {
+            const length=distance(anchor,at);
+            setTool('select');
+            showCadScale(length);
+        }
+        return;
+    }
     if (['door','window','gate','wicket'].includes(tool)) {
         const opening = !anchor&&openingAt(raw);
         if (tool==='window' && !windowStart && opening) {
@@ -903,6 +928,7 @@ canvas.addEventListener('pointermove', event => {
                 updateGroupMoving(raw);
             }
         } else if (!drag.shape) {
+            viewFitted=false;
             camera.x = drag.x + screen.x - drag.screen.x;
             camera.y = drag.y + screen.y - drag.screen.y;
         } else if (drag.handle!=='thickness'&&(distance(drag.screen, screen) > 3 || moving)) updateMoving(raw,drag.raw,event.shiftKey);
@@ -1238,6 +1264,47 @@ function choosePdfPage(count) {
     });
 }
 
+function showCadScale(length=null) {
+    if (plan.background?.source?.type!=='cad') return;
+    calibrationLength=length;
+    byId('cad-scale-label').textContent=length==null?'Měřítko 1 :':'Skutečná délka (mm)';
+    byId('cad-scale-points').hidden=length!=null;
+    byId('cad-scale-error').hidden=true;
+    cadScaleInput.min=length==null?.0001:.01;
+    cadScaleInput.max=length==null?100000:MAX_COORDINATE;
+    cadScaleInput.value=length==null?(plan.background.modelScale??1):'';
+    cadScaleInput.placeholder=length==null?'':'např. 6 000';
+    cadScaleDialog.showModal();
+    cadScaleInput.focus();
+    cadScaleInput.select();
+}
+
+byId('cad-scale').onclick=()=>showCadScale();
+byId('cad-scale-cancel').onclick=()=>cadScaleDialog.close();
+byId('cad-scale-points').onclick=()=>{
+    cadScaleDialog.close();
+    showProperties(false);
+    setTool('calibrate');
+    canvas.focus({preventScroll:true});
+};
+byId('cad-scale-form').onsubmit=event=>{
+    event.preventDefault();
+    const value=cadScaleInput.valueAsNumber;
+    const scale=calibrationLength==null?value:(plan.background.modelScale??1)*value/calibrationLength;
+    const next=withCadScale(plan,scale);
+    if (!next) {
+        const error=byId('cad-scale-error');
+        error.textContent='Některé prvky by při tomto měřítku překročily povolené rozměry.';
+        error.hidden=false;
+        return;
+    }
+    if (next!==plan) commit(next);
+    cadScaleDialog.close();
+    fit();
+    canvas.focus({preventScroll:true});
+    notify('Měřítko výkresu bylo nastaveno.');
+};
+
 async function importBackground(file) {
     if (!file) return;
     const token = ++backgroundIO;
@@ -1246,7 +1313,7 @@ async function importBackground(file) {
     try {
         const result=await importDrawing(file,5000-plan.shapes.length,choosePdfPage);
         if (token!==backgroundIO || !result) { if (token===backgroundIO) notify(''); return; }
-        const {shapes,background,page,warnings,traced,reference,openings}=result;
+        const {shapes,background,page,warnings,traced,reference,openings,sheetScaleUncertain}=result;
         if (!shapes.length && !background) throw Error('Soubor neobsahuje podporovanou 2D geometrii.');
         if (background) {
             const id=crypto.randomUUID();
@@ -1268,7 +1335,9 @@ async function importBackground(file) {
             fit();
             if (background) showProperties(false);
             const parts=shapes.length?`${traced?'Rozpoznané':'Importované'} prvky: ${number.format(shapes.length)}.`:'Podklad bez rozpoznaných prvků.';
-            const summary=openings?`${parts} Dveře a okna: ${number.format(openings)}.`:parts;
+            const openingSummary=openings?` Dveře a okna: ${number.format(openings)}.`:'';
+            const scaleSummary=sheetScaleUncertain?' Ověřte skutečné rozměry v nabídce Měřítko.':'';
+            const summary=parts+openingSummary+scaleSummary;
             notify(warnings.length?`${summary} ${warnings.slice(0,5).join(', ')}.`:summary);
         }
     } catch (error) { if (token===backgroundIO) notify(`Výkres nelze otevřít. ${error.message}`.slice(0,300)); }
@@ -1526,7 +1595,7 @@ for (const dialog of [projectMenu,fixturesDialog,byId('export-dialog')]) {
     });
 }
 window.addEventListener('keydown', event => {
-    if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open || pdfPageDialog.open) return;
+    if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open || pdfPageDialog.open || cadScaleDialog.open) return;
     const key = event.key.toLowerCase();
     if (key==='shift') updateShift(true);
     if (key==='escape') {
@@ -1592,7 +1661,7 @@ new ResizeObserver(([entry]) => {
     pixelRatio = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = Math.round(drawingWidth * pixelRatio);
     canvas.height = Math.round(drawingHeight * pixelRatio);
-    if (previous) {
+    if (previous&&!viewFitted) {
         camera.x = drawingWidth / 2 - previous.x * camera.scale;
         camera.y = drawingHeight / 2 - previous.y * camera.scale;
     } else fit();

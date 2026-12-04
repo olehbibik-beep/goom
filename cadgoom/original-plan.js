@@ -1,6 +1,6 @@
 import {openPdf} from './pdf-import.js?v=14';
 import {loadOriginal} from './source-storage.js?v=14';
-import {paintCadReference,readCadReference} from './cad-reference.js?v=14';
+import {paintCadReference,readCadReference} from './cad-reference.js?v=15';
 
 function overlaps(rect,width,height) {
     const clipped={left:Math.max(0,rect.left),top:Math.max(0,rect.top),right:Math.min(width,rect.right),bottom:Math.min(height,rect.bottom)};

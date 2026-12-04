@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
-    <link rel="stylesheet" href="editor.css?v=13">
+    <link rel="stylesheet" href="editor.css?v=15">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -68,6 +68,7 @@
                     <button type="button" data-source-mode="original">Originál</button>
                     <button type="button" data-source-mode="edit">Úpravy</button>
                     <button type="button" data-source-mode="overlay">Překrytí</button>
+                    <button type="button" id="cad-scale" title="Nastavit skutečné rozměry výkresu" hidden>Měřítko</button>
                 </div>
                 <div id="render-loading" role="status" aria-label="Zpracovávám výkres" hidden><span></span></div>
                 <span id="scale-mark" aria-hidden="true"></span>
@@ -153,6 +154,16 @@
             <div><button value="cancel" formnovalidate>Zrušit</button><button value="import">Importovat</button></div>
         </form>
     </dialog>
+    <dialog id="cad-scale-dialog" aria-labelledby="cad-scale-title">
+        <h2 id="cad-scale-title">Měřítko výkresu</h2>
+        <form id="cad-scale-form" class="cad-scale-form">
+            <label id="cad-scale-label" for="cad-scale-value">Měřítko 1 :</label>
+            <input id="cad-scale-value" type="number" step="any" required>
+            <button type="button" id="cad-scale-points">Podle známé délky</button>
+            <p id="cad-scale-error" role="status" hidden></p>
+            <div><button id="cad-scale-cancel" type="button">Zrušit</button><button type="submit">Použít</button></div>
+        </form>
+    </dialog>
     <dialog id="export-dialog" aria-labelledby="export-title">
         <h2 id="export-title">Export výkresu</h2>
         <div class="export-formats">
@@ -169,6 +180,6 @@
     <article id="print-sheet"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=14"></script>
+    <script type="module" src="editor.js?v=15"></script>
 </body>
 </html>

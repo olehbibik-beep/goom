@@ -141,6 +141,8 @@ const validBackground = value => typeof value.name === 'string' && validPoint(va
     && Number.isFinite(value.width) && value.width >= 1 && value.width <= MAX_COORDINATE
     && Number.isFinite(value.ratio) && value.ratio > 0 && value.ratio <= 100
     && Number.isFinite(value.opacity) && value.opacity >= 0.05 && value.opacity <= 1
+    && (value.modelScale==null || (value.source?.type==='cad'&&Number.isFinite(value.modelScale)
+        && value.modelScale>=.0001&&value.modelScale<=100000))
     && typeof value.data === 'string' && value.data.length <= FILE_SIZE_LIMIT
     && (value.source?.type==='cad'&&value.data==='' || /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value.data))
     && (value.mode==null || ['original','edit','overlay'].includes(value.mode))

@@ -24,9 +24,11 @@ export async function readCadReference(blob) {
 export function paintCadReference(ctx,reference,bg,theme,pixelScale,detail=false) {
     ctx.save();
     ctx.translate(bg.a.x,bg.a.y);
+    const factor=bg.modelScale??1;
+    ctx.scale(factor,factor);
     const neutral=theme==='dark'?'#9bacb8':theme==='blueprint'?'#c5dcf1':theme==='mono'?'#222':'#20262a';
     const tint=ink=>!ink||['#000000','#808080','#20262a','#ffffff'].includes(ink)||theme==='mono'?neutral:ink;
-    ctx.lineWidth=.85/pixelScale;
+    ctx.lineWidth=.85/(pixelScale*factor);
     ctx.lineJoin='round';
     for (const {ink,path,d,detail:visible} of reference.paths) {
         if (detail&&!visible) continue;
@@ -35,7 +37,7 @@ export function paintCadReference(ctx,reference,bg,theme,pixelScale,detail=false
         else ctx.stroke(path);
     }
     if (!detail) for (const {at,text,height,angle,ink} of reference.notes) {
-        if (!Array.isArray(at)||at.length!==2||![...at,height,angle].every(Number.isFinite)||height*pixelScale<2) continue;
+        if (!Array.isArray(at)||at.length!==2||![...at,height,angle].every(Number.isFinite)||height*pixelScale*factor<2) continue;
         ctx.save();
         ctx.translate(...at);
         ctx.rotate(angle*Math.PI/180);

@@ -1,7 +1,7 @@
 import {editableShapes, sourceBounds} from './import-geometry.js?v=14';
 import {runImportWorker} from './import-worker-client.js?v=12';
 import {readCad} from './cad-import.js?v=14';
-import {makeCadReference} from './cad-reference.js?v=14';
+import {makeCadReference} from './cad-reference.js?v=15';
 import {recognizeCadOpenings} from './cad-openings.js?v=14';
 import {readPdf} from './pdf-import.js?v=14';
 import {readSvg} from './svg-import.js?v=12';
@@ -61,10 +61,11 @@ function importCadDrawing(file,{drawing,scale},limit) {
     for (const {a,b,thickness,...opening} of openings) shapes.push({...opening,id:crypto.randomUUID(),
         a:local(a),b:local(b),weight:weight*1.25,...(thickness?{thickness:thickness*scale}:{})});
     const warnings=[...drawing.warnings];
-    if (!boundsOK||(!dense&&!openings.length)) return {shapes,warnings};
+    if (!boundsOK) return {shapes,warnings};
     const reference=makeCadReference(drawing,origin,scale,used,removed);
     const background={data:'',name:file.name,a:{x:0,y:0},width,ratio:width/height,opacity:.65,mode:'edit',hidden:true};
-    return {shapes,warnings,background,reference,openings:openings.length};
+    const sheetScaleUncertain=Math.max(width,height)<2000&&drawing.paths.length>=100;
+    return {shapes,warnings,background,reference,openings:openings.length,sheetScaleUncertain};
 }
 
 export async function importDrawing(file,limit,choosePage) {
