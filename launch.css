@@ -96,3 +96,8 @@
   .hero-cinematic .site-header .site-nav-featured{gap:2px}
   .hero-cinematic .site-header .site-nav-featured a{padding-inline:4px}
 }
+@media(max-width:420px){
+  .hero-cinematic .site-header>.brand>span{display:none}
+  .hero-cinematic .site-header .site-account-button{font-size:11px}
+  .hero-cinematic .site-header .language select{width:45px;padding-inline:5px}
+}
