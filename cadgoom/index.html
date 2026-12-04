@@ -157,9 +157,8 @@
     <dialog id="cad-scale-dialog" aria-labelledby="cad-scale-title">
         <h2 id="cad-scale-title">Měřítko výkresu</h2>
         <form id="cad-scale-form" class="cad-scale-form">
-            <label id="cad-scale-label" for="cad-scale-value">Měřítko 1 :</label>
-            <input id="cad-scale-value" type="number" step="any" required>
-            <button type="button" id="cad-scale-points">Podle známé délky</button>
+            <label for="cad-scale-value">Skutečná délka (m)</label>
+            <input id="cad-scale-value" type="text" inputmode="decimal" placeholder="např. 6,5" maxlength="24" required>
             <p id="cad-scale-error" role="status" hidden></p>
             <div><button id="cad-scale-cancel" type="button">Zrušit</button><button type="submit">Použít</button></div>
         </form>
@@ -180,6 +179,6 @@
     <article id="print-sheet"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=15"></script>
+    <script type="module" src="editor.js?v=16"></script>
 </body>
 </html>

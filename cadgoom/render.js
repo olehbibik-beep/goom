@@ -182,7 +182,26 @@ function drawFixture(ctx, shape, fillCanopy) {
     ctx.restore();
 }
 
-export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumLine = 0, theme = 'light', outlineOnly = false, colorLandscape = theme!=='mono'} = {}) {
+const importedPathBounds=new WeakMap();
+
+export function pathInView(shape,view,pad) {
+    if (!view||!shape.sourceId||!['line','polyline'].includes(shape.kind)) return true;
+    let bounds=importedPathBounds.get(shape);
+    if (!bounds) {
+        bounds={left:shape.a.x,right:shape.a.x,top:shape.a.y,bottom:shape.a.y};
+        for (const {x,y} of shape.vertices||[shape.b]) {
+            bounds.left=Math.min(bounds.left,x);
+            bounds.right=Math.max(bounds.right,x);
+            bounds.top=Math.min(bounds.top,y);
+            bounds.bottom=Math.max(bounds.bottom,y);
+        }
+        importedPathBounds.set(shape,bounds);
+    }
+    return bounds.left<=view.right+pad&&bounds.right>=view.left-pad&&bounds.top<=view.bottom+pad&&bounds.bottom>=view.top-pad;
+}
+
+export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumLine = 0, theme = 'light', outlineOnly = false,
+    colorLandscape = theme!=='mono', view = null} = {}) {
     const colors = palettes[theme] || palettes.light;
     const isSelected = id => selected === id || (selected instanceof Set && selected.has(id));
     const parts = wallParts(shapes);
@@ -198,6 +217,7 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumL
         for (const line of wallOutline(part,parts)) stroke(ctx,line);
     }
     for (const shape of shapes) {
+        if (!pathInView(shape,view,Math.max(lineWidth,shape.weight??0))) continue;
         const highlighted=isSelected(shape.id);
         ctx.lineWidth=!highlighted&&shape.weight!=null?Math.max(.02,minimumLine,shape.weight):lineWidth;
         const ink=shape.ink&&theme!=='mono'&&!['#000000','#808080','#ffffff'].includes(shape.ink)?shape.ink:colors.ink;

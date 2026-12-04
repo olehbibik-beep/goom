@@ -67,6 +67,31 @@ export class OriginalPlan {
 
     paintCad(target,bg,theme,screen) {
         if (!this.cad) return;
+        if (!screen) {
+            this.drawCad(target,bg,theme,5500/Math.max(bg.width,bg.width/bg.ratio));
+            return;
+        }
+        const {width,height}=target.canvas, {left,top,scale}=screen;
+        const key=[theme,width,height,left,top,scale].join('|');
+        let cached=this.cadScreen;
+        if (cached?.bg!==bg||cached.key!==key) {
+            const canvas=cached?.canvas||document.createElement('canvas');
+            if (canvas.width!==width) canvas.width=width;
+            if (canvas.height!==height) canvas.height=height;
+            const context=canvas.getContext('2d');
+            context.resetTransform();
+            context.clearRect(0,0,width,height);
+            context.setTransform(scale,0,0,scale,-left*scale,-top*scale);
+            this.drawCad(context,bg,theme,scale);
+            cached=this.cadScreen={bg,key,canvas};
+        }
+        target.save();
+        target.setTransform(1,0,0,1,0,0);
+        target.drawImage(cached.canvas,0,0);
+        target.restore();
+    }
+
+    drawCad(target,bg,theme,pixelScale) {
         const detail=bg.mode==='edit';
         target.save();
         target.globalAlpha=bg.mode==='overlay'?bg.opacity:1;
@@ -74,7 +99,7 @@ export class OriginalPlan {
             target.fillStyle='#fff';
             target.fillRect(bg.a.x,bg.a.y,bg.width,bg.width/bg.ratio);
         }
-        paintCadReference(target,this.cad,bg,theme,screen?.scale||5500/Math.max(bg.width,bg.width/bg.ratio),detail);
+        paintCadReference(target,this.cad,bg,theme,pixelScale,detail);
         target.restore();
     }
 
@@ -148,6 +173,7 @@ export class OriginalPlan {
     close() {
         this.closed=true;
         this.cancel();
+        this.cadScreen=null;
         this.image?.close();
         this.documentTask?.destroy().catch(()=>{});
     }
