@@ -7,6 +7,7 @@
     const date = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short' });
     const dialog = byId('adminUserDialog');
     let auth, db, session, selectedUser;
+    let activeView = 'overview', inspectedUser = null;
     const pageSize = 25;
     let epoch = 0, pageRequest = 0;
     let query = '', users = [], tokens = [null], pageIndex = 0, nextPage = null;
@@ -17,9 +18,11 @@
     let feedbackCursor = null, feedbackLoading = false, feedbackRevision = 0;
     let feedbackEntries = [], selectedFeedback = new Set(), feedbackWriting = false;
     const nav = [...document.querySelectorAll('[data-view]')];
-    const viewTitles = { overview: 'Обзор', users: 'Пользователи', access: 'Pro и доступ', activity: 'Активность', feedback: 'Обратная связь', reviews:'Комментарии пользователей', capacity:'Квоты и ёмкость' };
+    const viewTitles = { overview: 'Обзор', users: 'Пользователи', insights: 'Использование', access: 'Pro и доступ', activity: 'Активность', feedback: 'Обратная связь', reviews:'Комментарии пользователей', capacity:'Квоты и ёмкость' };
     const server = { source: 'server' };
     const unavailable = Symbol('unavailable');
+    const insights = window.createGoomUserInsights({ getUser: () => auth.currentUser, readableError, dateLabel, durationLabel, accessState,
+        onBack: () => { inspectedUser = null; insights.clear(); showView('insights'); byId('adminQuery').focus(); } });
 
     function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -51,6 +54,8 @@
     function clearWorkspace() {
         session = null;
         window.clearGoomInfrastructureCapacity();
+        insights.clear();
+        inspectedUser = null;
         selectedUser = null;
         users = [];
         loaded = false;
@@ -218,6 +223,12 @@
     function dateLabel(value) { return value ? date.format(new Date(value)) : '—'; }
 
     function showView(view) {
+        const previousView = activeView;
+        activeView = view;
+        if (view !== 'insights' && inspectedUser) {
+            insights.clear();
+            inspectedUser = null;
+        }
         byId('programTitle').textContent = viewTitles[view];
         nav.forEach(button => {
             if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
@@ -227,16 +238,19 @@
         const feedback = view === 'feedback';
         const reviews=view==='reviews';
         const capacity = view === 'capacity' && session?.role === 'owner';
+        const viewingInsights = view === 'insights';
         byId('adminCapacitySection').hidden = !capacity;
         byId('adminProgramSection').hidden = capacity;
         byId('adminReviewsSection').hidden=!reviews;
-        byId('adminPrograms').hidden = activity || feedback || reviews || capacity;
+        byId('adminPrograms').hidden = activity || feedback || reviews || capacity || (viewingInsights && Boolean(inspectedUser));
         byId('adminSummary').hidden = view !== 'overview';
-        byId('adminUserList').hidden = activity || feedback || reviews || capacity;
+        byId('adminUserList').hidden = activity || feedback || reviews || capacity || (viewingInsights && Boolean(inspectedUser));
+        byId('adminInsightsSection').hidden = !(viewingInsights && inspectedUser);
         byId('adminVisitsSection').hidden = !activity;
         byId('adminAuditSection').hidden = !activity;
         byId('adminFeedbackSection').hidden = !feedback;
         byId('adminTable').dataset.view = view;
+        if (previousView !== view && (viewingInsights || previousView === 'insights')) renderUsers();
         if (activity) void Promise.all([loadVisits(), loadAudit()]);
         if (feedback) void loadFeedback();
         if(reviews)void loadReviews();
@@ -316,7 +330,12 @@
         const rows = users.map(user => {
             const row = element('tr'), account = element('td'), identity = element('div', undefined, 'account-cell');
             const avatar = element('span', (user.name || user.email || '?').slice(0, 1).toUpperCase(), 'avatar');
-            const name = element('div'); name.append(element('strong', user.name || user.email || user.uid));
+            const name = element('div'), open = element('button', null, 'insight-user-link');
+            open.type = 'button';
+            open.append(element('strong', user.name || user.email || user.uid));
+            open.title = 'Использование аккаунта';
+            open.addEventListener('click', () => openInsights(user));
+            name.append(open);
             if (user.email) name.append(element('span', user.email, 'subline'));
             if (user.role !== 'user') name.append(element('span', '◇ ' + roleLabels[user.role], 'role-label'));
             identity.append(avatar, name); account.append(identity);
@@ -335,9 +354,13 @@
             activity.append(element('span', active ? '● Активен' : visitLabel(user.visit), active ? 'online-label' : 'subline'));
             const time = element('span', '◷ ' + durationLabel(user.usage?.applications?.[program]), 'subline');
             time.title = program + ': активное время с момента обновления. Все программы: ' + durationLabel(user.usage?.activeSeconds); activity.append(time);
-            const action = element('td'), button = element('button', '⋯', 'row-action'); button.type = 'button';
-            button.setAttribute('aria-label', 'Открыть ' + (user.email || user.uid));
-            button.addEventListener('click', () => { selectedUser = user; status('', false, 'adminUserStatus'); renderUserDialog(); dialog.showModal(); });
+            const viewingInsights = activeView === 'insights';
+            const action = element('td'), button = element('button', viewingInsights ? '→' : '⋯', 'row-action'); button.type = 'button';
+            button.setAttribute('aria-label', (viewingInsights ? 'Использование: ' : 'Открыть ') + (user.email || user.uid));
+            button.addEventListener('click', () => {
+                if (viewingInsights) openInsights(user);
+                else { selectedUser = user; status('', false, 'adminUserStatus'); renderUserDialog(); dialog.showModal(); }
+            });
             action.append(button); row.append(account, programs, tier, activity, action); return row;
         });
         if (loaded && !rows.length) { const row = element('tr'), cell = element('td', 'Пользователи не найдены.'); cell.colSpan = 5; row.append(cell); rows.push(row); }
@@ -345,8 +368,16 @@
         byId('adminPrev').disabled = pageIndex === 0;
         byId('adminNext').disabled = !nextPage;
         byId('adminPage').textContent = !loaded ? 'Загружаем…' : 'Страница ' + (pageIndex + 1) + ' · ' + users.length + ' аккаунтов';
-        byId('adminUsersHint').textContent = program + ' · по 25 аккаунтов, показатели относятся к этой странице';
+        byId('adminUsersHint').textContent = activeView === 'insights' ? 'Выберите аккаунт, чтобы открыть его статистику.'
+            : program + ' · по 25 аккаунтов, показатели относятся к этой странице';
         renderSummary();
+    }
+
+    function openInsights(user) {
+        inspectedUser = user;
+        showView('insights');
+        void insights.load(user);
+        byId('adminInsightsBack').focus();
     }
 
     async function loadUsers(index = pageIndex, search = query) {

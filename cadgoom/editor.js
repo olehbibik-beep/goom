@@ -26,7 +26,6 @@ const fixturesDialog = byId('fixtures-dialog');
 const zoomLevel = byId('zoom-level');
 const zoomCustom = document.createElement('option');
 const printSheet = byId('print-sheet');
-const printDialog = byId('print-dialog');
 const pdfPageDialog = byId('pdf-page-dialog');
 const drawingFile = byId('background-file');
 const sourceView = byId('source-view');
@@ -1407,9 +1406,6 @@ function setWallFill(filled,persist = true) {
     const button=byId('toggle-wall-fill');
     button.setAttribute('aria-pressed',String(filled));
     button.title=filled?'Stěny s výplní · přepnout na obrysy':'Obrysy stěn · přepnout na výplň';
-    for (const option of printDialog.querySelectorAll('[data-print]')) {
-        option.setAttribute('aria-pressed',String((option.dataset.print==='filled')===filled));
-    }
     if (persist) {
         try { localStorage.setItem(wallFillKey,filled?'filled':'outline'); } catch { /* Use the session setting. */ }
     }
@@ -1452,16 +1448,7 @@ drawingFile.onchange = event => {
     event.target.value = '';
 };
 menuAction('open-export', () => byId('export-dialog').showModal());
-menuAction('print-plan',()=>printDialog.showModal());
-for (const option of printDialog.querySelectorAll('[data-print]')) {
-    icon(option,'wallFill');
-    option.onclick=()=>{
-        const filled=option.dataset.print==='filled';
-        printDialog.close();
-        setWallFill(filled);
-        printDrawing(filled);
-    };
-}
+menuAction('print-plan',()=>void printDrawing(wallFill));
 window.addEventListener('afterprint',()=>printSheet.replaceChildren());
 for (const button of document.querySelectorAll('[data-export]')) {
     button.onclick = () => {
@@ -1505,7 +1492,7 @@ function exitToSelect() {
     setTool('select');
     canvas.focus({preventScroll:true});
 }
-for (const dialog of [projectMenu,fixturesDialog,printDialog,byId('export-dialog')]) {
+for (const dialog of [projectMenu,fixturesDialog,byId('export-dialog')]) {
     dialog.addEventListener('cancel',event=>{
         event.preventDefault();
         dialog.close();
@@ -1513,7 +1500,7 @@ for (const dialog of [projectMenu,fixturesDialog,printDialog,byId('export-dialog
     });
 }
 window.addEventListener('keydown', event => {
-    if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open || printDialog.open || pdfPageDialog.open) return;
+    if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open || pdfPageDialog.open) return;
     const key = event.key.toLowerCase();
     if (key==='shift') updateShift(true);
     if (key==='escape') {

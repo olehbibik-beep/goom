@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
-    <link rel="stylesheet" href="editor.css?v=12">
+    <link rel="stylesheet" href="editor.css?v=13">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -153,14 +153,6 @@
             <div><button value="cancel" formnovalidate>Zrušit</button><button value="import">Importovat</button></div>
         </form>
     </dialog>
-    <dialog id="print-dialog" aria-labelledby="print-title">
-        <h2 id="print-title">Tisk výkresu</h2>
-        <div class="export-formats" aria-label="Vzhled stěn">
-            <button type="button" data-print="filled">S výplní stěn</button>
-            <button type="button" data-print="outline">Jen obrysy stěn</button>
-        </div>
-        <form method="dialog"><button>Zavřít</button></form>
-    </dialog>
     <dialog id="export-dialog" aria-labelledby="export-title">
         <h2 id="export-title">Export výkresu</h2>
         <div class="export-formats">
@@ -177,6 +169,6 @@
     <article id="print-sheet"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=12"></script>
+    <script type="module" src="editor.js?v=13"></script>
 </body>
 </html>

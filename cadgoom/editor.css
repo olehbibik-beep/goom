@@ -47,7 +47,7 @@ button:disabled { opacity: .44; cursor: default; }
 .toolbar-actions button:is([aria-pressed=true], [aria-expanded=true]) { color: var(--accent); }
 #daylight-slider { width: clamp(44px, 7vw, 82px); margin: 0 8px 0 0; accent-color: #1592ec; cursor: pointer; }
 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
-#toggle-wall-fill[aria-pressed=true] path, [data-print=filled] path { fill: currentColor; fill-opacity: .38; }
+#toggle-wall-fill[aria-pressed=true] path { fill: currentColor; fill-opacity: .38; }
 .palette { padding: 4px 15px; background: #e9e9eb; color: #292b34; }
 .palette-card {
     display: grid; grid-template-columns: minmax(0, 126px) minmax(0, 1fr) 126px;
@@ -142,8 +142,7 @@ dialog h2 { margin: 0 0 12px; font-size: 18px; }
 .export-formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .export-formats button { display: grid; text-align: left; gap: 1px; }
 .export-formats small { color: var(--muted); }
-#print-dialog [aria-pressed=true], .door-styles [aria-pressed=true] { background:#3a525d; color:#d5f5ff; }
-#print-dialog [data-print] { justify-items:start; gap:5px; }
+.door-styles [aria-pressed=true] { background:#3a525d; color:#d5f5ff; }
 .door-styles { display:flex; gap:6px; }
 .door-styles button { display:grid; place-items:center; width:45px; height:38px; padding:0; }
 .door-styles svg { width:25px; height:25px; stroke-width:1.35; }

@@ -1,0 +1,30 @@
+.insight-user-link{border:0;background:transparent;padding:0;text-align:left;color:inherit;font-weight:650;overflow-wrap:anywhere}
+.insight-user-link:hover{color:#51369c;text-decoration:underline;text-underline-offset:3px}
+.insights-panel{display:grid;gap:14px;padding:clamp(14px,2vw,24px)}
+.insights-panel[hidden]{display:none}
+.insights-panel .section-header,.insight-editor-heading,.insight-files li{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.insight-actions{display:flex;gap:8px;flex-wrap:wrap}
+.insight-metrics,.insight-editors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,184px),1fr));gap:12px}
+.insight-editors{align-items:start}
+.insight-stat,.insight-editor{min-width:0;background:#f2f4f8;border-radius:8px;padding:14px}
+.insight-stat{display:grid;gap:4px;align-content:start}
+.insight-stat strong{font-size:clamp(17px,2vw,24px);overflow-wrap:anywhere}
+.insight-stat small{font-size:12px}
+.insight-data{margin:0;display:grid;gap:8px;font-size:13px}
+.insight-data div{display:grid;gap:2px;min-width:0}
+.insight-data dt{color:#59647c}
+.insight-data dd{margin:0;overflow-wrap:anywhere}
+.insight-account{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;padding:15px 0}
+.insight-heading,.insight-events h3{margin:14px 0 9px}
+.insight-editor-heading h3{margin:0 0 8px}
+.insight-progress{display:block;width:100%;height:7px;margin:12px 0 0;border:0;border-radius:4px;overflow:hidden;appearance:none;background:#dce1ea;accent-color:#6147a6}
+.insight-progress::-webkit-progress-bar{background:#dce1ea;border-radius:4px}
+.insight-progress::-webkit-progress-value{background:#6147a6;border-radius:4px}
+.insight-files{margin-top:12px;font-size:13px}
+.insight-files summary{color:#4e3697;font-weight:650;cursor:pointer}
+.insight-files ul,.insight-events ul{padding:0;margin:6px 0 0;list-style:none}
+.insight-files li,.insight-events li{padding:7px 0;overflow-wrap:anywhere}
+.insight-events li{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:start}
+.insight-events li:nth-child(odd){background:#f5f6fa}
+.insight-editor-tag{font-weight:650}
+@media(max-width:600px){.insight-events li{grid-template-columns:48px minmax(0,1fr)}.insight-events time{grid-column:2}.insight-actions button{min-height:36px}}
