@@ -1,9 +1,9 @@
-import {distance, frame, isOpening, point, polylineEdges, projectOntoEdge, vector} from './geometry.js?v=12';
-import {openingEdge, wallOutline, wallParts} from './construction.js?v=12';
-import {dimensionPoints} from './render.js?v=12';
+import {distance, frame, isOpening, isOpeningSpan, point, polylineEdges, projectOntoEdge, vector} from './geometry.js?v=14';
+import {openingEdge, wallOutline, wallParts} from './construction.js?v=14';
+import {dimensionPoints} from './render.js?v=14';
 
 const edgesCache = new WeakMap();
-const lineKinds = ['line','arrow','barrier','gateSpan','wicketSpan'];
+const lineKinds = ['line','arrow','barrier'];
 
 function planEdges(shapes) {
     if (edgesCache.has(shapes)) return edgesCache.get(shapes);
@@ -11,7 +11,7 @@ function planEdges(shapes) {
     const outlines = parts.flatMap(part => wallOutline(part,parts).map(([a,b]) => ({a,b,id:part.wall.shape.id,source:{part}})));
     const walls = parts.map(part=>({a:part.a,b:part.b,half:part.half,id:part.wall.shape.id,source:{part}}));
     const lines = shapes.flatMap(shape => {
-        if (lineKinds.includes(shape.kind)) return [{...shape,source:{shape}}];
+        if (lineKinds.includes(shape.kind)||isOpeningSpan(shape)) return [{...shape,source:{shape}}];
         if (shape.kind==='polyline') return polylineEdges(shape).map((edge,vertex)=>({...edge,id:shape.id,source:{shape,edge,vertex}}));
         if (shape.kind !== 'dimension') return [];
         const [a,b] = dimensionPoints(shape);

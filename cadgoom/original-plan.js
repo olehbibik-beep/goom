@@ -1,5 +1,6 @@
-import {openPdf} from './pdf-import.js?v=12';
-import {loadOriginal} from './source-storage.js?v=12';
+import {openPdf} from './pdf-import.js?v=14';
+import {loadOriginal} from './source-storage.js?v=14';
+import {paintCadReference,readCadReference} from './cad-reference.js?v=14';
 
 function overlaps(rect,width,height) {
     const clipped={left:Math.max(0,rect.left),top:Math.max(0,rect.top),right:Math.min(width,rect.right),bottom:Math.min(height,rect.bottom)};
@@ -26,6 +27,9 @@ export class OriginalPlan {
             const image=await createImageBitmap(blob);
             if (this.closed) image.close();
             else this.image=image;
+        } else if (this.source.type==='cad') {
+            const reference=await readCadReference(blob);
+            if (!this.closed) this.cad=reference;
         } else {
             const {pdf,task}=await openPdf(blob);
             if (this.closed) { await task.destroy();return; }
@@ -59,6 +63,19 @@ export class OriginalPlan {
         target.drawImage(tile.canvas,bg.a.x+tile.left*worldPerUnit,bg.a.y+tile.top*worldYPerUnit,
             tile.canvas.width/tile.scale*worldPerUnit,tile.canvas.height/tile.scale*worldYPerUnit);
         return true;
+    }
+
+    paintCad(target,bg,theme,screen) {
+        if (!this.cad) return;
+        const detail=bg.mode==='edit';
+        target.save();
+        target.globalAlpha=bg.mode==='overlay'?bg.opacity:1;
+        if (bg.mode==='original') {
+            target.fillStyle='#fff';
+            target.fillRect(bg.a.x,bg.a.y,bg.width,bg.width/bg.ratio);
+        }
+        paintCadReference(target,this.cad,bg,theme,screen?.scale||5500/Math.max(bg.width,bg.width/bg.ratio),detail);
+        target.restore();
     }
 
     request(rect,scale) {

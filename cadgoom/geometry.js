@@ -107,6 +107,7 @@ export function nearestWall(shapes, cursor, tolerance) {
 
 export function isOpening(shape) { return ['door','window','gate','wicket'].includes(shape.kind); }
 export function isSwinging(shape) { return ['door','gate','wicket'].includes(shape.kind); }
+export function isOpeningSpan(shape) { return ['doorSpan','windowSpan','gateSpan','wicketSpan'].includes(shape.kind); }
 
 export function fixtureFrame(shape) {
     const item=FIXTURES[shape.symbol], angle=shape.rotation*Math.PI/180;
@@ -141,10 +142,10 @@ const validBackground = value => typeof value.name === 'string' && validPoint(va
     && Number.isFinite(value.ratio) && value.ratio > 0 && value.ratio <= 100
     && Number.isFinite(value.opacity) && value.opacity >= 0.05 && value.opacity <= 1
     && typeof value.data === 'string' && value.data.length <= FILE_SIZE_LIMIT
-    && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value.data)
+    && (value.source?.type==='cad'&&value.data==='' || /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value.data))
     && (value.mode==null || ['original','edit','overlay'].includes(value.mode))
     && (value.source==null || (typeof value.source.id==='string' && /^[a-f\d-]{36}$/i.test(value.source.id)
-        && (value.source.type==='image' || (value.source.type==='pdf'&&Number.isInteger(value.source.page)&&value.source.page>0))));
+        && (['image','cad'].includes(value.source.type) || (value.source.type==='pdf'&&Number.isInteger(value.source.page)&&value.source.page>0))));
 
 export function validatePlan(plan) {
     if (plan?.format !== 'CADGOOM' || plan.version !== 1 || !title(plan.name)
@@ -154,6 +155,7 @@ export function validatePlan(plan) {
     for (const shape of plan.shapes) {
         if (!shape || typeof shape.id !== 'string' || !shape.id || ids.has(shape.id)) return false;
         if (shape.weight!=null && (!Number.isFinite(shape.weight)||shape.weight<0||shape.weight>1200)) return false;
+        if (shape.ink!=null&&(typeof shape.ink!=='string'||!/^#[0-9a-f]{6}$/i.test(shape.ink))) return false;
         ids.add(shape.id);
         if (shape.gaps!=null && (!Array.isArray(shape.gaps) || shape.gaps.length>5000
             || !['wall','room'].includes(shape.kind) || shape.gaps.some(gap=>!gap || !Number.isInteger(gap.edge)
@@ -171,8 +173,10 @@ export function validatePlan(plan) {
                     || !shape.vertices.every(validPoint)||typeof shape.closed!=='boolean') return false;
                 break;
             case 'barrier': if (!segment(shape)) return false; break;
-            case 'gateSpan': case 'wicketSpan':
-                if (!segment(shape) || ![1,-1].includes(shape.side) || ![1,-1].includes(shape.hinge)) return false;
+            case 'gateSpan': case 'wicketSpan': case 'doorSpan': case 'windowSpan':
+                if (!segment(shape) || ![1,-1].includes(shape.side) || ![1,-1].includes(shape.hinge)
+                    || (shape.thickness!=null&&(!Number.isFinite(shape.thickness)||shape.thickness<=0||shape.thickness>1200))
+                    || (shape.fixedLeaf!=null&&(shape.kind!=='doorSpan'||typeof shape.fixedLeaf!=='boolean'))) return false;
                 break;
             case 'arrow': if (!segment(shape)) return false; break;
             case 'fixture':

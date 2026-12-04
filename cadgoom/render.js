@@ -1,5 +1,5 @@
-import {distance, FIXTURES, fixtureFrame, frame, isOpening, isSwinging, noteFrame, point, wallEdges} from './geometry.js?v=12';
-import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=12';
+import {distance, FIXTURES, fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging, noteFrame, point, wallEdges} from './geometry.js?v=14';
+import {freeOpening, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=14';
 
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
@@ -200,14 +200,16 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumL
     for (const shape of shapes) {
         const highlighted=isSelected(shape.id);
         ctx.lineWidth=!highlighted&&shape.weight!=null?Math.max(.02,minimumLine,shape.weight):lineWidth;
-        ctx.strokeStyle = ctx.fillStyle = highlighted ? colors.selection : colors.ink;
+        const ink=shape.ink&&theme!=='mono'&&!['#000000','#808080','#ffffff'].includes(shape.ink)?shape.ink:colors.ink;
+        ctx.strokeStyle = ctx.fillStyle = highlighted ? colors.selection : ink;
         if (isOpening(shape)) {
             const edge = openingEdge(shapes,shape);
             if (edge) renderOpening(ctx,edge,shape,shapes.find(item=>item.id===shape.host).thickness,highlighted,colors);
             continue;
         }
-        if (['gateSpan','wicketSpan'].includes(shape.kind)) {
-            renderOpening(ctx,shape,freeGate(shape),200,highlighted,colors);
+        if (isOpeningSpan(shape)) {
+            const opening=freeOpening(shape);
+            renderOpening(ctx,shape,opening,shape.thickness??Math.min(200,opening.width*.22),highlighted,colors);
             continue;
         }
         if (shape.kind === 'line') stroke(ctx, [shape.a, shape.b]);
@@ -285,8 +287,9 @@ export function drawingBounds(shapes, background) {
             const edge = wallEdges(wall)[shape.edge];
             for (const leaf of swingLeaves(edge,shape)) points.push(leaf.leaf);
         }
-        if (['gateSpan','wicketSpan'].includes(shape.kind)) {
-            for (const leaf of swingLeaves(shape,freeGate(shape))) points.push(leaf.leaf);
+        if (isOpeningSpan(shape)) {
+            const opening=freeOpening(shape);
+            if (isSwinging(opening)) for (const leaf of swingLeaves(shape,opening)) points.push(leaf.leaf);
         }
     }
     if (background) {

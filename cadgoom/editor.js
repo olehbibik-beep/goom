@@ -1,16 +1,16 @@
-import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isSwinging,
-    MAX_COORDINATE, nearestWall, noteFrame, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=12';
-import {freeGate, openingEdge, swingHit} from './construction.js?v=12';
+import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging,
+    MAX_COORDINATE, nearestWall, noteFrame, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=14';
+import {freeOpening, openingEdge, swingHit} from './construction.js?v=14';
 import {drawDaylight} from './daylight.js?v=12';
-import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=12';
-import {selectionRect, selectShapes} from './selection.js?v=12';
-import {findSnap} from './snap.js?v=12';
-import {renderPrintSheet} from './print.js?v=12';
+import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=14';
+import {selectionRect, selectShapes} from './selection.js?v=14';
+import {findSnap} from './snap.js?v=14';
+import {renderPrintSheet} from './print.js?v=14';
 import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=12';
 import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=12';
-import {drawingTypes, importDrawing} from './drawing-import.js?v=12';
-import {OriginalPlan} from './original-plan.js?v=12';
-import {loadOriginal, originalDataUrl, originalFromDataUrl, SOURCE_FILE_LIMIT, storeOriginal} from './source-storage.js?v=12';
+import {drawingTypes, importDrawing} from './drawing-import.js?v=14';
+import {OriginalPlan} from './original-plan.js?v=14';
+import {loadOriginal, originalDataUrl, originalFromDataUrl, SOURCE_FILE_LIMIT, storeOriginal} from './source-storage.js?v=14';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -45,13 +45,13 @@ const gridModes = ['coarse','fine','off'];
 const gridLabels = {coarse:'Hrubá mřížka',fine:'Jemná mřížka',off:'Mřížka vypnuta'};
 const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',a:'arrow',d:'door',o:'window',k:'dimension',t:'note',e:'erase'};
 const toolKeys = Object.fromEntries(Object.entries(shortcuts).map(([key,type])=>[type,key.toUpperCase()]));
-const snapTools = ['wall','room','line','polyline','arrow','dimension','gate','wicket','gateSpan','wicketSpan','barrier'];
+const snapTools = ['wall','room','line','polyline','arrow','dimension','gate','wicket','gateSpan','wicketSpan','doorSpan','windowSpan','barrier'];
 const past = [];
 const future = [];
 const labels = {
     select:'Výběr', hand:'Posun', wall:'Stěna', room:'Místnost', line:'Čára',
     door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek',arrow:'Směr',fixture:'Vybavení',erase:'Guma',polyline:'Křivka',
-    gate:'Brána',wicket:'Branka',barrier:'Závora',gateSpan:'Brána',wicketSpan:'Branka'
+    gate:'Brána',wicket:'Branka',barrier:'Závora',gateSpan:'Brána',wicketSpan:'Branka',doorSpan:'Dveře',windowSpan:'Okno'
 };
 const hints = {
     select:'Kliknutím vyberete prvek. Tažením z volného místa vyberete více prvků.', hand:'Přetáhněte výkres.',
@@ -204,7 +204,7 @@ function displayedShapes(shapes=plan.shapes) {
 
 function updateBackground() {
     const bg=plan.background, data=bg?.data;
-    byId('drawing').toggleAttribute('data-underlay',Boolean(data&&!bg.hidden));
+    byId('drawing').toggleAttribute('data-underlay',Boolean(bg?.source?.type==='cad'||data&&!bg.hidden));
     sourceView.hidden=!bg?.source;
     for (const button of sourceView.querySelectorAll('[data-source-mode]')) {
         button.setAttribute('aria-pressed',String(bg?.mode===button.dataset.sourceMode));
@@ -312,7 +312,8 @@ function snapPoint(raw, from, shift, kind = tool, excludedId) {
     const useSnap = snapActive();
     const magnetic = useSnap && snapTools.includes(kind)
         && findSnap(displayedShapes(),raw,14/camera.scale,{joinWalls:kind==='wall'||kind==='room',exclude:excludedId,dimension:kind==='dimension'});
-    let at = magnetic ? magnetic.at : useSnap ? {x:roundToGrid(raw.x),y:roundToGrid(raw.y)} : raw;
+    const round=useSnap&&kind!=='doorSpan'&&kind!=='windowSpan';
+    let at = magnetic ? magnetic.at : round ? {x:roundToGrid(raw.x),y:roundToGrid(raw.y)} : raw;
     if (kind==='room' && from && shift) {
         const corner = squareCorner(from,at);
         return {at:corner,type:distance(at,corner)<.01 ? magnetic?.type : undefined};
@@ -405,6 +406,10 @@ function drawGrid() {
 
 function renderUnderlay(target,theme,screen=null,output=null) {
     const bg=plan.background;
+    if (bg?.source?.type==='cad') {
+        originalPlan?.paintCad(target,bg,theme,screen);
+        return;
+    }
     if (!bg||bg.hidden) return;
     const image=backgroundImage?.image;
     target.save();
@@ -430,6 +435,9 @@ function provisionalShape(a, b, endLink) {
         return {id,kind:tool,a:{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y)},b:{x:Math.max(a.x,b.x),y:Math.max(a.y,b.y)},thickness:defaults.thickness,title:'Místnost'};
     }
     if (tool === 'wall') return {id,kind:tool,a,b,thickness:defaults.thickness};
+    if ((tool==='door'||tool==='window')&&plan.background?.source) {
+        return {id,kind:tool+'Span',a,b,side:1,hinge:1,...(tool==='door'&&fixedDoorLeaf?{fixedLeaf:true}:{})};
+    }
     if (['gate','wicket'].includes(tool)) {
         return distance(a,b)<200?null:{id,kind:tool==='gate'?'gateSpan':'wicketSpan',a,b,side:1,hinge:1};
     }
@@ -471,12 +479,14 @@ function redraw() {
     ctx.translate(camera.x, camera.y);
     ctx.scale(camera.scale, camera.scale);
     if (gridMode!=='off') drawGrid();
-    const theme=plan.background?.source&&!plan.background.hidden?'light':main.dataset.theme;
+    const bg=plan.background;
+    const theme=bg?.source&&!bg.hidden&&(bg.source.type!=='cad'||bg.mode==='original')?'light':main.dataset.theme;
     const first=worldAt({x:0,y:0}), last=worldAt({x:drawingWidth,y:drawingHeight});
     renderUnderlay(ctx,theme,{left:first.x,top:first.y,right:last.x,bottom:last.y,scale:camera.scale*pixelRatio});
     const shapes=displayedShapes(moving?syncDimensions(moving):plan.shapes);
+    const pointerTool=anchor&&bg?.source&&['door','window'].includes(tool)?tool+'Span':tool;
     const pointer = cursor && !drag && !['select','hand','erase'].includes(tool) && !isSpaceDown
-        && snapPoint(cursor.raw,anchor,cursor.shift);
+        && snapPoint(cursor.raw,anchor,cursor.shift,pointerTool);
     const opening = pointer && (['door','gate','wicket'].includes(tool)&&!anchor || tool==='window'&&windowStart)
         && openingAt(cursor.raw);
     const preview = pointer && (opening || (tool==='fixture'
@@ -594,8 +604,10 @@ function hitShape(raw) {
             if (projectOntoEdge(raw, {a,b}).distance < threshold) return shape;
         }
         if (['line','arrow','barrier'].includes(shape.kind) && projectOntoEdge(raw, shape).distance < threshold) return shape;
-        if (['gateSpan','wicketSpan'].includes(shape.kind) &&
-            (projectOntoEdge(raw,shape).distance<threshold||swingHit(raw,shape,freeGate(shape),threshold))) return shape;
+        if (isOpeningSpan(shape)) {
+            const opening=freeOpening(shape);
+            if (projectOntoEdge(raw,shape).distance<threshold||(isSwinging(opening)&&swingHit(raw,shape,opening,threshold))) return shape;
+        }
         if (shape.kind==='fixture') {
             const {w,h,cos,sin}=fixtureFrame(shape),dx=raw.x-shape.a.x,dy=raw.y-shape.a.y;
             if (Math.abs(dx*cos+dy*sin)<w/2 && Math.abs(-dx*sin+dy*cos)<h/2) return shape;
@@ -628,12 +640,15 @@ function drawClick(raw, shift) {
             const {start,...shape}=opening;
             if (addShape(shape)) setTool('select');
         }
-        else if (['door','window'].includes(tool)) notify('Vyberte volné místo na dostatečně dlouhé stěně.');
+        else if (['door','window'].includes(tool)&&(!plan.background?.source||windowStart)) {
+            notify('Vyberte volné místo na dostatečně dlouhé stěně.');
+        }
         else {
-            const {at}=snapPoint(raw,anchor,shift);
+            const kind=tool==='door'||tool==='window'?tool+'Span':tool;
+            const {at}=snapPoint(raw,anchor,shift,kind);
             if (!anchor) {
                 anchor=at;
-                notify('Zvolte druhý sloupek.');
+                notify(kind.endsWith('Span')?'Zvolte druhý okraj otvoru.':'Zvolte druhý sloupek.');
                 queueDraw();
             } else {
                 const span=provisionalShape(anchor,at);
@@ -682,7 +697,7 @@ function handlesFor(shape, shapes) {
             {kind:'openingEnd',at:point(edge.a,direction,shape.offset+shape.width/2)}];
     }
     if (shape.kind==='fixture') return [{kind:'size',at:shape.a}];
-    if (['line','arrow','barrier','gateSpan','wicketSpan'].includes(shape.kind)) return [{kind:'a',at:shape.a},{kind:'b',at:shape.b}];
+    if (['line','arrow','barrier'].includes(shape.kind)||isOpeningSpan(shape)) return [{kind:'a',at:shape.a},{kind:'b',at:shape.b}];
     return [];
 }
 
@@ -1095,9 +1110,10 @@ function renderProperties() {
             properties.append(name,action('Otočit o 90°',()=>patch('rotation',(editing.rotation+90)%360)),
                 field('Velikost (%)',editing.size*100,{min:30,max:400},value=>patch('size',value/100)));
         }
-        if (['gateSpan','wicketSpan'].includes(editing.kind)) {
+        if (editing.kind==='doorSpan') properties.append(doorStyles(Boolean(editing.fixedLeaf),value=>patch('fixedLeaf',value)));
+        if (isOpeningSpan(editing)&&isSwinging(freeOpening(editing))) {
             properties.append(action('Otočit na druhou stranu',()=>patch('side',-editing.side)));
-            if(editing.kind==='wicketSpan') properties.append(action('Přehodit pant vlevo / vpravo',()=>patch('hinge',-editing.hinge)));
+            if(editing.kind!=='gateSpan') properties.append(action('Přehodit pant vlevo / vpravo',()=>patch('hinge',-editing.hinge)));
         }
         for (const axis of ['x','y']) {
             properties.append(field(`${axis.toUpperCase()} (mm)`, Math.round(editing.a[axis]), {}, value => {
@@ -1114,7 +1130,7 @@ function renderProperties() {
             properties.append(field('Délka (mm)', Math.round(distance(editing.a, editing.b)), {min:1},
                 value => patch('b',point(editing.a, frame(editing.a, editing.b).direction, value))));
         }
-        if (editing.thickness) properties.append(field('Tloušťka (mm)', editing.thickness, {min:30,max:1200}, value => patch('thickness',value)));
+        if (editing.thickness) properties.append(field('Tloušťka (mm)', editing.thickness, {min:isOpeningSpan(editing)?.01:30,max:1200}, value => patch('thickness',value)));
         if (editing.kind === 'dimension') properties.append(field('Odsazení (mm)', editing.extension, {}, value => patch('extension',value)));
     }
     properties.append(action('Odstranit prvek', removeSelected, 'remove'));
@@ -1136,6 +1152,10 @@ function renderBackgroundProperties() {
     check.onchange=()=>edit({hidden:!check.checked});
     visibility.append('Zobrazit předlohu',check);
     properties.append(name);
+    if (bg.source?.type==='cad') {
+        if (bg.mode==='overlay') properties.append(field('Krytí (%)',Math.round(bg.opacity*100),{min:5,max:100},opacity=>edit({opacity:opacity/100})));
+        return;
+    }
     if (!bg.source) properties.append(visibility);
     properties.append(field('Šířka (mm)',bg.width,{min:1},width=>edit({width})));
     if (bg.mode!=='original') properties.append(field('Krytí (%)',Math.round(bg.opacity*100),{min:5,max:100},opacity=>edit({opacity:opacity/100})));
@@ -1226,15 +1246,15 @@ async function importBackground(file) {
     try {
         const result=await importDrawing(file,5000-plan.shapes.length,choosePdfPage);
         if (token!==backgroundIO || !result) { if (token===backgroundIO) notify(''); return; }
-        const {shapes,background,page,warnings,traced}=result;
+        const {shapes,background,page,warnings,traced,reference,openings}=result;
         if (!shapes.length && !background) throw Error('Soubor neobsahuje podporovanou 2D geometrii.');
         if (background) {
             const id=crypto.randomUUID();
             const extension=file.name.toLowerCase().split('.').pop();
             const mime=page?'application/pdf':`image/${extension==='jpg'?'jpeg':extension}`;
-            await storeOriginal(id,file.slice(0,file.size,mime));
+            await storeOriginal(id,reference||file.slice(0,file.size,mime));
             if (token!==backgroundIO) return;
-            background.source=page?{id,type:'pdf',page}:{id,type:'image'};
+            background.source=reference?{id,type:'cad'}:page?{id,type:'pdf',page}:{id,type:'image'};
             for (const shape of shapes) shape.sourceId=id;
         }
         const first=!plan.shapes.length;
@@ -1247,7 +1267,8 @@ async function importBackground(file) {
             setSelection([],false);
             fit();
             if (background) showProperties(false);
-            const summary=shapes.length?`${traced?'Rozpoznané':'Importované'} prvky: ${number.format(shapes.length)}.`:'Podklad bez rozpoznaných prvků.';
+            const parts=shapes.length?`${traced?'Rozpoznané':'Importované'} prvky: ${number.format(shapes.length)}.`:'Podklad bez rozpoznaných prvků.';
+            const summary=openings?`${parts} Dveře a okna: ${number.format(openings)}.`:parts;
             notify(warnings.length?`${summary} ${warnings.slice(0,5).join(', ')}.`:summary);
         }
     } catch (error) { if (token===backgroundIO) notify(`Výkres nelze otevřít. ${error.message}`.slice(0,300)); }
@@ -1260,6 +1281,10 @@ function setBackgroundLoading(loading) {
 }
 
 async function outputOriginal() {
+    if (plan.background?.source?.type==='cad') {
+        await originalPlan?.ready;
+        return null;
+    }
     if (plan.background?.hidden || !originalPlan) return null;
     renderBusy('output',true);
     try { return await originalPlan.output(); }
@@ -1298,7 +1323,8 @@ async function printDrawing(filled) {
     const picture=await outputOriginal();
     if (snapshot!==plan) return;
     const floor = document.querySelector('.floor-name').textContent.trim();
-    const visible={...plan,shapes:displayedShapes(),background:plan.background?.hidden?null:plan.background};
+    const visible={...plan,shapes:displayedShapes(),
+        background:plan.background?.hidden&&plan.background.source?.type!=='cad'?null:plan.background};
     if (!renderPrintSheet(printSheet,visible,floor,daylight.valueAsNumber/100,target=>renderUnderlay(target,undefined,null,picture),filled)) {
         notify('Výkres je prázdný.');
         return;

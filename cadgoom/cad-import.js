@@ -1,4 +1,4 @@
-import {addNote, addPath, ellipsePoints, mapPoint, newDrawing} from './import-geometry.js?v=12';
+import {addNote, addPath, curvePoints, ellipsePoints, mapPoint, newDrawing} from './import-geometry.js?v=14';
 import {runImportWorker} from './import-worker-client.js?v=12';
 
 const units={1:25.4,2:304.8,3:1609344,4:1,5:10,6:1000,7:1000000,8:.0000254,9:.0254,10:914.4,11:1e-7,12:1e-6,
@@ -41,13 +41,45 @@ function dxfText(value) {
         .replace(/\\P/g,' ').replace(/\\[a-z][^;]*;|[{}]/gi,'');
 }
 
+function splinePoints(entity, tolerance) {
+    const points=entity.controlPoints, knots=entity.knotValues;
+    const degree=entity.degreeOfSplineCurve;
+    if (!points?.length || !knots || degree<1 || degree>12 || points.length<=degree
+        || knots.length!==points.length+degree+1 || knots.some((k,i)=>!Number.isFinite(k)||(i>0&&k<knots[i-1]))) return null;
+    // PDF-to-CAD exports commonly encode each Bézier as its own clamped spline.
+    if (points.length===degree+1 && knots[0]===knots[degree] && knots[degree+1]===knots.at(-1)) {
+        const [start,...rest]=points;
+        const end=rest.at(-1);
+        const length=rest.reduce((sum,p,i)=>sum+Math.hypot(p.x-points[i].x,p.y-points[i].y),0);
+        if (length-Math.hypot(end.x-start.x,end.y-start.y)<tolerance) return [start,end];
+        return [start,...curvePoints(start,rest.slice(0,-1),end)];
+    }
+    // Evaluate the control polygon in each nonempty knot span (de Boor).
+    const output=[];
+    for (let span=degree;span<points.length;span++) {
+        if (knots[span]===knots[span+1]) continue;
+        for (let sample=output.length?1:0;sample<=8;sample++) {
+            const t=knots[span]+(knots[span+1]-knots[span])*sample/8;
+            const work=points.slice(span-degree,span+1);
+            for (let j=1;j<=degree;j++) for (let i=degree;i>=j;i--) {
+                const k=span-degree+i, range=knots[k+degree+1-j]-knots[k];
+                const mix=range?(t-knots[k])/range:0;
+                work[i]={x:work[i-1].x*(1-mix)+work[i].x*mix,y:work[i-1].y*(1-mix)+work[i].y*mix};
+            }
+            output.push(work[degree]);
+            if (output.length>=8192) return null;
+        }
+    }
+    return output;
+}
+
 export async function readCad(file,dwg) {
     const bytes=await file.arrayBuffer();
     const result=dwg?await runImportWorker(new URL('./dwg-import-worker.js?v=12',import.meta.url),
         {buffer:bytes},[bytes],'DWG'):{buffer:bytes};
     const input=decodeDxf(result.buffer);
     if (input.startsWith('AutoCAD Binary DXF')) throw Error('Binární DXF uložte jako textový DXF.');
-    const drawing=newDrawing(), doc=(await dxfParser()).parseSync(input);
+    const drawing=newDrawing(450000), doc=(await dxfParser()).parseSync(input);
     if (result.warning) drawing.warnings.add('neúplný převod DWG');
     const scale=units[doc.header?.$INSUNITS]||1;
     if (!units[doc.header?.$INSUNITS]) drawing.warnings.add('jednotky předpokládány v mm');
@@ -56,7 +88,10 @@ export async function readCad(file,dwg) {
         for (const entity of items||[]) {
             if (++visited>50000) { drawing.warnings.add('limit CAD entit'); return; }
             if (entity.inPaperSpace) continue;
-            const add=(points,closed)=>addPath(drawing,points.map(p=>mapPoint(matrix,p.x,p.y)),closed);
+            const color=entity.color??doc.tables?.layer?.layers?.[entity.layer]?.color;
+            const ink=Number.isInteger(color)&&color>=0&&color<=0xffffff&&color!==0xffffff
+                ? '#'+color.toString(16).padStart(6,'0'):null;
+            const add=(points,closed)=>addPath(drawing,points.map(p=>mapPoint(matrix,p.x,p.y)),closed,null,ink);
             const {type}=entity;
             if (['LINE','LWPOLYLINE','POLYLINE'].includes(type)) {
                 const vertices=entity.vertices||[];
@@ -66,6 +101,10 @@ export async function readCad(file,dwg) {
                 for (let i=0;i<vertices.length-(closed?0:1);i++) points.push(...bulgePoints(vertices[i],vertices[(i+1)%vertices.length]));
                 if (!closed) points.push(vertices.at(-1));
                 add(points,closed);
+            } else if (type==='SPLINE') {
+                const points=splinePoints(entity,.0005/scale);
+                if (points?.length>=2) add(points,Boolean(entity.closed||entity.periodic));
+                else drawing.warnings.add(type);
             } else if (['ARC','CIRCLE','ELLIPSE'].includes(type)) {
                 const axis=entity.majorAxisEndPoint;
                 const rx=axis?Math.hypot(axis.x,axis.y):entity.radius;
@@ -84,7 +123,7 @@ export async function readCad(file,dwg) {
                 const offset=entity.halign===1||entity.halign===4?0:text.length*height*.3*(entity.halign===2?-1:1);
                 const anchor=mapPoint(matrix,at.x+offset*Math.cos(angle),at.y+offset*Math.sin(angle));
                 const tilt=matrix.rotate(rotation);
-                addNote(drawing,text,anchor,height*Math.hypot(tilt.c,tilt.d),Math.atan2(tilt.b,tilt.a)*180/Math.PI);
+                addNote(drawing,text,anchor,height*Math.hypot(tilt.c,tilt.d),Math.atan2(tilt.b,tilt.a)*180/Math.PI,ink);
             } else if (type==='INSERT'||type==='DIMENSION') {
                 const name=type==='INSERT'?entity.name:entity.block;
                 const block=doc.blocks?.[name];

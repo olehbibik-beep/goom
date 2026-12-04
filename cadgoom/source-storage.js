@@ -50,7 +50,8 @@ export function originalFromDataUrl(data,type) {
     if (typeof data!=='string' || data.length>Math.ceil(SOURCE_FILE_LIMIT*4/3)+128) throw Error('Neplatná předloha.');
     const comma=data.indexOf(',');
     const header=data.slice(0,comma);
-    const pattern=type==='pdf'?/^data:application\/pdf;base64$/:/^data:image\/(?:png|jpeg|webp|bmp|gif);base64$/;
+    const pattern=type==='pdf'?/^data:application\/pdf;base64$/:type==='cad'
+        ? /^data:application\/vnd\.goom\.cad-reference\+json;base64$/:/^data:image\/(?:png|jpeg|webp|bmp|gif);base64$/;
     if (comma<0 || !pattern.test(header)) throw Error('Neplatný formát předlohy.');
     const binary=atob(data.slice(comma+1));
     if (binary.length>SOURCE_FILE_LIMIT) throw Error('Předloha je příliš velká.');

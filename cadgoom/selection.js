@@ -1,5 +1,5 @@
-import {fixtureFrame, frame, isOpening, isSwinging, noteFrame, point, polylineEdges} from './geometry.js?v=12';
-import {freeGate, openingEdge, swingLeaves, wallParts} from './construction.js?v=12';
+import {fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging, noteFrame, point, polylineEdges} from './geometry.js?v=14';
+import {freeOpening, openingEdge, swingLeaves, wallParts} from './construction.js?v=14';
 import {dimensionPoints} from './render.js?v=12';
 
 export function selectionRect(a,b) {
@@ -81,8 +81,9 @@ export function selectShapes(shapes,rect) {
             const a=point(edge.a,direction,shape.offset-shape.width/2);
             const b=point(edge.a,direction,shape.offset+shape.width/2);
             hit=lineIntersects(a,b,rect)||(isSwinging(shape)&&swingIntersects(edge,shape,rect));
-        } else if (['gateSpan','wicketSpan'].includes(shape.kind)) {
-            hit=lineIntersects(shape.a,shape.b,rect)||swingIntersects(shape,freeGate(shape),rect);
+        } else if (isOpeningSpan(shape)) {
+            const opening=freeOpening(shape);
+            hit=lineIntersects(shape.a,shape.b,rect)||(isSwinging(opening)&&swingIntersects(shape,opening,rect));
         } else if (['line','arrow','barrier'].includes(shape.kind)) hit=lineIntersects(shape.a,shape.b,rect);
         if (hit) ids.add(shape.id);
     }

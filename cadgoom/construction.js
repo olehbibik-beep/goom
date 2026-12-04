@@ -148,9 +148,9 @@ export function openingEdge(shapes, opening) {
     return host && wallEdges(host)[opening.edge];
 }
 
-export function freeGate(shape) {
+export function freeOpening(shape) {
     const width=distance(shape.a,shape.b);
-    return {...shape,kind:shape.kind==='gateSpan'?'gate':'wicket',width,offset:width/2};
+    return {...shape,kind:shape.kind.slice(0,-4),width,offset:width/2};
 }
 
 export function swingLeaves(edge,opening) {
