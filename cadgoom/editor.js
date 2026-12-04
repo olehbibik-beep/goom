@@ -1,13 +1,14 @@
 import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isSwinging,
-    MAX_COORDINATE, nearestWall, point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=9';
-import {freeGate, openingEdge, swingHit} from './construction.js?v=9';
-import {drawDaylight} from './daylight.js?v=9';
-import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=9';
-import {selectionRect, selectShapes} from './selection.js?v=9';
-import {findSnap} from './snap.js?v=10';
-import {renderPrintSheet} from './print.js?v=9';
-import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=9';
-import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=9';
+    MAX_COORDINATE, nearestWall, noteFrame, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=11';
+import {freeGate, openingEdge, swingHit} from './construction.js?v=11';
+import {drawDaylight} from './daylight.js?v=11';
+import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=11';
+import {selectionRect, selectShapes} from './selection.js?v=11';
+import {findSnap} from './snap.js?v=11';
+import {renderPrintSheet} from './print.js?v=11';
+import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=11';
+import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=11';
+import {drawingTypes, importDrawing} from './drawing-import.js?v=11';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -24,6 +25,8 @@ const zoomLevel = byId('zoom-level');
 const zoomCustom = document.createElement('option');
 const printSheet = byId('print-sheet');
 const printDialog = byId('print-dialog');
+const pdfPageDialog = byId('pdf-page-dialog');
+const drawingFile = byId('background-file');
 const storeKey = 'goom-cadgoom-draft-v1';
 const themeKey = 'goom-cadgoom-theme';
 const wallFillKey = 'goom-cadgoom-wall-fill';
@@ -37,12 +40,12 @@ const gridModes = ['coarse','fine','off'];
 const gridLabels = {coarse:'Hrubá mřížka',fine:'Jemná mřížka',off:'Mřížka vypnuta'};
 const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',a:'arrow',d:'door',o:'window',k:'dimension',t:'note',e:'erase'};
 const toolKeys = Object.fromEntries(Object.entries(shortcuts).map(([key,type])=>[type,key.toUpperCase()]));
-const snapTools = ['wall','room','line','arrow','dimension','gate','wicket','gateSpan','wicketSpan','barrier'];
+const snapTools = ['wall','room','line','polyline','arrow','dimension','gate','wicket','gateSpan','wicketSpan','barrier'];
 const past = [];
 const future = [];
 const labels = {
     select:'Výběr', hand:'Posun', wall:'Stěna', room:'Místnost', line:'Čára',
-    door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek',arrow:'Směr',fixture:'Vybavení',erase:'Guma',
+    door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek',arrow:'Směr',fixture:'Vybavení',erase:'Guma',polyline:'Křivka',
     gate:'Brána',wicket:'Branka',barrier:'Závora',gateSpan:'Brána',wicketSpan:'Branka'
 };
 const hints = {
@@ -167,7 +170,7 @@ function notify(text) {
 
 function updateBackground() {
     const data = plan.background?.data;
-    byId('drawing').toggleAttribute('data-underlay',Boolean(data));
+    byId('drawing').toggleAttribute('data-underlay',Boolean(data&&!plan.background.hidden));
     if (backgroundImage?.source === data) return;
     if (!data) {
         backgroundImage = undefined;
@@ -340,22 +343,25 @@ function drawGrid() {
         }
         ctx.stroke();
     }
-    ctx.fillStyle = main.dataset.theme==='blueprint' ? '#85a9ca65' : dark ? '#141417' : '#c9d8d5';
-    const radius = pixel * (dark ? 1.7 : .75);
+    ctx.strokeStyle = dark?'#969da469':'#737c8452';
+    ctx.lineWidth = .85*pixel;
+    const radius = 1.55*pixel;
     ctx.beginPath();
     for (let x = Math.floor(origin.x / step) * step; x <= limit.x; x += step) {
         for (let y = Math.floor(origin.y / step) * step; y <= limit.y; y += step) {
-            ctx.moveTo(x+radius,y);
-            ctx.arc(x,y,radius,0,Math.PI*2);
+            ctx.moveTo(x-radius,y-radius);
+            ctx.lineTo(x+radius,y+radius);
+            ctx.moveTo(x-radius,y+radius);
+            ctx.lineTo(x+radius,y-radius);
         }
     }
-    ctx.fill();
+    ctx.stroke();
 }
 
 function renderUnderlay(target, theme) {
     const bg = plan.background;
     const image = backgroundImage?.image;
-    if (!bg || !image?.complete || !image.naturalWidth) return;
+    if (!bg || bg.hidden || !image?.complete || !image.naturalWidth) return;
     target.save();
     target.globalAlpha = bg.opacity;
     if (theme === 'dark') target.filter = 'invert(1) hue-rotate(180deg)';
@@ -523,8 +529,12 @@ function hitShape(raw) {
             if ((projected.distance < threshold + wall.thickness / 2 && Math.abs(projected.offset - shape.offset) < shape.width / 2)
                 || (isSwinging(shape)&&swingHit(raw,edge,shape,threshold))) return shape;
         }
-        if (shape.kind === 'note' && Math.abs(shape.a.x - raw.x) < shape.text.length * 69
-            && Math.abs(shape.a.y - raw.y) < Math.max(threshold, 135)) return shape;
+        if (shape.kind==='note') {
+            const {angle,width,height}=noteFrame(shape),dx=raw.x-shape.a.x,dy=raw.y-shape.a.y;
+            const cos=Math.cos(angle),sin=Math.sin(angle);
+            if (Math.abs(dx*cos+dy*sin)<width/2+threshold/2 && Math.abs(dy*cos-dx*sin)<height/2+threshold/2) return shape;
+        }
+        if (shape.kind==='polyline' && polylineEdges(shape).some(edge=>projectOntoEdge(raw,edge).distance<threshold)) return shape;
         if (shape.kind === 'dimension') {
             const [a, b] = dimensionPoints(shape);
             if (projectOntoEdge(raw, {a,b}).distance < threshold) return shape;
@@ -611,13 +621,14 @@ function handlesFor(shape, shapes) {
     if (shape.kind==='wall') return [{kind:'a',at:shape.a},{kind:'b',at:shape.b},{kind:'thickness',at:center(shape)}];
     if (shape.kind==='room') return [{kind:'a',at:shape.a},{kind:'b',at:shape.b},
         ...wallEdges(shape).map(edge=>({kind:'thickness',at:center(edge)}))];
+    if (shape.kind==='polyline') return [{kind:'a',at:shape.a},...shape.vertices.map((at,index)=>({kind:`vertex:${index}`,at}))];
     if (shape.kind==='window') {
         const edge=openingEdge(shapes,shape), direction=frame(edge.a,edge.b).direction;
         return [{kind:'openingStart',at:point(edge.a,direction,shape.offset-shape.width/2)},
             {kind:'openingEnd',at:point(edge.a,direction,shape.offset+shape.width/2)}];
     }
     if (shape.kind==='fixture') return [{kind:'size',at:shape.a}];
-    if (['barrier','gateSpan','wicketSpan'].includes(shape.kind)) return [{kind:'a',at:shape.a},{kind:'b',at:shape.b}];
+    if (['line','arrow','barrier','gateSpan','wicketSpan'].includes(shape.kind)) return [{kind:'a',at:shape.a},{kind:'b',at:shape.b}];
     return [];
 }
 
@@ -698,7 +709,8 @@ function scaleFixture(shape, increase, fine) {
 
 function translateShape(shape, dx, dy) {
     const position = p => ({x:p.x + dx,y:p.y + dy});
-    return {...shape,a:position(shape.a),...(shape.b ? {b:position(shape.b)} : {})};
+    return {...shape,a:position(shape.a),...(shape.b ? {b:position(shape.b)} : {}),
+        ...(shape.kind==='polyline'?{vertices:shape.vertices.map(position)}:{})};
 }
 function movement(raw,initial) {
     const dx=raw.x-initial.x,dy=raw.y-initial.y;
@@ -720,6 +732,13 @@ function updateGroupMoving(raw) {
 
 function updateMoving(raw, initial, shift) {
     const shape = drag.shape;
+    if (drag.handle?.startsWith('vertex:')) {
+        const index=Number(drag.handle.slice(7));
+        const target=snapPoint(raw,null,false,shape.kind,shape.id);
+        drag.snap=target;
+        moving=shapesAfterDrag({...shape,vertices:shape.vertices.map((vertex,i)=>i===index?target.at:vertex)});
+        return;
+    }
     if (drag.handle==='a'||drag.handle==='b') {
         const key=drag.handle;
         const target=snapPoint(raw,null,false,shape.kind,shape.id);
@@ -1012,6 +1031,10 @@ function renderProperties() {
             const key = editing.kind === 'note' ? 'text' : 'title';
             properties.append(field('Text', editing[key], {type:'text'}, value => patch(key,value.trim())));
         }
+        if (editing.kind==='note'&&editing.height) {
+            properties.append(field('Výška textu (mm)',editing.height,{min:1,max:100000},value=>patch('height',value)),
+                field('Otočení (°)',editing.angle||0,{min:-360,max:360},value=>patch('angle',value)));
+        }
         if (editing.kind==='fixture') {
             const name=document.createElement('p');
             name.textContent=FIXTURES[editing.symbol].name;
@@ -1051,7 +1074,14 @@ function renderBackgroundProperties() {
     const name = document.createElement('output');
     name.textContent = bg.name;
     const edit = changes => commit({...plan,background:{...bg,...changes}});
-    properties.append(name, field('Šířka (mm)', bg.width, {min:100}, width => edit({width})),
+    const visibility=document.createElement('label');
+    const check=document.createElement('input');
+    visibility.className='setting';
+    check.type='checkbox';
+    check.checked=!bg.hidden;
+    check.onchange=()=>edit({hidden:!check.checked});
+    visibility.append('Zobrazit předlohu',check);
+    properties.append(name, visibility, field('Šířka (mm)', bg.width, {min:100}, width => edit({width})),
         field('Krytí (%)', Math.round(bg.opacity * 100), {min:5,max:100}, opacity => edit({opacity:opacity / 100})));
     for (const axis of ['x','y']) {
         properties.append(field(`${axis.toUpperCase()} (mm)`, bg.a[axis], {}, value => edit({a:{...bg.a,[axis]:value}})));
@@ -1100,54 +1130,42 @@ async function openProject(file) {
     } catch { notify('Soubor se nepodařilo otevřít. Vyberte platný výkres .cadgoom.'); }
 }
 
-async function readUnderlay(file) {
-    if (file.size > 24 * 1024 * 1024) throw Error();
-    const raster = document.createElement('canvas');
-    if (file.name.toLowerCase().endsWith('.pdf')) {
-        const base = new URL('../pzts/vendor/pdfjs/legacy/build/', location.href);
-        const pdf = await import(new URL('pdf.min.js', base));
-        pdf.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.js',base).href;
-        const documentTask = pdf.getDocument({data:await file.arrayBuffer()});
-        try {
-            const document = await documentTask.promise;
-            const page = await document.getPage(1);
-            const original = page.getViewport({scale:1});
-            const viewport = page.getViewport({scale:2400 / Math.max(original.width, original.height)});
-            raster.width = Math.ceil(viewport.width);
-            raster.height = Math.ceil(viewport.height);
-            await page.render({canvasContext:raster.getContext('2d'),viewport}).promise;
-        } finally { await documentTask.destroy(); }
-    } else {
-        if (!/\.(?:png|jpe?g|webp)$/i.test(file.name)) throw Error();
-        const source = await createImageBitmap(file);
-        try {
-            const scale = Math.min(1, 2400 / Math.max(source.width, source.height));
-            raster.width = Math.max(1, Math.round(source.width * scale));
-            raster.height = Math.max(1, Math.round(source.height * scale));
-            const target = raster.getContext('2d');
-            target.fillStyle = '#ffffff';
-            target.fillRect(0,0,raster.width,raster.height);
-            target.drawImage(source,0,0,raster.width,raster.height);
-        } finally { source.close(); }
-    }
-    return {data:raster.toDataURL('image/jpeg', 0.88),ratio:raster.width / raster.height};
+function choosePdfPage(count) {
+    const input=byId('pdf-page-number');
+    input.max=count;
+    input.value=1;
+    byId('pdf-page-count').textContent=`z ${count}`;
+    pdfPageDialog.returnValue='';
+    return new Promise(resolve=>{
+        pdfPageDialog.addEventListener('close',()=>resolve(pdfPageDialog.returnValue==='import'?input.valueAsNumber:null),{once:true});
+        pdfPageDialog.showModal();
+    });
 }
 
 async function importBackground(file) {
     if (!file) return;
     const token = ++backgroundIO;
     setBackgroundLoading(true);
-    notify('Načítám podklad…');
+    notify('Importuji výkres…');
     try {
-        const image = await readUnderlay(file);
-        if (token !== backgroundIO) return;
-        const background = {...image,name:file.name,a:{x:0,y:0},width:10000,opacity:0.65};
-        if (commit({...plan,background})) {
+        const result=await importDrawing(file,5000-plan.shapes.length,choosePdfPage);
+        if (token!==backgroundIO || !result) { if (token===backgroundIO) notify(''); return; }
+        const {shapes,background,warnings,traced}=result;
+        if (!shapes.length && !background) throw Error('Soubor neobsahuje podporovanou 2D geometrii.');
+        const first=!plan.shapes.length;
+        if (commit({...plan,shapes:[...plan.shapes,...shapes],background:background||plan.background})) {
+            if (first) {
+                const bounds=drawingBounds(shapes,background);
+                if (Math.max(bounds.right-bounds.left,bounds.bottom-bounds.top)<1800) byId('grid-step').value='5';
+            }
+            setTool('select');
+            setSelection([],false);
             fit();
-            showProperties(true);
-            notify('Podklad byl přidán. Jeho skutečnou šířku nastavte ve vlastnostech.');
+            if (background) showProperties(true);
+            const summary=shapes.length?`${traced?'Rozpoznané':'Importované'} prvky: ${number.format(shapes.length)}.`:'Podklad bez rozpoznaných prvků.';
+            notify(warnings.length?`${summary} ${warnings.slice(0,5).join(', ')}.`:summary);
         }
-    } catch { if (token === backgroundIO) notify('Podklad nelze otevřít. Použijte PDF, PNG, JPG nebo WebP do 24 MB.'); }
+    } catch (error) { if (token===backgroundIO) notify(`Výkres nelze otevřít. ${error.message}`.slice(0,300)); }
     finally { if (token === backgroundIO) setBackgroundLoading(false); }
 }
 
@@ -1169,12 +1187,15 @@ function exportDrawing(format) {
     try {
         if (includeBackground) renderUnderlay(target);
         drawPlan(target,plan.shapes,{outlineOnly:format==='dxf'});
-        download(format === 'dxf' ? target.toDXF() : target.toSVG(), format, format === 'svg' ? 'image/svg+xml' : 'application/dxf');
+        const contents=format==='dxf'?target.toDXF():target.toSVG()
+            .replace(`width="${width}" height="${height}"`,`width="${width}mm" height="${height}mm"`);
+        download(contents,format,format==='svg'?'image/svg+xml':'application/dxf');
         notify(`Výkres byl exportován do ${format.toUpperCase()}.`);
     } catch { notify('Výkres se nepodařilo exportovat.'); }
 }
 
-function printDrawing(filled) {
+async function printDrawing(filled) {
+    try { await document.querySelector('.workspace-whale').decode(); } catch { /* Printing still works if the logo is unavailable. */ }
     const floor = document.querySelector('.floor-name').textContent.trim();
     if (!renderPrintSheet(printSheet,plan,floor,daylight.valueAsNumber/100,renderUnderlay,filled)) {
         notify('Výkres je prázdný.');
@@ -1307,9 +1328,10 @@ byId('project-file').onchange = event => {
     void openProject(event.target.files[0]);
     event.target.value = '';
 };
-menuAction('import-background', () => byId('background-file').click());
-byId('choose-background').onclick = () => byId('background-file').click();
-byId('background-file').onchange = event => {
+drawingFile.accept=drawingTypes;
+menuAction('import-background', () => drawingFile.click());
+byId('choose-background').onclick = () => drawingFile.click();
+drawingFile.onchange = event => {
     void importBackground(event.target.files[0]);
     event.target.value = '';
 };
@@ -1375,7 +1397,7 @@ for (const dialog of [projectMenu,fixturesDialog,printDialog,byId('export-dialog
     });
 }
 window.addEventListener('keydown', event => {
-    if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open || printDialog.open) return;
+    if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open || printDialog.open || pdfPageDialog.open) return;
     const key = event.key.toLowerCase();
     if (key==='shift') updateShift(true);
     if (key==='escape') {

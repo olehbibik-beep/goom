@@ -1,4 +1,4 @@
-import {clamp, cross, distance, dot, frame, isOpening, point, vector, wallEdges, wallGaps} from './geometry.js?v=9';
+import {clamp, cross, distance, dot, frame, isOpening, point, vector, wallEdges, wallGaps} from './geometry.js?v=11';
 
 const geometry = new WeakMap();
 const solidGeometry = new WeakMap();

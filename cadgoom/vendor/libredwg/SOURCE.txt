@@ -1,0 +1,9 @@
+LibreDWG WebAssembly, @mlightcad/libredwg-web 0.9.3
+GPL-3.0-or-later. See COPYING.
+
+Exact corresponding source and build instructions (tag v0.9.3):
+https://github.com/mlightcad/libredwg-web/tree/c8d0bc8f4c0dfac6fcde9f8347867ed1c35ffad0
+https://github.com/mlightcad/libredwg-web/archive/c8d0bc8f4c0dfac6fcde9f8347867ed1c35ffad0.tar.gz
+
+See bindings/javascript/README.md and bindings/javascript/script/build-wasm.mjs.
+The CADGOOM DWG worker source is ../../dwg-import-worker.js.

@@ -1,4 +1,4 @@
-import {cross, point, segmentCrossings, vector} from './geometry.js?v=9';
+import {cross, point, segmentCrossings, vector} from './geometry.js?v=11';
 
 const envelopes = new WeakMap();
 const precision = .01;

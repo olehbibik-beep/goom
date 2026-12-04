@@ -1,6 +1,6 @@
-import {distance, frame, isOpening, point, projectOntoEdge, vector} from './geometry.js?v=9';
-import {openingEdge, wallOutline, wallParts} from './construction.js?v=9';
-import {dimensionPoints} from './render.js?v=9';
+import {distance, frame, isOpening, point, polylineEdges, projectOntoEdge, vector} from './geometry.js?v=11';
+import {openingEdge, wallOutline, wallParts} from './construction.js?v=11';
+import {dimensionPoints} from './render.js?v=11';
 
 const edgesCache = new WeakMap();
 const lineKinds = ['line','arrow','barrier','gateSpan','wicketSpan'];
@@ -12,6 +12,7 @@ function planEdges(shapes) {
     const walls = parts.map(part=>({a:part.a,b:part.b,half:part.half,id:part.wall.shape.id,source:{part}}));
     const lines = shapes.flatMap(shape => {
         if (lineKinds.includes(shape.kind)) return [{...shape,source:{shape}}];
+        if (shape.kind==='polyline') return polylineEdges(shape).map((edge,vertex)=>({...edge,id:shape.id,source:{shape,edge,vertex}}));
         if (shape.kind !== 'dimension') return [];
         const [a,b] = dimensionPoints(shape);
         return [{a,b,id:shape.id},{a:shape.a,b:a,id:shape.id},{a:shape.b,b,id:shape.id}];

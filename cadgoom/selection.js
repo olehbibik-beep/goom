@@ -1,6 +1,6 @@
-import {fixtureFrame, frame, isOpening, isSwinging, point} from './geometry.js?v=9';
-import {freeGate, openingEdge, swingLeaves, wallParts} from './construction.js?v=9';
-import {dimensionPoints} from './render.js?v=9';
+import {fixtureFrame, frame, isOpening, isSwinging, noteFrame, point, polylineEdges} from './geometry.js?v=11';
+import {freeGate, openingEdge, swingLeaves, wallParts} from './construction.js?v=11';
+import {dimensionPoints} from './render.js?v=11';
 
 export function selectionRect(a,b) {
     return {left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),top:Math.min(a.y,b.y),bottom:Math.max(a.y,b.y)};
@@ -65,7 +65,12 @@ export function selectShapes(shapes,rect) {
             const corners=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]
                 .map(([x,y])=>({x:shape.a.x+x*cos-y*sin,y:shape.a.y+x*sin+y*cos}));
             hit=polygonIntersects(corners,rect);
-        } else if (shape.kind==='note') hit=textIntersects(shape.a,shape.text,rect);
+        } else if (shape.kind==='note') {
+            const {width,height,angle}=noteFrame(shape),cos=Math.cos(angle),sin=Math.sin(angle);
+            const points=[[-width,-height],[width,-height],[width,height],[-width,height]]
+                .map(([x,y])=>({x:shape.a.x+(x*cos-y*sin)/2,y:shape.a.y+(x*sin+y*cos)/2}));
+            hit=polygonIntersects(points,rect);
+        } else if (shape.kind==='polyline') hit=polylineEdges(shape).some(edge=>lineIntersects(edge.a,edge.b,rect));
         else if (shape.kind==='dimension') {
             const [a,b]=dimensionPoints(shape);
             hit=lineIntersects(a,b,rect)||lineIntersects(shape.a,a,rect)||lineIntersects(shape.b,b,rect);

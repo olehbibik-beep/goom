@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
-    <link rel="stylesheet" href="editor.css?v=10">
+    <link rel="stylesheet" href="editor.css?v=11">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -99,12 +99,12 @@
             </section>
             <section>
                 <h2>Výkres</h2>
-                <label class="setting">Krok mřížky <select id="grid-step"><option value="50">50 mm</option><option value="100" selected>100 mm</option><option value="250">250 mm</option><option value="500">500 mm</option></select></label>
+                <label class="setting">Krok mřížky <select id="grid-step"><option value="1">1 mm</option><option value="5">5 mm</option><option value="10">10 mm</option><option value="50">50 mm</option><option value="100" selected>100 mm</option><option value="250">250 mm</option><option value="500">500 mm</option></select></label>
             </section>
             <section>
                 <h2>Podklad</h2>
                 <div id="background-properties"></div>
-                <button type="button" id="choose-background">Přidat PDF nebo obrázek</button>
+                <button type="button" id="choose-background">Import výkresu</button>
             </section>
         </aside>
     </main>
@@ -125,20 +125,27 @@
         <strong class="floor-name">1NP</strong>
     </footer>
     <input type="file" id="project-file" accept=".cadgoom,application/json" hidden>
-    <input type="file" id="background-file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden>
+    <input type="file" id="background-file" accept=".pdf,.dwg,.dxf,.svg,.png,.jpg,.jpeg,.webp,.bmp,.gif" hidden>
     <dialog id="project-menu" aria-label="Nabídka projektu">
         <div class="main-menu-layout">
             <a class="main-menu-brand" href="../" title="GooM.cz" aria-label="GooM.cz"><strong>GooM</strong><img src="Logosite.png?v=1" alt=""></a>
             <div class="main-menu-actions">
                 <button type="button" id="new-project" data-menu-icon="newFile" autofocus>Nový projekt</button>
                 <button type="button" id="open-project" data-menu-icon="folder">Otevřít projekt (.CADGOOM)</button>
-                <button type="button" id="import-background" data-menu-icon="image">PDF / obrázek</button>
+                <button type="button" id="import-background" data-menu-icon="image" title="PDF, DWG, DXF, SVG nebo obrázek">Import výkresu</button>
                 <button type="button" id="load-example" data-menu-icon="room">Ukázkový půdorys</button>
                 <button type="button" id="save-project" data-menu-icon="save">Uložit</button>
                 <button type="button" id="open-export" data-menu-icon="exportFile">Export</button>
                 <button type="button" id="print-plan" data-menu-icon="print">Tisk</button>
             </div>
         </div>
+    </dialog>
+    <dialog id="pdf-page-dialog" aria-labelledby="pdf-page-title">
+        <h2 id="pdf-page-title">Import stránky PDF</h2>
+        <form method="dialog" class="pdf-page-form">
+            <label>Stránka <input id="pdf-page-number" type="number" min="1" step="1" required> <span id="pdf-page-count"></span></label>
+            <div><button value="cancel" formnovalidate>Zrušit</button><button value="import">Importovat</button></div>
+        </form>
     </dialog>
     <dialog id="print-dialog" aria-labelledby="print-title">
         <h2 id="print-title">Tisk výkresu</h2>
@@ -164,6 +171,6 @@
     <article id="print-sheet"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=10"></script>
+    <script type="module" src="editor.js?v=11"></script>
 </body>
 </html>

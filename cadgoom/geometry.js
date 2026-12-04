@@ -34,6 +34,16 @@ export const point = (a, direction, amount) => ({x: a.x + direction.x * amount, 
 export const dot = (a,b) => a.x*b.x+a.y*b.y;
 export const cross = (a,b) => a.x*b.y-a.y*b.x;
 
+export function polylineEdges(shape) {
+    const points=[shape.a,...shape.vertices];
+    return points.slice(0,shape.closed?points.length:-1).map((a,i)=>({a,b:points[(i+1)%points.length]}));
+}
+
+export function noteFrame(shape) {
+    const height=shape.height||230;
+    return {height,width:shape.text.length*height*.6,angle:(shape.angle||0)*Math.PI/180};
+}
+
 export function wallEdges(shape) {
     if (shape.kind === 'wall') return [{a: shape.a, b: shape.b}];
     if (shape.kind !== 'room') return [];
@@ -124,6 +134,7 @@ const title = value => typeof value === 'string' && value.length <= 120;
 const dimensionLink = link => link && typeof link.host==='string' && link.host.length>0
     && Number.isFinite(link.t) && Math.abs(link.t)<=2 && (link.side==null || (Number.isFinite(link.side)&&Math.abs(link.side)<=2))
     && (link.edge==null || (Number.isInteger(link.edge)&&link.edge>=0&&link.edge<4))
+    && (link.vertex==null || (Number.isInteger(link.vertex)&&link.vertex>=0&&link.vertex<=1024))
     && (link.cap==null || ['a','b'].includes(link.cap));
 const validBackground = value => typeof value.name === 'string' && validPoint(value.a)
     && Number.isFinite(value.width) && value.width >= 100 && value.width <= MAX_COORDINATE
@@ -151,6 +162,10 @@ export function validatePlan(plan) {
                     || !thickness(shape.thickness) || !title(shape.title)) return false;
                 break;
             case 'line': if (!segment(shape)) return false; break;
+            case 'polyline':
+                if (!validPoint(shape.a)||!Array.isArray(shape.vertices)||shape.vertices.length<1||shape.vertices.length>1024
+                    || !shape.vertices.every(validPoint)||typeof shape.closed!=='boolean') return false;
+                break;
             case 'barrier': if (!segment(shape)) return false; break;
             case 'gateSpan': case 'wicketSpan':
                 if (!segment(shape) || ![1,-1].includes(shape.side) || ![1,-1].includes(shape.hinge)) return false;
@@ -175,7 +190,11 @@ export function validatePlan(plan) {
                     || (shape.hinge != null && ![1,-1].includes(shape.hinge))
                     || (shape.fixedLeaf!=null && (shape.kind!=='door' || typeof shape.fixedLeaf!=='boolean'))) return false;
                 break;
-            case 'note': if (!validPoint(shape.a) || !title(shape.text) || !shape.text.trim()) return false; break;
+            case 'note':
+                if (!validPoint(shape.a)||!title(shape.text)||!shape.text.trim()
+                    || (shape.height!=null && (!Number.isFinite(shape.height)||shape.height<1||shape.height>100000))
+                    || (shape.angle!=null && (!Number.isFinite(shape.angle)||Math.abs(shape.angle)>360))) return false;
+                break;
             default: return false;
         }
     }

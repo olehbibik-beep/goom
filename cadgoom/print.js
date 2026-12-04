@@ -1,5 +1,5 @@
-import {drawDaylight} from './daylight.js?v=9';
-import {drawPlan, drawingBounds, roomArea} from './render.js?v=9';
+import {drawDaylight} from './daylight.js?v=11';
+import {drawPlan, drawingBounds, roomArea} from './render.js?v=11';
 
 const areaFormat = new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:2});
 
@@ -52,7 +52,9 @@ export function renderPrintSheet(sheet,plan,floor,amount,drawUnderlay,wallFill) 
     target.translate(-bounds.left,-bounds.top);
     drawUnderlay(target);
     drawDaylight(target,plan.shapes,amount,'mono');
-    drawPlan(target,plan.shapes,{theme:'mono',outlineOnly:!wallFill,colorLandscape:true});
+    const lineWidth=Math.min(12,Math.max(.15,Math.max(target.canvas.width,target.canvas.height)*.002));
+    drawPlan(target,plan.shapes,{theme:'mono',outlineOnly:!wallFill,colorLandscape:true,lineWidth});
+    printWatermark(target);
     const title = document.createElement('h1');
     title.textContent = `${plan.name} · ${floor}`;
     const rooms = plan.shapes.filter(shape=>shape.kind==='room' && shape.title.trim());
@@ -62,4 +64,24 @@ export function renderPrintSheet(sheet,plan,floor,amount,drawUnderlay,wallFill) 
     sheet.insertAdjacentHTML('beforeend',target.toSVG());
     if (rooms.length) sheet.append(roomLegend(rooms,floor));
     return true;
+}
+
+function printWatermark(target) {
+    const logo=document.querySelector('.workspace-whale');
+    if (!logo?.naturalWidth) return;
+    const canvas=document.createElement('canvas');
+    canvas.width=160;
+    canvas.height=Math.max(1,Math.round(canvas.width*logo.naturalHeight/logo.naturalWidth));
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#172033';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.globalCompositeOperation='destination-in';
+    ctx.drawImage(logo,0,0,canvas.width,canvas.height);
+    const {width,height}=target.canvas, short=Math.min(width,height);
+    const margin=short*.024, w=short*.075, h=w*canvas.height/canvas.width;
+    target.save();
+    target.setTransform(1,0,0,1,0,0);
+    target.globalAlpha=.14;
+    target.drawImage(canvas,width-margin-w,height-margin-h,w,h);
+    target.restore();
 }

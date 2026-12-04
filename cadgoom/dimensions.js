@@ -1,14 +1,14 @@
-import {clamp, distance, dot, frame, isOpening, MAX_COORDINATE, point, projectOntoEdge, vector, wallEdges} from './geometry.js?v=9';
-import {wallParts} from './construction.js?v=9';
+import {clamp, distance, dot, frame, isOpening, MAX_COORDINATE, point, polylineEdges, projectOntoEdge, vector, wallEdges} from './geometry.js?v=11';
+import {wallParts} from './construction.js?v=11';
 
 export function dimensionLink(snap) {
     const source=snap?.source;
     if (!source) return null;
     if (source.link) return source.link;
     if (!source.part) {
-        const {shape}=source;
-        const {length,offset}=projectOntoEdge(snap.at,shape);
-        return {host:shape.id,t:offset/length};
+        const {shape,edge=shape,vertex}=source;
+        const {length,offset}=projectOntoEdge(snap.at,edge);
+        return {host:shape.id,t:offset/length,...(vertex!=null?{vertex}:{})};
     }
     const {part}=source, {wall}=part;
     const local=vector(wall.a,snap.at);
@@ -25,6 +25,10 @@ function linkedPoint(shapes,byId,link) {
     const host=byId.get(link.host);
     if (!host || host.kind==='dimension') return null;
     if (host.kind==='fixture') return host.a;
+    if (host.kind==='polyline' && link.vertex!=null) {
+        const edge=polylineEdges(host)[link.vertex];
+        return edge?point(edge.a,vector(edge.a,edge.b),link.t):null;
+    }
     if (link.edge!=null) {
         const edge=wallEdges(host)[link.edge];
         if (!edge) return null;

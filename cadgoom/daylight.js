@@ -1,6 +1,6 @@
-import {dot, frame, point} from './geometry.js?v=9';
-import {interval, openingEdge, wallParts} from './construction.js?v=9';
-import {containsPoint, enclosedFaces} from './enclosure.js?v=9';
+import {dot, frame, point} from './geometry.js?v=11';
+import {interval, openingEdge, wallParts} from './construction.js?v=11';
+import {containsPoint, enclosedFaces} from './enclosure.js?v=11';
 
 function depthAt(parts,mid,normal,side) {
     const distance=5000;

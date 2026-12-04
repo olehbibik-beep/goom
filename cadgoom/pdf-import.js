@@ -1,0 +1,91 @@
+import {addNote, addPath, curvePoints, mapPoint, newDrawing} from './import-geometry.js?v=11';
+
+const pdfBase=new URL('../pzts/vendor/pdfjs/legacy/build/',import.meta.url);
+
+// PDF.js 6.2.108 sends its packed PDF drawing commands as float arrays.
+function readPath(code,matrix,emit) {
+    let points=[], start, at;
+    function finish(closed=false) {
+        if (points.length>1) emit(points,closed);
+        points=[];
+    }
+    let i=0;
+    const next=()=>mapPoint(matrix,code[i++],code[i++]);
+    while (i<code.length) {
+        const command=code[i++];
+        if (command===0) {
+            finish();
+            start=at=next();points.push(at);
+        } else if (command===1) {
+            at=next();points.push(at);
+        } else if (command===2||command===3) {
+            const controls=[next()];
+            if (command===2) controls.push(next());
+            const end=next();
+            if (at) points.push(...curvePoints(at,controls,end));
+            at=end;
+        } else if (command===4) {
+            finish(true);at=start;
+        } else break;
+    }
+    finish();
+}
+
+function pageDrawing(view,operators,text,OPS) {
+    const drawing=newDrawing(), matrix=new DOMMatrix(view.transform);
+    const stack=[];
+    let current=matrix;
+    for (const [i,op] of operators.fnArray.entries()) {
+        const args=operators.argsArray[i];
+        if (op===OPS.save || op===OPS.paintFormXObjectBegin || op===OPS.beginGroup) {
+            stack.push(current);
+            const local=op===OPS.paintFormXObjectBegin?args?.[0]:op===OPS.beginGroup?args?.[0]?.matrix:null;
+            if (local?.length===6) current=current.multiply(new DOMMatrix(local));
+        } else if (op===OPS.restore || op===OPS.paintFormXObjectEnd || op===OPS.endGroup) current=stack.pop()||matrix;
+        else if (op===OPS.transform) current=current.multiply(new DOMMatrix(args));
+        else if (op===OPS.constructPath) {
+            const [paint,path]=args;
+            const stroked=[OPS.stroke,OPS.closeStroke,OPS.fillStroke,OPS.eoFillStroke,OPS.closeFillStroke,OPS.closeEOFillStroke].includes(paint);
+            const filled=stroked||[OPS.fill,OPS.eoFill].includes(paint);
+            if (!filled || !path?.[0]) continue;
+            readPath(path[0],current,(points,closed)=>{
+                const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+                const pageFrame=!stroked&&points.length<=5 && xs.some(x=>x<=.02*view.width)&&xs.some(x=>x>=.98*view.width)
+                    && ys.some(y=>y<=.02*view.height)&&ys.some(y=>y>=.98*view.height);
+                if (!pageFrame) addPath(drawing,points,closed||[OPS.closeStroke,OPS.closeFillStroke,OPS.closeEOFillStroke].includes(paint));
+            });
+        }
+    }
+    for (const item of text.items) {
+        if (!item.str || !item.transform) continue;
+        const local=matrix.multiply(new DOMMatrix(item.transform));
+        const height=Math.hypot(local.c,local.d), length=Math.hypot(local.a,local.b)||1;
+        const mid=(item.width||0)/2;
+        const at={x:local.e+local.a/length*mid+local.c*.3,y:local.f+local.b/length*mid+local.d*.3};
+        addNote(drawing,item.str,at,height,Math.atan2(local.b,local.a)*180/Math.PI);
+    }
+    return drawing;
+}
+
+export async function readPdf(file,choosePage) {
+    const pdf=await import(new URL('pdf.min.js',pdfBase));
+    pdf.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.min.js',pdfBase).href;
+    const task=pdf.getDocument({data:await file.arrayBuffer(),isEvalSupported:false});
+    try {
+        const document=await task.promise;
+        const index=document.numPages>1?await choosePage(document.numPages):1;
+        if (!index) return null;
+        const page=await document.getPage(index);
+        const view=page.getViewport({scale:1});
+        const preview=page.getViewport({scale:2000/Math.max(view.width,view.height)});
+        const canvas=globalThis.document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(preview.width));
+        canvas.height=Math.max(1,Math.round(preview.height));
+        const props={annotationMode:pdf.AnnotationMode.DISABLE};
+        const [operators,text]=await Promise.all([
+            page.getOperatorList(props),page.getTextContent(),
+            page.render({...props,canvasContext:canvas.getContext('2d'),viewport:preview}).promise
+        ]);
+        return {canvas,drawing:pageDrawing(view,operators,text,pdf.OPS),width:view.width*25.4/72,origin:{x:0,y:0}};
+    } finally { await task.destroy(); }
+}

@@ -1,5 +1,5 @@
-import {distance, FIXTURES, fixtureFrame, frame, isOpening, isSwinging, point, wallEdges} from './geometry.js?v=9';
-import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=9';
+import {distance, FIXTURES, fixtureFrame, frame, isOpening, isSwinging, noteFrame, point, wallEdges} from './geometry.js?v=11';
+import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=11';
 
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
@@ -210,6 +210,7 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 
             continue;
         }
         if (shape.kind === 'line') stroke(ctx, [shape.a, shape.b]);
+        if (shape.kind==='polyline') stroke(ctx,[shape.a,...shape.vertices,...(shape.closed?[shape.a]:[])]);
         if (shape.kind==='barrier') {
             const {direction,normal}=frame(shape.a,shape.b);
             stroke(ctx,[point(shape.a,normal,-72),point(shape.b,normal,-72),point(shape.b,normal,72),
@@ -235,10 +236,15 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 
         }
         if (shape.kind === 'dimension') renderDimension(ctx, shape);
         if (shape.kind === 'note') {
+            const {height,angle}=noteFrame(shape);
+            ctx.save();
+            ctx.translate(shape.a.x,shape.a.y);
+            ctx.rotate(angle);
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.font = '230px sans-serif';
-            ctx.fillText(shape.text, shape.a.x, shape.a.y);
+            ctx.font = `${height}px sans-serif`;
+            ctx.fillText(shape.text,0,0);
+            ctx.restore();
         }
         if (shape.kind === 'room' && shape.title) {
             const x = (shape.a.x + shape.b.x) / 2;
@@ -260,10 +266,13 @@ export function drawingBounds(shapes, background) {
     for (const shape of shapes) {
         if (shape.a) points.push(shape.a);
         if (shape.b) points.push(shape.b);
+        if (shape.kind==='polyline') for (const point of shape.vertices) points.push(point);
         if (shape.kind === 'dimension') points.push(...dimensionPoints(shape));
         if (shape.kind === 'note') {
-            const half = shape.text.length * 69;
-            points.push({x:shape.a.x - half, y:shape.a.y - 145}, {x:shape.a.x + half, y:shape.a.y + 145});
+            const {width,height,angle}=noteFrame(shape);
+            const x=(width*Math.abs(Math.cos(angle))+height*Math.abs(Math.sin(angle)))/2;
+            const y=(height*Math.abs(Math.cos(angle))+width*Math.abs(Math.sin(angle)))/2;
+            points.push({x:shape.a.x-x,y:shape.a.y-y},{x:shape.a.x+x,y:shape.a.y+y});
         }
         if (shape.kind === 'fixture') {
             const {w:width,h:height,cos,sin}=fixtureFrame(shape);
@@ -285,10 +294,11 @@ export function drawingBounds(shapes, background) {
     if (!points.length) return null;
     const bounds={left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
     for (const {x,y} of points) {
-        bounds.left=Math.min(bounds.left,x-350);
-        bounds.top=Math.min(bounds.top,y-350);
-        bounds.right=Math.max(bounds.right,x+350);
-        bounds.bottom=Math.max(bounds.bottom,y+350);
+        bounds.left=Math.min(bounds.left,x);
+        bounds.top=Math.min(bounds.top,y);
+        bounds.right=Math.max(bounds.right,x);
+        bounds.bottom=Math.max(bounds.bottom,y);
     }
-    return bounds;
+    const margin=Math.max(3,Math.min(350,Math.max(bounds.right-bounds.left,bounds.bottom-bounds.top)*.04));
+    return {left:bounds.left-margin,top:bounds.top-margin,right:bounds.right+margin,bottom:bounds.bottom+margin};
 }
