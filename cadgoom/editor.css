@@ -190,12 +190,20 @@ dialog form { display: flex; justify-content: end; }
     #project-name { font-size: 12px; }
     .toolbar-actions button { width: 22px; }
 }
-@page { size: A4 landscape; margin: 12mm; }
+@page { size: A4 landscape; margin: 12mm; background:#fff; }
 @media print {
-    :root, body { background:#fff; color:#000; }
-    body { display:block; height:auto; margin:0; overflow:visible; box-shadow:none; }
+    :root, body { background:#fff; color:#000; color-scheme:light; }
+    body { display:block; height:auto; margin:0; overflow:visible; border-radius:0; box-shadow:none; }
     body > :not(#print-sheet) { display:none!important; }
-    #print-sheet { display:block; width:100%; break-inside:avoid; }
+    #print-sheet { display:block; width:100%; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
     #print-sheet h1 { margin:0 0 5mm; font-size:14pt; }
-    #print-sheet svg { width:100%; height:167mm; }
+    #print-sheet > svg { display:block; width:100%; height:167mm; break-inside:avoid; }
+    #print-sheet[data-legend] > svg { height:144mm; }
+    .room-legend { width:100%; margin-top:4mm; border-spacing:0; text-align:left; font-size:9pt; }
+    .room-legend-title { font-size:11pt; padding-bottom:2mm; }
+    .room-legend th, .room-legend td { padding:1mm 2mm; overflow-wrap:anywhere; }
+    .room-legend :is(th,td):nth-child(2) { width:24mm; text-align:right; }
+    .room-legend :is(th,td):nth-child(3) { width:19mm; text-align:right; }
+    .room-legend tr { break-inside:avoid; }
+    .room-legend thead, .room-legend tbody tr:nth-child(even) { background:#f0f3f2; }
 }

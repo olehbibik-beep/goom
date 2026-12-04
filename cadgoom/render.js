@@ -1,5 +1,5 @@
 import {FIXTURES, fixtureFrame, frame, isOpening, isSwinging, point, wallEdges} from './geometry.js?v=5';
-import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=5';
+import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=7';
 
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
@@ -16,7 +16,7 @@ function stroke(ctx, points) {
     ctx.stroke();
 }
 
-function fillWall(ctx, corners) {
+function fillPolygon(ctx, corners) {
     ctx.beginPath();
     ctx.moveTo(corners[0].x, corners[0].y);
     for (const p of corners.slice(1)) ctx.lineTo(p.x, p.y);
@@ -27,6 +27,12 @@ function fillWall(ctx, corners) {
 export function dimensionPoints(shape) {
     const {normal} = frame(shape.a, shape.b);
     return [point(shape.a, normal, shape.extension), point(shape.b, normal, shape.extension)];
+}
+
+export function roomArea(shape) {
+    const width = Math.max(0,shape.b.x-shape.a.x-shape.thickness);
+    const height = Math.max(0,shape.b.y-shape.a.y-shape.thickness);
+    return width*height/1e6;
 }
 
 function renderDimension(ctx, shape) {
@@ -62,6 +68,12 @@ function renderOpening(ctx, edge, opening, thickness, highlighted, colors) {
         }
         return;
     }
+    if (opening.kind==='door') {
+        ctx.save();
+        ctx.lineWidth *= .6;
+        stroke(ctx,[a,b]);
+        ctx.restore();
+    }
     for (const {pivot,leaf,angle,sweep,radius} of swingLeaves(edge,opening)) {
         stroke(ctx,[pivot,leaf]);
         ctx.beginPath();
@@ -74,7 +86,7 @@ function renderOpening(ctx, edge, opening, thickness, highlighted, colors) {
     }
 }
 
-function drawFixture(ctx, shape) {
+function drawFixture(ctx, shape, fillCanopy) {
     const {width:w,height:h}=FIXTURES[shape.symbol], l=-w/2, t=-h/2;
     ctx.save();
     ctx.translate(shape.a.x,shape.a.y);
@@ -148,7 +160,9 @@ function drawFixture(ctx, shape) {
                     const y=Math.sin(angle)*h*.5*r, xx=x+Math.cos(angle)*w*.5*r/(count===1?1:3.9);
                     if(j===0)ctx.moveTo(xx,y);else ctx.lineTo(xx,y);
                 }
-                ctx.closePath();ctx.stroke();
+                ctx.closePath();
+                if (fillCanopy) ctx.fill();
+                ctx.stroke();
                 if(shape.symbol==='tree')oval(x,0,w*.065,h*.065);
             }
             break;
@@ -158,13 +172,14 @@ function drawFixture(ctx, shape) {
                 const angle=i/24*Math.PI*2, r=i%2?.32:.49;
                 return {x:Math.cos(angle)*w*r,y:Math.sin(angle)*h*r};
             });
+            if (fillCanopy) fillPolygon(ctx,points);
             stroke(ctx,[...points,points[0]]);oval(0,0,w*.053,h*.053); break;
         }
     }
     ctx.restore();
 }
 
-export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 'light', outlineOnly = false} = {}) {
+export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 'light', outlineOnly = false, colorLandscape = theme!=='mono'} = {}) {
     const colors = palettes[theme] || palettes.light;
     const isSelected = id => selected === id || (selected instanceof Set && selected.has(id));
     const parts = wallParts(shapes);
@@ -173,7 +188,7 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 
     ctx.lineJoin = 'round';
     if (!outlineOnly) for (const part of parts) {
         ctx.fillStyle=isSelected(part.wall.shape.id)?colors.selectedWall:colors.wall;
-        fillWall(ctx,part.corners);
+        fillPolygon(ctx,part.corners);
     }
     for (const part of parts) {
         ctx.strokeStyle=isSelected(part.wall.shape.id)?colors.selection:colors.ink;
@@ -208,10 +223,12 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 
             stroke(ctx,[point(tail,normal,-size*.48),shape.b,point(tail,normal,size*.48)]);
         }
         if (shape.kind === 'fixture') {
-            if (FIXTURES[shape.symbol].outside && !highlighted && theme!=='mono') {
+            const landscape = FIXTURES[shape.symbol].outside && !highlighted && colorLandscape;
+            if (landscape) {
                 ctx.strokeStyle=theme==='dark'?'#9bc699':theme==='blueprint'?'#aae0c5':'#32694a';
+                ctx.fillStyle='#ddeddb';
             }
-            drawFixture(ctx,shape);
+            drawFixture(ctx,shape,landscape && theme==='mono');
         }
         if (shape.kind === 'dimension') renderDimension(ctx, shape);
         if (shape.kind === 'note') {
@@ -223,14 +240,12 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 
         if (shape.kind === 'room' && shape.title) {
             const x = (shape.a.x + shape.b.x) / 2;
             const y = (shape.a.y + shape.b.y) / 2;
-            const netWidth = Math.max(0, shape.b.x - shape.a.x - shape.thickness);
-            const netHeight = Math.max(0, shape.b.y - shape.a.y - shape.thickness);
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.font = '225px sans-serif';
             ctx.fillText(shape.title, x, y);
             ctx.font = '155px sans-serif';
-            ctx.fillText(`${number.format(netWidth * netHeight / 1e6)} m²`, x, y + 230);
+            ctx.fillText(`${number.format(roomArea(shape))} m²`, x, y + 230);
         }
     }
     ctx.restore();

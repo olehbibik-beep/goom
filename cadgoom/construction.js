@@ -10,17 +10,30 @@ export function wallParts(shapes) {
     for (const wall of walls) {
         for (const p of [wall.a,wall.b]) endpoints.set(key(p),(endpoints.get(key(p)) || 0) + 1);
     }
-    const openings = new Map();
-    for (const opening of shapes.filter(isOpening)) {
-        const id = `${opening.host}:${opening.edge}`;
-        if (!openings.has(id)) openings.set(id,[]);
-        openings.get(id).push(opening);
-    }
+    const wallsById = new Map(walls.map(wall => [`${wall.shape.id}:${wall.index}`,wall]));
+    const openings = shapes.filter(isOpening).map(opening => {
+        const host = wallsById.get(`${opening.host}:${opening.edge}`);
+        const {direction,normal} = frame(host.a,host.b);
+        const a = point(host.a,direction,opening.offset-opening.width/2);
+        const b = point(host.a,direction,opening.offset+opening.width/2);
+        return {host,a,b,normal};
+    });
     const parts = walls.flatMap(wall => {
         const {direction,normal,length} = frame(wall.a,wall.b);
         const half = wall.shape.thickness / 2;
-        const entries = (openings.get(`${wall.shape.id}:${wall.index}`) || []).sort((a,b) => a.offset - b.offset);
         let start = endpoints.get(key(wall.a)) > 1 ? -half : 0;
+        const limit = length + (endpoints.get(key(wall.b)) > 1 ? half : 0);
+        const cuts = [];
+        for (const opening of openings) {
+            if (Math.abs(dot(normal,opening.normal)) < .99999) continue;
+            const a = delta(opening.a,wall.a), b = delta(opening.b,wall.a);
+            const thickness = half+opening.host.shape.thickness/2;
+            if (Math.max(Math.abs(dot(a,normal)),Math.abs(dot(b,normal))) >= thickness-.02) continue;
+            const first = dot(a,direction), last = dot(b,direction);
+            const lo = Math.max(start,Math.min(first,last));
+            const hi = Math.min(limit,Math.max(first,last));
+            if (hi>lo) cuts.push([lo,hi]);
+        }
         const rectangles = [];
         function add(end) {
             if (end - start < 1) return;
@@ -28,11 +41,11 @@ export function wallParts(shapes) {
             const corners = [point(a,normal,half),point(b,normal,half),point(b,normal,-half),point(a,normal,-half)];
             rectangles.push({wall,a,b,direction,normal,half,corners});
         }
-        for (const opening of entries) {
-            add(opening.offset - opening.width / 2);
-            start = opening.offset + opening.width / 2;
+        for (const [lo,hi] of cuts.sort((a,b)=>a[0]-b[0])) {
+            add(lo);
+            start = Math.max(start,hi);
         }
-        add(length + (endpoints.get(key(wall.b)) > 1 ? half : 0));
+        add(limit);
         return rectangles;
     });
     geometry.set(shapes,parts);

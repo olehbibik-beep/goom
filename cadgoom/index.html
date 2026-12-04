@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
-    <link rel="stylesheet" href="editor.css?v=7">
+    <link rel="stylesheet" href="editor.css?v=8">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -71,6 +71,7 @@
                     <p><kbd>Esc</kbd> Zrušit a přejít na výběr</p>
                     <p><kbd>V</kbd> Výběr, tažením z volného místa nakreslíte rámeček</p>
                     <p><kbd>Shift</kbd> Přidat k výběru kliknutím nebo tažením</p>
+                    <p><kbd>Shift</kbd> Držet čtverec při kreslení a změně velikosti místnosti</p>
                     <p><kbd>H</kbd> / <kbd>Mezerník</kbd> Posun výkresu</p>
                     <p><kbd>F</kbd> Nabídka projektu</p>
                     <p><kbd>0</kbd> Zobrazit celý výkres</p>
@@ -79,6 +80,7 @@
                     <p><kbd>K</kbd> Kóta · <kbd>T</kbd> Popisek</p>
                     <p><kbd>S</kbd> / <kbd>D</kbd> Otočit vybrané vybavení</p>
                     <p><kbd>Ctrl/⌘+Z</kbd> Zpět · <kbd>Ctrl/⌘+Shift+Z</kbd> Znovu</p>
+                    <p><kbd>Ctrl/⌘+C</kbd> Kopírovat výběr · <kbd>Ctrl/⌘+V</kbd> Vložit</p>
                     <p><kbd>Ctrl/⌘+S</kbd> Uložit · <kbd>Del</kbd> Smazat výběr</p>
                 </div>
             </details>
@@ -151,9 +153,9 @@
         <div id="fixture-list" class="export-formats"></div>
         <form method="dialog"><button>Zavřít</button></form>
     </dialog>
-    <article id="print-sheet" aria-hidden="true"></article>
+    <article id="print-sheet"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=6"></script>
+    <script type="module" src="editor.js?v=7"></script>
 </body>
 </html>

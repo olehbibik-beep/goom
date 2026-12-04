@@ -1,8 +1,8 @@
 import {frame, point} from './geometry.js?v=5';
-import {interval, openingEdge, wallParts} from './construction.js?v=5';
+import {interval, openingEdge, wallParts} from './construction.js?v=7';
 
 // Each ray stops at the first wall. Multiple bands give the light a soft falloff.
-export function drawDaylight(ctx, shapes, amount) {
+export function drawDaylight(ctx, shapes, amount, theme = 'dark') {
     if (!amount) return;
     const windows = shapes.filter(shape=>shape.kind==='window');
     if (!windows.length) return;
@@ -11,6 +11,10 @@ export function drawDaylight(ctx, shapes, amount) {
     if (!parts.length) return;
     const xs=parts.flatMap(part=>[part.a.x,part.b.x]), ys=parts.flatMap(part=>[part.a.y,part.b.y]);
     const center={x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2};
+    const onPaper = theme==='light' || theme==='mono';
+    const nearColor = onPaper ? '226,168,61' : '255,221,141';
+    const farColor = onPaper ? '239,189,87' : '255,215,132';
+    const strength = amount * (onPaper ? 1.65 : 1);
     ctx.save();
     for (const window of windows) {
         const edge = openingEdge(shapes,window);
@@ -40,9 +44,9 @@ export function drawDaylight(ctx, shapes, amount) {
             }
             const edgeCenter = point(mid,normal,side*reach*fraction);
             const gradient = ctx.createLinearGradient(mid.x,mid.y,edgeCenter.x,edgeCenter.y);
-            gradient.addColorStop(0,`rgba(255,221,141,${opacity*amount})`);
-            gradient.addColorStop(.58,`rgba(255,215,132,${opacity*amount*.55})`);
-            gradient.addColorStop(1,'rgba(255,215,132,0)');
+            gradient.addColorStop(0,`rgba(${nearColor},${opacity*strength})`);
+            gradient.addColorStop(.58,`rgba(${farColor},${opacity*strength*.55})`);
+            gradient.addColorStop(1,`rgba(${farColor},0)`);
             ctx.fillStyle=gradient;
             ctx.beginPath();
             ctx.moveTo(starts[0].x,starts[0].y);

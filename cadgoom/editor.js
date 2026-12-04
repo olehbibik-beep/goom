@@ -1,9 +1,11 @@
 import {blankPlan, canPlaceOpening, clamp, distance, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isSwinging, nearestWall,
     point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=5';
-import {freeGate, openingEdge, swingHit} from './construction.js?v=5';
-import {drawDaylight} from './daylight.js?v=5';
-import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=6';
-import {selectionRect, selectShapes} from './selection.js?v=6';
+import {freeGate, openingEdge, swingHit} from './construction.js?v=7';
+import {drawDaylight} from './daylight.js?v=7';
+import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=7';
+import {selectionRect, selectShapes} from './selection.js?v=7';
+import {findSnap} from './snap.js?v=7';
+import {renderPrintSheet} from './print.js?v=7';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -30,6 +32,7 @@ const gridModes = ['coarse','fine','off'];
 const gridLabels = {coarse:'Hrubá mřížka',fine:'Jemná mřížka',off:'Mřížka vypnuta'};
 const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',a:'arrow',d:'door',o:'window',k:'dimension',t:'note'};
 const toolKeys = Object.fromEntries(Object.entries(shortcuts).map(([key,type])=>[type,key.toUpperCase()]));
+const snapTools = ['wall','room','line','arrow','dimension','gate','wicket','gateSpan','wicketSpan','barrier'];
 const past = [];
 const future = [];
 const labels = {
@@ -115,6 +118,8 @@ let fixtureRotation = 0;
 let resizeFeedback;
 let resizeTimeout;
 let cursor = null;
+let clipboard = [];
+let pasteCount = 0;
 let drag = null;
 let moving = null;
 let isSpaceDown = false;
@@ -217,26 +222,25 @@ const gridStep = () => Number(byId('grid-step').value);
 const snapActive = () => byId('snap').checked;
 function roundToGrid(value) { return Math.round(value / gridStep()) * gridStep(); }
 
-function smartPoint(raw, from, shift, excludedId) {
-    let snapped = raw;
-    if (snapActive()) {
-        const endpoints = plan.shapes.filter(item=>item.id!==excludedId).flatMap(item => wallEdges(item).flatMap(edge => [edge.a, edge.b]));
-        let closest = 9 / camera.scale;
-        for (const candidate of endpoints) {
-            const gap = distance(candidate, raw);
-            if (gap < closest) {
-                closest = gap;
-                snapped = candidate;
-            }
-        }
-        if (snapped === raw) snapped = {x:roundToGrid(raw.x), y:roundToGrid(raw.y)};
+function squareCorner(origin, at, xSign = Math.sign(at.x-origin.x) || 1, ySign = Math.sign(at.y-origin.y) || 1) {
+    const side = Math.max(100, (at.x-origin.x)*xSign, (at.y-origin.y)*ySign);
+    return {x:origin.x+xSign*side,y:origin.y+ySign*side};
+}
+
+function snapPoint(raw, from, shift, kind = tool, excludedId) {
+    const useSnap = snapActive();
+    const magnetic = useSnap && snapTools.includes(kind)
+        && findSnap(plan.shapes,raw,14/camera.scale,{joinWalls:kind==='wall'||kind==='room',exclude:excludedId});
+    let at = magnetic ? magnetic.at : useSnap ? {x:roundToGrid(raw.x),y:roundToGrid(raw.y)} : raw;
+    if (kind==='room' && from && shift) {
+        const corner = squareCorner(from,at);
+        return {at:corner,type:distance(at,corner)<.01 ? magnetic?.type : undefined};
     }
     const orthogonal = byId('orthogonal').checked !== Boolean(shift);
-    if (snapped !== raw && snapActive() && ['wall','select'].includes(tool)
-        && plan.shapes.some(item=>item.id!==excludedId&&wallEdges(item).some(edge=>edge.a===snapped||edge.b===snapped))) return snapped;
-    if (!from || !orthogonal || !['wall','line','dimension','gate','wicket','barrier'].includes(tool)) return snapped;
-    return Math.abs(raw.x - from.x) >= Math.abs(raw.y - from.y)
-        ? {x:snapped.x, y:from.y} : {x:from.x, y:snapped.y};
+    if (!magnetic && from && orthogonal && ['wall','line','dimension','gate','wicket','barrier'].includes(kind)) {
+        at = Math.abs(raw.x-from.x)>=Math.abs(raw.y-from.y) ? {x:at.x,y:from.y} : {x:from.x,y:at.y};
+    }
+    return {at,type:magnetic?.type};
 }
 
 function zoomAt(multiplier, screen = {x:drawingWidth / 2, y:drawingHeight / 2}) {
@@ -375,12 +379,15 @@ function redraw() {
     const theme = main.dataset.theme;
     renderUnderlay(ctx,theme);
     const shapes = moving || plan.shapes;
-    const preview = cursor && (['door','gate','wicket'].includes(tool)&&!anchor || tool==='window'&&windowStart
-        ? openingAt(cursor.raw) : tool==='fixture'
-            ? {kind:'fixture',id:'preview',a:cursor.snap,symbol:fixtureSymbol,size:1,rotation:fixtureRotation}
-            : provisionalShape(anchor,cursor.snap));
+    const pointer = cursor && !drag && tool!=='select' && tool!=='hand' && !isSpaceDown
+        && snapPoint(cursor.raw,anchor,cursor.shift);
+    const opening = pointer && (['door','gate','wicket'].includes(tool)&&!anchor || tool==='window'&&windowStart)
+        && openingAt(cursor.raw);
+    const preview = pointer && (opening || (tool==='fixture'
+        ? {kind:'fixture',id:'preview',a:pointer.at,symbol:fixtureSymbol,size:1,rotation:fixtureRotation}
+        : provisionalShape(anchor,pointer.at)));
     const visible = preview ? [...shapes, preview] : shapes;
-    drawDaylight(ctx,visible,daylight.valueAsNumber/100);
+    drawDaylight(ctx,visible,daylight.valueAsNumber/100,theme);
     drawPlan(ctx, visible, {selected:preview?.id || selectedIds, lineWidth:1.8 / camera.scale, theme});
     if (tool==='select' && !drag?.frame) drawHandles(shapes,theme);
     if (drag?.frame && drag.end) drawSelectionFrame(drag.raw,drag.end);
@@ -395,12 +402,34 @@ function redraw() {
         ctx.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
         ctx.fill();
     }
+    if (cursor) {
+        const target = drag?.snap || (!opening && pointer);
+        if (target?.type) drawSnapMarker(target,theme);
+        const at = target?.at || cursor.raw;
+        byId('coordinates').textContent = `X ${number.format(Math.round(at.x))} · Y ${number.format(Math.round(at.y))} mm`;
+    }
     updateZoomDisplay();
     const distances = [20, 50, 100, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000];
     const mark = distances.findLast(value => value * camera.scale <= 130) || 20;
     const ruler = byId('scale-mark');
     ruler.style.width = `${mark * camera.scale}px`;
     ruler.textContent = mark >= 1000 ? `${number.format(mark / 1000)} m` : `${mark} mm`;
+}
+
+function drawSnapMarker({at,type},theme) {
+    const dark = theme==='dark'||theme==='blueprint';
+    const size = 5/camera.scale;
+    ctx.save();
+    ctx.translate(at.x,at.y);
+    if (type!=='endpoint') ctx.rotate(Math.PI/4);
+    const radius = type==='endpoint' ? size : size*.8;
+    ctx.strokeStyle = dark ? '#15191c' : '#fff';
+    ctx.lineWidth = 4/camera.scale;
+    ctx.strokeRect(-radius,-radius,2*radius,2*radius);
+    ctx.strokeStyle = dark ? '#99f0fd' : '#006579';
+    ctx.lineWidth = 2/camera.scale;
+    ctx.strokeRect(-radius,-radius,2*radius,2*radius);
+    ctx.restore();
 }
 
 function hitShape(raw) {
@@ -455,7 +484,7 @@ function drawClick(raw, shift) {
         }
         else if (['door','window'].includes(tool)) notify('Vyberte volné místo na dostatečně dlouhé stěně.');
         else {
-            const at=smartPoint(raw,anchor,shift);
+            const {at}=snapPoint(raw,anchor,shift);
             if (!anchor) {
                 anchor=at;
                 notify('Zvolte druhý sloupek.');
@@ -467,7 +496,7 @@ function drawClick(raw, shift) {
         }
         return;
     }
-    const at = smartPoint(raw, anchor, shift);
+    const {at} = snapPoint(raw,anchor,shift);
     if (tool==='fixture') {
         if (addShape({kind:tool,a:at,symbol:fixtureSymbol,size:1,rotation:fixtureRotation})) setTool('select');
         return;
@@ -605,19 +634,25 @@ function updateGroupMoving(raw) {
     if (validatePlan({...plan,shapes})) moving=shapes;
 }
 
-function updateMoving(raw, initial) {
+function updateMoving(raw, initial, shift) {
     const shape = drag.shape;
     if (drag.handle==='a'||drag.handle==='b') {
         const key=drag.handle;
-        let at=smartPoint(raw,null,false,shape.id);
+        const target=snapPoint(raw,null,false,shape.kind,shape.id);
+        let {at}=target;
+        drag.snap=null;
         if (shape.kind==='room') {
             const far=key==='a'?shape.b:shape.a;
-            at=key==='a'?{x:Math.min(at.x,far.x-100),y:Math.min(at.y,far.y-100)}
-                :{x:Math.max(at.x,far.x+100),y:Math.max(at.y,far.y+100)};
+            const direction=key==='a'?-1:1;
+            at=shift?squareCorner(far,at,direction,direction)
+                :{x:far.x+direction*Math.max(100,(at.x-far.x)*direction),y:far.y+direction*Math.max(100,(at.y-far.y)*direction)};
         }
         const resized={...shape,[key]:at};
         const shapes=shapesAfterDrag(resized);
-        if (validatePlan({...plan,shapes})) moving=shapes;
+        if (validatePlan({...plan,shapes})) {
+            moving=shapes;
+            if (distance(at,target.at)<.01) drag.snap=target;
+        }
         return;
     }
     if (isOpening(shape)) {
@@ -661,7 +696,7 @@ canvas.addEventListener('pointerdown', event => {
         const hit = handle?.shape||hitShape(raw);
         if (!hit) {
             drag={id:event.pointerId,screen,raw,frame:true,additive:event.shiftKey};
-        } else if (event.shiftKey) {
+        } else if (event.shiftKey && !(hit.kind==='room' && ['a','b'].includes(handle?.kind))) {
             const ids=new Set(selectedIds);
             if (ids.has(hit.id)) ids.delete(hit.id);
             else ids.add(hit.id);
@@ -674,7 +709,7 @@ canvas.addEventListener('pointerdown', event => {
             drag={id:event.pointerId,screen,shape:hit,raw,handle:handle?.kind};
         }
     } else {
-        cursor = {raw,snap:smartPoint(raw, anchor, event.shiftKey)};
+        cursor = {raw,shift:event.shiftKey};
         drawClick(raw, event.shiftKey);
     }
     if (drag) canvas.setPointerCapture(event.pointerId);
@@ -693,10 +728,9 @@ canvas.addEventListener('pointermove', event => {
         } else if (!drag.shape) {
             camera.x = drag.x + screen.x - drag.screen.x;
             camera.y = drag.y + screen.y - drag.screen.y;
-        } else if (drag.handle!=='thickness'&&(distance(drag.screen, screen) > 3 || moving)) updateMoving(raw, drag.raw);
+        } else if (drag.handle!=='thickness'&&(distance(drag.screen, screen) > 3 || moving)) updateMoving(raw,drag.raw,event.shiftKey);
     }
-    cursor = {raw,snap:smartPoint(raw, anchor, event.shiftKey)};
-    byId('coordinates').textContent = `X ${number.format(Math.round(cursor.snap.x))} · Y ${number.format(Math.round(cursor.snap.y))} mm`;
+    cursor = {raw,shift:event.shiftKey};
     queueDraw();
 });
 function finishDrag(event) {
@@ -745,6 +779,56 @@ function replaceShape(shape) {
 function removeSelected() {
     if (!selectedIds.size) return;
     commit({...plan,shapes:plan.shapes.filter(shape=>!selectedIds.has(shape.id)&&!selectedIds.has(shape.host))});
+}
+
+function copySelected() {
+    clipboard = plan.shapes.filter(shape=>selectedIds.has(shape.id)||selectedIds.has(shape.host));
+    pasteCount = 0;
+    notify(`Zkopírované prvky: ${clipboard.length}`);
+}
+
+function pasteOpening(shapes,opening) {
+    const edge = openingEdge(shapes,opening);
+    if (!edge) return null;
+    const half = opening.width/2;
+    const near = 1+half, far = distance(edge.a,edge.b)-near;
+    if (near>far) return null;
+    const offsets = [clamp(opening.offset,near,far),near,far];
+    for (const shape of shapes) {
+        if (!isOpening(shape) || shape.host!==opening.host || shape.edge!==opening.edge) continue;
+        const clearance = half+shape.width/2+2;
+        offsets.push(shape.offset-clearance,shape.offset+clearance);
+    }
+    offsets.sort((a,b)=>Math.abs(a-opening.offset)-Math.abs(b-opening.offset));
+    for (const offset of offsets) {
+        const candidate = {...opening,offset};
+        if (offset>=near && offset<=far && canPlaceOpening(shapes,candidate)) return candidate;
+    }
+    return null;
+}
+
+function pasteSelection() {
+    const ids = new Map(clipboard.map(shape=>[shape.id,crypto.randomUUID()]));
+    const step = Math.max(300,gridStep()*2);
+    const delta = step*(pasteCount+1);
+    const inserted = clipboard.filter(shape=>!isOpening(shape))
+        .map(shape=>({...translateShape(shape,delta,delta),id:ids.get(shape.id)}));
+    const shapes = [...plan.shapes,...inserted];
+    for (const shape of clipboard.filter(isOpening)) {
+        const id = ids.get(shape.id);
+        const host = ids.get(shape.host);
+        const opening = host ? {...shape,id,host} : pasteOpening(shapes,{...shape,id});
+        if (!opening) {
+            notify('Na původní stěně není místo pro vložení otvoru.');
+            return;
+        }
+        shapes.push(opening);
+    }
+    if (!commit({...plan,shapes})) return;
+    pasteCount++;
+    setTool('select');
+    setSelection(ids.values(),false);
+    notify(`Vložené prvky: ${ids.size}`);
 }
 
 function field(label, value, options, apply) {
@@ -976,19 +1060,11 @@ function exportDrawing(format) {
 }
 
 function printDrawing() {
-    const bounds=drawingBounds(plan.shapes,plan.background);
-    if (!bounds) {
+    const floor = document.querySelector('.floor-name').textContent.trim();
+    if (!renderPrintSheet(printSheet,plan,floor,daylight.valueAsNumber/100,renderUnderlay)) {
         notify('Výkres je prázdný.');
         return;
     }
-    const target=new SVGPlanContext(Math.ceil(bounds.right-bounds.left),Math.ceil(bounds.bottom-bounds.top));
-    target.translate(-bounds.left,-bounds.top);
-    renderUnderlay(target);
-    drawPlan(target,plan.shapes,{theme:'mono'});
-    const title=document.createElement('h1');
-    title.textContent=`${plan.name} · 1NP`;
-    printSheet.replaceChildren(title);
-    printSheet.insertAdjacentHTML('beforeend',target.toSVG());
     requestAnimationFrame(()=>window.print());
 }
 
@@ -1086,7 +1162,10 @@ function setGrid(mode) {
 grid.onchange=()=>setGrid(grid.checked?'coarse':'off');
 byId('toggle-grid').onclick=()=>setGrid(gridModes[(gridModes.indexOf(gridMode)+1)%gridModes.length]);
 const snap = byId('snap');
-snap.onchange = () => byId('toggle-snap').setAttribute('aria-pressed',String(snap.checked));
+snap.onchange = () => {
+    byId('toggle-snap').setAttribute('aria-pressed',String(snap.checked));
+    queueDraw();
+};
 byId('toggle-snap').onclick = () => snap.click();
 byId('grid-step').onchange = queueDraw;
 function menuAction(id, action) {
@@ -1164,6 +1243,7 @@ for (const dialog of [projectMenu,fixturesDialog,byId('export-dialog')]) {
 window.addEventListener('keydown', event => {
     if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open) return;
     const key = event.key.toLowerCase();
+    if (key==='shift') updateShift(true);
     if (key==='escape') {
         event.preventDefault();
         exitToSelect();
@@ -1175,6 +1255,18 @@ window.addEventListener('keydown', event => {
         return;
     }
     if (event.target.closest?.('input, select, textarea')) return;
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !drag) {
+        if (key==='c' && selectedIds.size) {
+            event.preventDefault();
+            copySelected();
+            return;
+        }
+        if (key==='v' && clipboard.length) {
+            event.preventDefault();
+            pasteSelection();
+            return;
+        }
+    }
     if ((event.ctrlKey || event.metaKey) && key === 'z') {
         event.preventDefault();
         if (event.shiftKey) reflectHistory(future, past);
@@ -1194,8 +1286,19 @@ window.addEventListener('keydown', event => {
     else if (key === '0') fit();
     else if (shortcuts[key]) setTool(shortcuts[key]);
 });
-window.addEventListener('keyup', event => { if (event.code === 'Space') isSpaceDown = false; });
-window.addEventListener('blur', () => { isSpaceDown = false; });
+function updateShift(pressed) {
+    if (!cursor || cursor.shift===pressed) return;
+    cursor.shift = pressed;
+    if (moving && drag?.shape?.kind==='room' && ['a','b'].includes(drag.handle)) {
+        updateMoving(cursor.raw,drag.raw,pressed);
+    }
+    queueDraw();
+}
+window.addEventListener('keyup', event => {
+    if (event.code==='Space') { isSpaceDown=false; queueDraw(); }
+    if (event.key==='Shift') updateShift(false);
+});
+window.addEventListener('blur', () => { isSpaceDown=false; updateShift(false); });
 
 new ResizeObserver(([entry]) => {
     const previous = drawingWidth && worldAt({x:drawingWidth / 2,y:drawingHeight / 2});
