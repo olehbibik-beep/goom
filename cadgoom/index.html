@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
-    <link rel="stylesheet" href="editor.css?v=9">
+    <link rel="stylesheet" href="editor.css?v=10">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -31,6 +31,7 @@
                 <button type="button" id="fit" aria-label="Zobrazit celý výkres (0)" title="Zobrazit celý výkres (0)"></button>
                 <input type="range" id="daylight-slider" min="0" max="100" value="0" aria-label="Denní světlo" title="Denní světlo skrz okna">
                 <button type="button" id="toggle-grid" aria-label="Mřížka" title="Zobrazit / skrýt mřížku" aria-pressed="true"></button>
+                <button type="button" id="toggle-wall-fill" aria-label="Výplň stěn" title="Výplň stěn" aria-pressed="true"></button>
                 <button type="button" id="toggle-properties" aria-label="Vlastnosti" title="Vlastnosti a nastavení výkresu" aria-expanded="false" aria-controls="inspector"></button>
             </div>
         </div>
@@ -72,12 +73,12 @@
                     <p><kbd>Esc</kbd> Zrušit a přejít na výběr</p>
                     <p><kbd>V</kbd> Výběr, tažením z volného místa nakreslíte rámeček</p>
                     <p><kbd>Shift</kbd> Přidat k výběru kliknutím nebo tažením</p>
-                    <p><kbd>Shift</kbd> Držet čtverec při kreslení a změně velikosti místnosti</p>
+                    <p><kbd>Shift</kbd> Čtvercová místnost při kreslení a úpravě · volný úhel čáry</p>
                     <p><kbd>H</kbd> / <kbd>Mezerník</kbd> Posun výkresu</p>
                     <p><kbd>F</kbd> Nabídka projektu</p>
                     <p><kbd>0</kbd> Zobrazit celý výkres</p>
                     <p><kbd>W</kbd> Stěna · <kbd>R</kbd> Místnost · <kbd>L</kbd> Čára</p>
-                    <p><kbd>E</kbd> Označit a druhým kliknutím odstranit část stěny</p>
+                    <p><kbd>E</kbd> Vymazat stěnu mezi dvěma zvolenými body</p>
                     <p><kbd>A</kbd> Směr · <kbd>D</kbd> Dveře · <kbd>O</kbd> Okno</p>
                     <p><kbd>K</kbd> Kóta · <kbd>T</kbd> Popisek</p>
                     <p><kbd>S</kbd> / <kbd>D</kbd> Otočit vybrané vybavení</p>
@@ -98,9 +99,6 @@
             </section>
             <section>
                 <h2>Výkres</h2>
-                <label class="setting">Mřížka <input type="checkbox" id="grid" checked></label>
-                <label class="setting">Přichytávání <input type="checkbox" id="snap" checked></label>
-                <label class="setting">Pravoúhlé kreslení <input type="checkbox" id="orthogonal" checked></label>
                 <label class="setting">Krok mřížky <select id="grid-step"><option value="50">50 mm</option><option value="100" selected>100 mm</option><option value="250">250 mm</option><option value="500">500 mm</option></select></label>
             </section>
             <section>
@@ -142,6 +140,14 @@
             </div>
         </div>
     </dialog>
+    <dialog id="print-dialog" aria-labelledby="print-title">
+        <h2 id="print-title">Tisk výkresu</h2>
+        <div class="export-formats" aria-label="Vzhled stěn">
+            <button type="button" data-print="filled">S výplní stěn</button>
+            <button type="button" data-print="outline">Jen obrysy stěn</button>
+        </div>
+        <form method="dialog"><button>Zavřít</button></form>
+    </dialog>
     <dialog id="export-dialog" aria-labelledby="export-title">
         <h2 id="export-title">Export výkresu</h2>
         <div class="export-formats">
@@ -158,6 +164,6 @@
     <article id="print-sheet"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=8"></script>
+    <script type="module" src="editor.js?v=9"></script>
 </body>
 </html>

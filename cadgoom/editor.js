@@ -1,12 +1,13 @@
-import {blankPlan, canPlaceOpening, clamp, distance, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isSwinging, nearestWall,
-    point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=8';
-import {freeGate, openingEdge, swingHit} from './construction.js?v=8';
-import {drawDaylight} from './daylight.js?v=8';
-import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=8';
-import {selectionRect, selectShapes} from './selection.js?v=8';
-import {findSnap} from './snap.js?v=8';
-import {renderPrintSheet} from './print.js?v=8';
-import {eraseHit, eraseSpan, eraseTarget} from './wall-eraser.js?v=8';
+import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isSwinging,
+    MAX_COORDINATE, nearestWall, point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=9';
+import {freeGate, openingEdge, swingHit} from './construction.js?v=9';
+import {drawDaylight} from './daylight.js?v=9';
+import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=9';
+import {selectionRect, selectShapes} from './selection.js?v=9';
+import {findSnap} from './snap.js?v=9';
+import {renderPrintSheet} from './print.js?v=9';
+import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=9';
+import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=9';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -22,12 +23,15 @@ const fixturesDialog = byId('fixtures-dialog');
 const zoomLevel = byId('zoom-level');
 const zoomCustom = document.createElement('option');
 const printSheet = byId('print-sheet');
+const printDialog = byId('print-dialog');
 const storeKey = 'goom-cadgoom-draft-v1';
 const themeKey = 'goom-cadgoom-theme';
+const wallFillKey = 'goom-cadgoom-wall-fill';
 const baseScale = 0.065;
 const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 2});
 const camera = {x: 0, y: 0, scale: baseScale};
 const defaults = {thickness: 200, door: 900, gate: 3000, wicket: 1000};
+let fixedDoorLeaf = false;
 const themes = {dark:'Tmavý',light:'Světlý',mono:'Černobílý',blueprint:'Modrotisk'};
 const gridModes = ['coarse','fine','off'];
 const gridLabels = {coarse:'Hrubá mřížka',fine:'Jemná mřížka',off:'Mřížka vypnuta'};
@@ -38,7 +42,7 @@ const past = [];
 const future = [];
 const labels = {
     select:'Výběr', hand:'Posun', wall:'Stěna', room:'Místnost', line:'Čára',
-    door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek',arrow:'Směr',fixture:'Vybavení',
+    door:'Dveře', window:'Okno', dimension:'Kóta', note:'Popisek',arrow:'Směr',fixture:'Vybavení',erase:'Guma',
     gate:'Brána',wicket:'Branka',barrier:'Závora',gateSpan:'Brána',wicketSpan:'Branka'
 };
 const hints = {
@@ -49,7 +53,7 @@ const hints = {
     note:'Klikněte na výkres a upravte text vpravo.',arrow:'Určete začátek a špičku šipky.',fixture:'Kliknutím umístíte vybavení.',
     gate:'Klikněte u stěny nebo vyznačte dva sloupky.',wicket:'Klikněte u stěny nebo vyznačte dva sloupky.',
     barrier:'Určete sloupek a konec ramene závory.',
-    erase:'Kliknutím označte část stěny.'
+    erase:'Klikněte na první bod úseku stěny.'
 };
 const iconPaths = {
     select:'M5 3l14 9-7 1-3 7z',
@@ -60,6 +64,8 @@ const iconPaths = {
     fixture:'M4 7h16v13H4zM8 3v4m8-4v4M4 12h16M8 16h2m4 0h2',
     landscape:'M12 17v4M8 17h8a4 4 0 0 0 2-7 6 6 0 1 0-12 0 4 4 0 0 0 2 7z',
     door:'M4 19h4m8 0h4M8 19V9m0 0a10 10 0 0 1 10 10',
+    doorSingle:'M2 19h20M3 19V2a17 17 0 0 1 17 17',
+    doorFixed:'M2 19h20M3 19V7a12 12 0 0 1 12 12m6 0-5.8-1.6',
     window:'M3 8h18v8H3z M3 12h18 M12 8v8',
     dimension:'M5 4v16m14-16v16M3 12h18M3 14l4-4m10 4 4-4',
     note:'M5 7V4h14v3M12 4v16m-4 0h8',
@@ -67,6 +73,7 @@ const iconPaths = {
     redo:'m16 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10',
     fit:'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M9 9h6v6H9z',
     grid:'M4 4h16v16H4zM9.3 4v16m5.4-16v16M4 9.3h16M4 14.7h16',
+    wallFill:'M3 7h18v10H3z',
     snap:'M4 5v8a8 8 0 0 0 16 0V5h-5v8a3 3 0 0 1-6 0V5zM4 9h5m6 0h5',
     settings:'M4 5h9m4 0h3M4 12h3m4 0h9M4 19h11m4 0h1M13 3v4m-6 3v4m8 3v4',
     newFile:'M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z M13 2v7h7M12 12v6m-3-3h6',
@@ -100,10 +107,25 @@ function restoreTheme() {
     catch { return 'dark'; }
 }
 
+function recoverDimensions(candidate) {
+    const shapes=candidate.shapes.map(shape=>{
+        if (shape.kind!=='dimension' || shape.links) return shape;
+        const links={};
+        for (const end of ['a','b']) {
+            const at=shape[end];
+            const link=dimensionLink(findSnap(candidate.shapes,at,.04,{dimension:true}))
+                || dimensionLink(findSnap(candidate.shapes,at,.04,{dimension:true,joinWalls:true}));
+            if (link) links[end]=link;
+        }
+        return {...shape,links};
+    });
+    return {...candidate,shapes:syncDimensions(shapes)};
+}
+
 function recover() {
     try {
         const draft = JSON.parse(localStorage.getItem(storeKey));
-        if (validatePlan(draft)) return draft;
+        if (validatePlan(draft)) return recoverDimensions(draft);
     } catch { /* Open an empty project if the browser draft cannot be read. */ }
     return blankPlan();
 }
@@ -114,8 +136,11 @@ let tool = 'select';
 let selectedIds = new Set();
 const singleSelection = () => selectedIds.size===1 ? selectedIds.values().next().value : null;
 let anchor = null;
+let anchorLink = null;
 let windowStart = null;
 let gridMode = 'coarse';
+let magneticSnap = true;
+let wallFill = true;
 let fixtureSymbol = 'basin';
 let fixtureRotation = 0;
 let resizeFeedback;
@@ -177,7 +202,7 @@ function commit(next) {
     past.push(plan);
     if (past.length > 50) past.shift();
     future.length = 0;
-    plan = next;
+    plan = {...next,shapes:syncDimensions(next.shapes)};
     pendingErase = null;
     notify('');
     refreshPlan();
@@ -189,6 +214,7 @@ function reflectHistory(source, target) {
     target.push(plan);
     plan = source.pop();
     anchor = null;
+    anchorLink = null;
     pendingErase = null;
     windowStart = null;
     moving = null;
@@ -199,6 +225,7 @@ function reflectHistory(source, target) {
 function setTool(type) {
     tool = type;
     anchor = null;
+    anchorLink = null;
     pendingErase = null;
     windowStart = null;
     canvas.dataset.tool = tool;
@@ -208,6 +235,7 @@ function setTool(type) {
     const activeLibrary=type==='fixture'?FIXTURES[fixtureSymbol].outside?'open-landscape':'open-fixtures'
         :['gate','wicket','barrier'].includes(type)?'open-landscape':'';
     for (const id of ['open-fixtures','open-landscape']) byId(id).dataset.active=String(id===activeLibrary);
+    if (type==='door') showProperties(true);
     notify('');
     renderProperties();
     queueDraw();
@@ -226,7 +254,7 @@ function canvasPoint(event) {
 }
 const worldAt = screen => ({x: (screen.x - camera.x) / camera.scale, y: (screen.y - camera.y) / camera.scale});
 const gridStep = () => Number(byId('grid-step').value);
-const snapActive = () => byId('snap').checked;
+const snapActive = () => magneticSnap;
 function roundToGrid(value) { return Math.round(value / gridStep()) * gridStep(); }
 
 function squareCorner(origin, at, xSign = Math.sign(at.x-origin.x) || 1, ySign = Math.sign(at.y-origin.y) || 1) {
@@ -237,17 +265,16 @@ function squareCorner(origin, at, xSign = Math.sign(at.x-origin.x) || 1, ySign =
 function snapPoint(raw, from, shift, kind = tool, excludedId) {
     const useSnap = snapActive();
     const magnetic = useSnap && snapTools.includes(kind)
-        && findSnap(plan.shapes,raw,14/camera.scale,{joinWalls:kind==='wall'||kind==='room',exclude:excludedId});
+        && findSnap(plan.shapes,raw,14/camera.scale,{joinWalls:kind==='wall'||kind==='room',exclude:excludedId,dimension:kind==='dimension'});
     let at = magnetic ? magnetic.at : useSnap ? {x:roundToGrid(raw.x),y:roundToGrid(raw.y)} : raw;
     if (kind==='room' && from && shift) {
         const corner = squareCorner(from,at);
         return {at:corner,type:distance(at,corner)<.01 ? magnetic?.type : undefined};
     }
-    const orthogonal = byId('orthogonal').checked !== Boolean(shift);
-    if (!magnetic && from && orthogonal && ['wall','line','dimension','gate','wicket','barrier'].includes(kind)) {
+    if (!magnetic && from && !shift && ['wall','line','dimension','gate','wicket','barrier'].includes(kind)) {
         at = Math.abs(raw.x-from.x)>=Math.abs(raw.y-from.y) ? {x:at.x,y:from.y} : {x:from.x,y:at.y};
     }
-    return {at,type:magnetic?.type};
+    return {at,type:magnetic?.type,link:kind==='dimension'?dimensionLink(magnetic):null};
 }
 
 function zoomAt(multiplier, screen = {x:drawingWidth / 2, y:drawingHeight / 2}) {
@@ -336,7 +363,7 @@ function renderUnderlay(target, theme) {
     target.restore();
 }
 
-function provisionalShape(a, b) {
+function provisionalShape(a, b, endLink) {
     if (!a || !b || distance(a, b) < 1) return null;
     const id = 'preview';
     if (tool === 'room') {
@@ -347,7 +374,8 @@ function provisionalShape(a, b) {
     if (['gate','wicket'].includes(tool)) {
         return distance(a,b)<200?null:{id,kind:tool==='gate'?'gateSpan':'wicketSpan',a,b,side:1,hinge:1};
     }
-    if (tool === 'dimension') return {id,kind:tool,a,b,extension:400};
+    if (tool === 'dimension') return {id,kind:tool,a,b,extension:400,
+        links:{...(anchorLink?{a:anchorLink}:{}),...(endLink?{b:endLink}:{})}};
     return {id,kind:tool,a,b};
 }
 
@@ -368,6 +396,7 @@ function openingAt(raw) {
     const pivot=point(wall.a,direction,offset);
     const side=Math.sign((raw.x-pivot.x)*normal.x+(raw.y-pivot.y)*normal.y) || 1;
     const opening = {id:'preview',kind:tool,host:edge.host,edge:edge.edge,offset,width:defaults[tool],side,hinge:1};
+    if (tool==='door' && fixedDoorLeaf) opening.fixedLeaf=true;
     return canPlaceOpening(plan.shapes, opening) ? opening : null;
 }
 
@@ -385,18 +414,18 @@ function redraw() {
     if (gridMode!=='off') drawGrid();
     const theme = main.dataset.theme;
     renderUnderlay(ctx,theme);
-    const shapes = moving || plan.shapes;
+    const shapes = moving ? syncDimensions(moving) : plan.shapes;
     const pointer = cursor && !drag && !['select','hand','erase'].includes(tool) && !isSpaceDown
         && snapPoint(cursor.raw,anchor,cursor.shift);
     const opening = pointer && (['door','gate','wicket'].includes(tool)&&!anchor || tool==='window'&&windowStart)
         && openingAt(cursor.raw);
     const preview = pointer && (opening || (tool==='fixture'
         ? {kind:'fixture',id:'preview',a:pointer.at,symbol:fixtureSymbol,size:1,rotation:fixtureRotation}
-        : provisionalShape(anchor,pointer.at)));
+        : provisionalShape(anchor,pointer.at,pointer.link)));
     const visible = preview ? [...shapes, preview] : shapes;
     drawDaylight(ctx,visible,daylight.valueAsNumber/100,theme,['wall','room'].includes(preview?.kind)?visible:shapes);
-    drawPlan(ctx, visible, {selected:preview?.id || selectedIds, lineWidth:1.8 / camera.scale, theme});
-    if (pendingErase) drawErasePreview(pendingErase);
+    drawPlan(ctx, visible, {selected:preview?.id || selectedIds, lineWidth:1.8 / camera.scale, theme,outlineOnly:!wallFill});
+    if (pendingErase) drawErasePreview(cursor?.raw);
     if (tool==='select' && !drag?.frame) drawHandles(shapes,theme);
     if (drag?.frame && drag.end) drawSelectionFrame(drag.raw,drag.end);
     if (resizeFeedback) drawResizeFeedback(shapes);
@@ -424,30 +453,46 @@ function redraw() {
     ruler.textContent = mark >= 1000 ? `${number.format(mark / 1000)} m` : `${mark} mm`;
 }
 
-function drawErasePreview({a,b,normal,half}) {
+function drawErasePreview(raw) {
+    const {wall,offset}=pendingErase;
+    const target=raw && eraseRange(wall,offset,eraseOffset(wall,raw));
     ctx.save();
     ctx.fillStyle='#ff696b70';
     ctx.strokeStyle='#ff777a';
     ctx.lineWidth=2/camera.scale;
+    if (target) {
+        const {a,b,normal,half}=target;
+        ctx.beginPath();
+        const first=point(a,normal,half);
+        ctx.moveTo(first.x,first.y);
+        for (const at of [point(b,normal,half),point(b,normal,-half),point(a,normal,-half)]) ctx.lineTo(at.x,at.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    }
+    const first=point(wall.a,wall.direction,offset);
     ctx.beginPath();
-    const first=point(a,normal,half);
-    ctx.moveTo(first.x,first.y);
-    for (const at of [point(b,normal,half),point(b,normal,-half),point(a,normal,-half)]) ctx.lineTo(at.x,at.y);
-    ctx.closePath();
+    ctx.arc(first.x,first.y,4/camera.scale,0,Math.PI*2);
+    ctx.fillStyle='#ff777a';
     ctx.fill();
-    ctx.stroke();
     ctx.restore();
 }
 
+function eraseOffset(wall,raw) {
+    return erasePoint(plan.shapes,wall,raw,snapActive()?gridStep():0,9/camera.scale);
+}
+
 function eraseClick(raw) {
-    const tolerance=5/camera.scale;
-    if (pendingErase && eraseHit(pendingErase,raw,tolerance)) {
-        const target=pendingErase;
-        pendingErase=null;
-        if (commit({...plan,shapes:eraseSpan(plan.shapes,target)})) notify('Část stěny byla odstraněna.');
+    if (pendingErase) {
+        const {wall,offset}=pendingErase;
+        const range=eraseRange(wall,offset,eraseOffset(wall,raw));
+        if (range && commit({...plan,shapes:eraseSpan(plan.shapes,range)})) notify('Část stěny byla odstraněna.');
     } else {
-        pendingErase=eraseTarget(plan.shapes,raw,tolerance);
-        notify(pendingErase?'Klikněte znovu na označenou část pro odstranění.':'');
+        const wall=eraseWallAt(plan.shapes,raw,5/camera.scale);
+        if (wall) {
+            pendingErase={wall,offset:eraseOffset(wall,raw)};
+            notify('Zvolte druhý bod na stejné stěně.');
+        }
     }
     queueDraw();
 }
@@ -533,7 +578,7 @@ function drawClick(raw, shift) {
         }
         return;
     }
-    const {at} = snapPoint(raw,anchor,shift);
+    const {at,link} = snapPoint(raw,anchor,shift);
     if (tool==='fixture') {
         if (addShape({kind:tool,a:at,symbol:fixtureSymbol,size:1,rotation:fixtureRotation})) setTool('select');
         return;
@@ -549,13 +594,15 @@ function drawClick(raw, shift) {
     }
     if (!anchor) {
         anchor = at;
+        anchorLink=link;
         notify(tool === 'room' ? 'Zvolte protilehlý roh.' : 'Zvolte koncový bod.');
         queueDraw();
         return;
     }
-    const shape = provisionalShape(anchor, at);
+    const shape = provisionalShape(anchor,at,link);
     if (!shape) return;
     anchor = null;
+    anchorLink=null;
     if (addShape(shape) && ['wall','room','barrier'].includes(tool)) setTool('select');
 }
 
@@ -709,7 +756,12 @@ function updateMoving(raw, initial, shift) {
         return;
     }
     const {dx,dy}=movement(raw,initial);
-    moving = shapesAfterDrag(translateShape(shape,dx,dy));
+    if (shape.kind==='dimension' && (shape.links?.a||shape.links?.b)) {
+        if (distance(shape.a,shape.b)>=1) {
+            const normal=frame(shape.a,shape.b).normal;
+            moving=shapesAfterDrag({...shape,extension:clamp(shape.extension+dot({x:dx,y:dy},normal),-MAX_COORDINATE,MAX_COORDINATE)});
+        }
+    } else moving=shapesAfterDrag(translateShape(shape,dx,dy));
 }
 
 function shapesAfterDrag(shape) {
@@ -849,7 +901,7 @@ function pasteSelection() {
     const step = Math.max(300,gridStep()*2);
     const delta = step*(pasteCount+1);
     const inserted = clipboard.filter(shape=>!isOpening(shape))
-        .map(shape=>({...translateShape(shape,delta,delta),id:ids.get(shape.id)}));
+        .map(shape=>({...remapDimensionLinks(translateShape(shape,delta,delta),ids),id:ids.get(shape.id)}));
     const shapes = [...plan.shapes,...inserted];
     for (const shape of clipboard.filter(isOpening)) {
         const id = ids.get(shape.id);
@@ -898,6 +950,22 @@ function action(label, handler, className = '') {
     return button;
 }
 
+function doorStyles(fixed,change) {
+    const choices=document.createElement('div');
+    choices.className='door-styles';
+    choices.setAttribute('role','group');
+    choices.setAttribute('aria-label','Typ dveří');
+    for (const [value,label,symbol] of [[false,'Jednokřídlé dveře','doorSingle'],[true,'Dveře s pevným menším křídlem','doorFixed']]) {
+        const button=action('',()=>change(value));
+        button.title=label;
+        button.setAttribute('aria-label',label);
+        button.setAttribute('aria-pressed',String(fixed===value));
+        icon(button,symbol);
+        choices.append(button);
+    }
+    return choices;
+}
+
 function renderProperties() {
     const properties = byId('properties');
     properties.replaceChildren();
@@ -919,16 +987,26 @@ function renderProperties() {
         if (['door','gate','wicket'].includes(tool)) {
             properties.append(field('Šířka (mm)', defaults[tool], {min:200,max:10000}, value => { defaults[tool] = value; }));
         }
+        if (tool==='door') properties.append(doorStyles(fixedDoorLeaf,value=>{
+            fixedDoorLeaf=value;
+            renderProperties();
+            queueDraw();
+        }));
         return;
     }
     const patch = (key, value) => replaceShape({...editing,[key]:value});
     if (isOpening(editing)) {
         properties.append(field('Šířka (mm)', editing.width, {min:200,max:10000}, value => patch('width',value)));
         properties.append(field('Pozice (mm)', Math.round(editing.offset), {min:1}, value => patch('offset',value)));
+        if (editing.kind==='door') properties.append(doorStyles(Boolean(editing.fixedLeaf),value=>patch('fixedLeaf',value)));
         if (isSwinging(editing)) {
             properties.append(action('Otočit na druhou stranu', () => patch('side',-editing.side)));
             if (editing.kind!=='gate') properties.append(action('Přehodit pant vlevo / vpravo', () => patch('hinge',-(editing.hinge ?? 1))));
         }
+    } else if (editing.kind==='dimension' && (editing.links?.a||editing.links?.b)) {
+        const measurement=document.createElement('output');
+        measurement.textContent=`${number.format(Math.round(distance(editing.a,editing.b)))} mm`;
+        properties.append(measurement,field('Odsazení (mm)',editing.extension,{},value=>patch('extension',value)));
     } else {
         if (editing.kind === 'note' || editing.kind === 'room') {
             const key = editing.kind === 'note' ? 'text' : 'title';
@@ -987,7 +1065,7 @@ function allowReplace() {
 function replacePlan(next) {
     backgroundIO++;
     setBackgroundLoading(false);
-    plan = cleanPlan = next;
+    plan = cleanPlan = recoverDimensions(next);
     past.length = future.length = 0;
     selectedIds.clear();
     showProperties(false);
@@ -1096,9 +1174,9 @@ function exportDrawing(format) {
     } catch { notify('Výkres se nepodařilo exportovat.'); }
 }
 
-function printDrawing() {
+function printDrawing(filled) {
     const floor = document.querySelector('.floor-name').textContent.trim();
-    if (!renderPrintSheet(printSheet,plan,floor,daylight.valueAsNumber/100,renderUnderlay)) {
+    if (!renderPrintSheet(printSheet,plan,floor,daylight.valueAsNumber/100,renderUnderlay,filled)) {
         notify('Výkres je prázdný.');
         return;
     }
@@ -1123,6 +1201,7 @@ for (const button of byId('tools').querySelectorAll('[data-tool]')) {
 }
 for (const id of ['undo','redo','fit']) icon(byId(id),id);
 icon(byId('toggle-grid'),'grid');
+icon(byId('toggle-wall-fill'),'wallFill');
 icon(byId('toggle-snap'),'snap');
 icon(byId('toggle-properties'),'settings');
 icon(byId('open-fixtures'),'fixture');
@@ -1184,11 +1263,8 @@ byId('zoom-out').onclick = () => setZoomPercent(zoomPercent()-10);
 byId('zoom-in').onclick = () => setZoomPercent(zoomPercent()+10);
 zoomLevel.onchange=()=>setZoomPercent(Number(zoomLevel.value));
 daylight.oninput = queueDraw;
-const grid = byId('grid');
 function setGrid(mode) {
     gridMode=mode;
-    grid.checked=mode!=='off';
-    grid.dataset.mode=mode;
     const button=byId('toggle-grid');
     button.dataset.mode=mode;
     button.setAttribute('aria-pressed',String(mode!=='off'));
@@ -1196,14 +1272,26 @@ function setGrid(mode) {
     button.title=gridLabels[mode]+' · přepnout';
     queueDraw();
 }
-grid.onchange=()=>setGrid(grid.checked?'coarse':'off');
 byId('toggle-grid').onclick=()=>setGrid(gridModes[(gridModes.indexOf(gridMode)+1)%gridModes.length]);
-const snap = byId('snap');
-snap.onchange = () => {
-    byId('toggle-snap').setAttribute('aria-pressed',String(snap.checked));
+byId('toggle-snap').onclick = () => {
+    magneticSnap=!magneticSnap;
+    byId('toggle-snap').setAttribute('aria-pressed',String(magneticSnap));
     queueDraw();
 };
-byId('toggle-snap').onclick = () => snap.click();
+function setWallFill(filled,persist = true) {
+    wallFill=filled;
+    const button=byId('toggle-wall-fill');
+    button.setAttribute('aria-pressed',String(filled));
+    button.title=filled?'Stěny s výplní · přepnout na obrysy':'Obrysy stěn · přepnout na výplň';
+    for (const option of printDialog.querySelectorAll('[data-print]')) {
+        option.setAttribute('aria-pressed',String((option.dataset.print==='filled')===filled));
+    }
+    if (persist) {
+        try { localStorage.setItem(wallFillKey,filled?'filled':'outline'); } catch { /* Use the session setting. */ }
+    }
+    queueDraw();
+}
+byId('toggle-wall-fill').onclick=()=>setWallFill(!wallFill);
 byId('grid-step').onchange = queueDraw;
 function menuAction(id, action) {
     byId(id).onclick = () => {
@@ -1226,7 +1314,16 @@ byId('background-file').onchange = event => {
     event.target.value = '';
 };
 menuAction('open-export', () => byId('export-dialog').showModal());
-menuAction('print-plan',printDrawing);
+menuAction('print-plan',()=>printDialog.showModal());
+for (const option of printDialog.querySelectorAll('[data-print]')) {
+    icon(option,'wallFill');
+    option.onclick=()=>{
+        const filled=option.dataset.print==='filled';
+        printDialog.close();
+        setWallFill(filled);
+        printDrawing(filled);
+    };
+}
 window.addEventListener('afterprint',()=>printSheet.replaceChildren());
 for (const button of document.querySelectorAll('[data-export]')) {
     button.onclick = () => {
@@ -1270,7 +1367,7 @@ function exitToSelect() {
     setTool('select');
     canvas.focus({preventScroll:true});
 }
-for (const dialog of [projectMenu,fixturesDialog,byId('export-dialog')]) {
+for (const dialog of [projectMenu,fixturesDialog,printDialog,byId('export-dialog')]) {
     dialog.addEventListener('cancel',event=>{
         event.preventDefault();
         dialog.close();
@@ -1278,7 +1375,7 @@ for (const dialog of [projectMenu,fixturesDialog,byId('export-dialog')]) {
     });
 }
 window.addEventListener('keydown', event => {
-    if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open) return;
+    if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open || printDialog.open) return;
     const key = event.key.toLowerCase();
     if (key==='shift') updateShift(true);
     if (key==='escape') {
@@ -1352,5 +1449,6 @@ new ResizeObserver(([entry]) => {
 }).observe(byId('drawing'));
 setTheme(restoreTheme());
 setGrid('coarse');
+try { setWallFill(localStorage.getItem(wallFillKey)!=='outline',false); } catch { setWallFill(true,false); }
 setTool('select');
 refreshPlan();

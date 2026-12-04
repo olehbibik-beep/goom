@@ -1,5 +1,5 @@
-import {FIXTURES, fixtureFrame, frame, isOpening, isSwinging, point, wallEdges} from './geometry.js?v=8';
-import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=8';
+import {distance, FIXTURES, fixtureFrame, frame, isOpening, isSwinging, point, wallEdges} from './geometry.js?v=9';
+import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=9';
 
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
@@ -25,6 +25,7 @@ function fillPolygon(ctx, corners) {
 }
 
 export function dimensionPoints(shape) {
+    if (distance(shape.a,shape.b)<1) return [shape.a,shape.b];
     const {normal} = frame(shape.a, shape.b);
     return [point(shape.a, normal, shape.extension), point(shape.b, normal, shape.extension)];
 }
@@ -36,6 +37,7 @@ export function roomArea(shape) {
 }
 
 function renderDimension(ctx, shape) {
+    if (distance(shape.a,shape.b)<1) return;
     const [a, b] = dimensionPoints(shape);
     const {normal, direction, length} = frame(shape.a, shape.b);
     const flip = Math.sign(shape.extension) || 1;
@@ -74,8 +76,9 @@ function renderOpening(ctx, edge, opening, thickness, highlighted, colors) {
         stroke(ctx,[a,b]);
         ctx.restore();
     }
-    for (const {pivot,leaf,angle,sweep,radius} of swingLeaves(edge,opening)) {
+    for (const {pivot,leaf,angle,sweep,radius,fixed} of swingLeaves(edge,opening)) {
         stroke(ctx,[pivot,leaf]);
+        if (fixed) continue;
         ctx.beginPath();
         ctx.arc(pivot.x,pivot.y,radius,angle,angle+sweep,sweep<0);
         ctx.stroke();

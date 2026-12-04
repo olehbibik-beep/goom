@@ -1,7 +1,7 @@
-import {clamp, distance, dot, point, segmentCrossings, vector, wallGaps} from './geometry.js?v=8';
-import {parallelCut, planWalls, wallParts} from './construction.js?v=8';
+import {clamp, distance, dot, isOpening, point, segmentCrossings, vector, wallGaps} from './geometry.js?v=9';
+import {parallelCut, planWalls, wallParts} from './construction.js?v=9';
 
-export function eraseTarget(shapes,at,tolerance) {
+export function eraseWallAt(shapes,at,tolerance) {
     const parts=wallParts(shapes);
     let best;
     for (const part of parts) {
@@ -9,37 +9,53 @@ export function eraseTarget(shapes,at,tolerance) {
         const gap=Math.abs(dot(vector(part.a,at),part.normal));
         if (!best || gap<best.gap) best={part,gap};
     }
-    if (!best) return null;
-    const {part}=best, {wall}=part;
-    const hit=clamp(dot(vector(wall.a,at),wall.direction),part.from,part.to);
-    let from=part.from, to=part.to;
-    for (const other of parts) {
-        if (other.wall===wall || Math.abs(dot(wall.normal,other.normal))>.99999) continue;
-        for (const [fraction] of segmentCrossings(wall,other)) {
-            const cut=fraction*wall.length;
-            if (cut<=hit && cut>from) from=cut;
-            if (cut>hit && cut<to) to=cut;
-        }
-    }
-    if (from===0 && to===wall.length && to>900) {
-        from=clamp(hit-450,0,to-900);
-        to=from+900;
-    }
-    return {a:point(wall.a,wall.direction,from),b:point(wall.a,wall.direction,to),normal:wall.normal,half:wall.half};
+    return best?.part.wall;
 }
 
-export function eraseHit(target,at,tolerance) {
+function eraseHit(target,at,tolerance) {
     const local=vector(target.a,at);
     const along=local.x*target.normal.y-local.y*target.normal.x;
     return along>=-tolerance && along<=distance(target.a,target.b)+tolerance
         && Math.abs(dot(local,target.normal))<=target.half+tolerance;
 }
 
+export function erasePoint(shapes,wall,raw,step,tolerance) {
+    const along=clamp(dot(vector(wall.a,raw),wall.direction),0,wall.length);
+    if (!step) return along;
+    const marks=[0,wall.length];
+    for (const part of wallParts(shapes)) {
+        if (part.wall===wall) marks.push(part.from,part.to);
+        else if (Math.abs(dot(wall.normal,part.normal))<.99999) {
+            for (const [fraction] of segmentCrossings(wall,part)) marks.push(fraction*wall.length);
+        }
+    }
+    let best=null, nearest=tolerance;
+    for (const mark of marks) {
+        const gap=Math.abs(mark-along);
+        if (gap<nearest) { best=mark; nearest=gap; }
+    }
+    return best ?? clamp(Math.round(along/step)*step,0,wall.length);
+}
+
+export function eraseRange(wall,start,end) {
+    if (Math.abs(end-start)<1) return null;
+    return {a:point(wall.a,wall.direction,Math.min(start,end)),b:point(wall.a,wall.direction,Math.max(start,end)),
+        normal:wall.normal,half:wall.half};
+}
+
 export function eraseSpan(shapes,target) {
     const changed=new Map();
+    const erasedOpenings=new Set();
+    const openings=shapes.filter(isOpening);
     for (const wall of planWalls(shapes)) {
         const cut=parallelCut(wall,target);
         if (!cut) continue;
+        for (const opening of openings) {
+            if (opening.host===wall.shape.id && opening.edge===wall.index
+                && opening.offset+opening.width/2>cut[0]+.02 && opening.offset-opening.width/2<cut[1]-.02) {
+                erasedOpenings.add(opening.id);
+            }
+        }
         const shape=changed.get(wall.shape.id)||wall.shape;
         const gaps=(shape.gaps||[]).filter(gap=>gap.edge!==wall.index);
         const spans=[...wallGaps(shape,wall.index,wall.length),cut].sort((a,b)=>a[0]-b[0]);
@@ -52,6 +68,6 @@ export function eraseSpan(shapes,target) {
         gaps.push(...merged.map(([lo,hi])=>({edge:wall.index,from:lo/wall.length,to:hi/wall.length})));
         changed.set(shape.id,{...shape,gaps});
     }
-    return shapes.map(shape=>changed.get(shape.id)||shape)
+    return shapes.filter(shape=>!erasedOpenings.has(shape.id)).map(shape=>changed.get(shape.id)||shape)
         .filter(shape=>shape.kind!=='wall' || !shape.gaps?.some(gap=>gap.from===0 && gap.to===1));
 }

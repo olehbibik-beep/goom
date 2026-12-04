@@ -1,6 +1,6 @@
-import {fixtureFrame, frame, isOpening, isSwinging, point} from './geometry.js?v=8';
-import {freeGate, openingEdge, swingLeaves, wallParts} from './construction.js?v=8';
-import {dimensionPoints} from './render.js?v=8';
+import {fixtureFrame, frame, isOpening, isSwinging, point} from './geometry.js?v=9';
+import {freeGate, openingEdge, swingLeaves, wallParts} from './construction.js?v=9';
+import {dimensionPoints} from './render.js?v=9';
 
 export function selectionRect(a,b) {
     return {left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),top:Math.min(a.y,b.y),bottom:Math.max(a.y,b.y)};
@@ -39,8 +39,9 @@ function textIntersects(at,text,rect) {
 }
 
 function swingIntersects(edge,opening,rect) {
-    return swingLeaves(edge,opening).some(({pivot,leaf,angle,sweep,radius})=>{
+    return swingLeaves(edge,opening).some(({pivot,leaf,angle,sweep,radius,fixed})=>{
         if (lineIntersects(pivot,leaf,rect)) return true;
+        if (fixed) return false;
         let previous=point(pivot,{x:Math.cos(angle),y:Math.sin(angle)},radius);
         for(let i=1;i<=24;i++) {
             const theta=angle+sweep*i/24;

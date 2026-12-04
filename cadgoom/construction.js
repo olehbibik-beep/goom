@@ -1,4 +1,4 @@
-import {clamp, cross, distance, dot, frame, isOpening, point, vector, wallEdges, wallGaps} from './geometry.js?v=8';
+import {clamp, cross, distance, dot, frame, isOpening, point, vector, wallEdges, wallGaps} from './geometry.js?v=9';
 
 const geometry = new WeakMap();
 const solidGeometry = new WeakMap();
@@ -158,19 +158,24 @@ export function swingLeaves(edge,opening) {
     const a=point(edge.a,direction,opening.offset-opening.width/2);
     const b=point(edge.a,direction,opening.offset+opening.width/2);
     const hinge=opening.hinge ?? 1;
-    const hinges=opening.kind==='gate'?[1,-1]:[hinge];
+    const hinges=opening.kind==='gate'?[1,-1]:opening.fixedLeaf?[hinge,-hinge]:[hinge];
     return hinges.map(side=>{
-        const pivot=side===1?a:b, radius=opening.width/hinges.length;
-        const angle=Math.atan2(direction.y*side,direction.x*side), sweep=opening.side*side*Math.PI/2;
-        return {pivot,radius,angle,sweep,leaf:point(pivot,normal,radius*opening.side)};
+        const fixed=Boolean(opening.fixedLeaf && side!==hinge);
+        const pivot=side===1?a:b;
+        const radius=opening.fixedLeaf?opening.width*(fixed?1/3:2/3):opening.width/hinges.length;
+        const angle=Math.atan2(direction.y*side,direction.x*side);
+        const sweep=opening.side*side*(fixed?Math.PI/12:Math.PI/2);
+        const leaf=fixed?point(pivot,{x:Math.cos(angle+sweep),y:Math.sin(angle+sweep)},radius)
+            :point(pivot,normal,radius*opening.side);
+        return {pivot,radius,angle,sweep,leaf,fixed};
     });
 }
 
 export function swingHit(cursor,edge,opening,tolerance) {
-    return swingLeaves(edge,opening).some(({pivot,radius,angle,sweep,leaf})=>{
+    return swingLeaves(edge,opening).some(({pivot,radius,angle,sweep,leaf,fixed})=>{
         const facing=Math.atan2(cursor.y-pivot.y,cursor.x-pivot.x);
         const turn=((facing-angle)*Math.sign(sweep)+Math.PI*2)%(Math.PI*2);
-        return (turn<=Math.abs(sweep) && Math.abs(distance(cursor,pivot)-radius)<tolerance)
+        return (!fixed && turn<=Math.abs(sweep) && Math.abs(distance(cursor,pivot)-radius)<tolerance)
             || segmentDistance(cursor,pivot,leaf)<tolerance;
     });
 }

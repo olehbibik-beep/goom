@@ -121,6 +121,10 @@ const validPoint = value => Boolean(value && [value.x, value.y].every(n => Numbe
 const segment = shape => validPoint(shape.a) && validPoint(shape.b) && distance(shape.a, shape.b) >= 1;
 const thickness = value => Number.isFinite(value) && value >= 30 && value <= 1200;
 const title = value => typeof value === 'string' && value.length <= 120;
+const dimensionLink = link => link && typeof link.host==='string' && link.host.length>0
+    && Number.isFinite(link.t) && Math.abs(link.t)<=2 && (link.side==null || (Number.isFinite(link.side)&&Math.abs(link.side)<=2))
+    && (link.edge==null || (Number.isInteger(link.edge)&&link.edge>=0&&link.edge<4))
+    && (link.cap==null || ['a','b'].includes(link.cap));
 const validBackground = value => typeof value.name === 'string' && validPoint(value.a)
     && Number.isFinite(value.width) && value.width >= 100 && value.width <= MAX_COORDINATE
     && Number.isFinite(value.ratio) && value.ratio > 0 && value.ratio <= 100
@@ -158,7 +162,9 @@ export function validatePlan(plan) {
                     || shape.size < .3 || shape.size > 4) return false;
                 break;
             case 'dimension':
-                if (!segment(shape) || !Number.isFinite(shape.extension) || Math.abs(shape.extension) > MAX_COORDINATE) return false;
+                if (!validPoint(shape.a) || !validPoint(shape.b) || !Number.isFinite(shape.extension) || Math.abs(shape.extension)>MAX_COORDINATE
+                    || (shape.links!=null && (typeof shape.links!=='object' || Array.isArray(shape.links)
+                        || Object.entries(shape.links).some(([end,link])=>!['a','b'].includes(end)||!dimensionLink(link))))) return false;
                 break;
             case 'door':
             case 'gate':
@@ -166,7 +172,8 @@ export function validatePlan(plan) {
             case 'window':
                 if (!Number.isFinite(shape.width) || shape.width < 200 || shape.width > 10000
                     || !Number.isInteger(shape.edge) || ![1, -1].includes(shape.side)
-                    || (shape.hinge != null && ![1,-1].includes(shape.hinge))) return false;
+                    || (shape.hinge != null && ![1,-1].includes(shape.hinge))
+                    || (shape.fixedLeaf!=null && (shape.kind!=='door' || typeof shape.fixedLeaf!=='boolean'))) return false;
                 break;
             case 'note': if (!validPoint(shape.a) || !title(shape.text) || !shape.text.trim()) return false; break;
             default: return false;
