@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
-    <link rel="stylesheet" href="editor.css?v=11">
+    <link rel="stylesheet" href="editor.css?v=12">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -64,6 +64,12 @@
             <div id="drawing">
                 <img class="workspace-whale" src="../Logo.png" alt="">
                 <canvas id="plan" tabindex="0" aria-label="Kreslicí plocha"></canvas>
+                <div id="source-view" role="group" aria-label="Zobrazení importovaného výkresu" hidden>
+                    <button type="button" data-source-mode="original">Originál</button>
+                    <button type="button" data-source-mode="edit">Úpravy</button>
+                    <button type="button" data-source-mode="overlay">Překrytí</button>
+                </div>
+                <div id="render-loading" role="status" aria-label="Zpracovávám výkres" hidden><span></span></div>
                 <span id="scale-mark" aria-hidden="true"></span>
                 <button type="button" id="empty-project-key" title="Nabídka projektu (F)" aria-label="Nabídka projektu (F)" hidden>F</button>
             </div>
@@ -171,6 +177,6 @@
     <article id="print-sheet"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=11"></script>
+    <script type="module" src="editor.js?v=12"></script>
 </body>
 </html>

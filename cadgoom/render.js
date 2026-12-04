@@ -1,5 +1,5 @@
-import {distance, FIXTURES, fixtureFrame, frame, isOpening, isSwinging, noteFrame, point, wallEdges} from './geometry.js?v=11';
-import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=11';
+import {distance, FIXTURES, fixtureFrame, frame, isOpening, isSwinging, noteFrame, point, wallEdges} from './geometry.js?v=12';
+import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=12';
 
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
@@ -182,7 +182,7 @@ function drawFixture(ctx, shape, fillCanopy) {
     ctx.restore();
 }
 
-export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 'light', outlineOnly = false, colorLandscape = theme!=='mono'} = {}) {
+export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumLine = 0, theme = 'light', outlineOnly = false, colorLandscape = theme!=='mono'} = {}) {
     const colors = palettes[theme] || palettes.light;
     const isSelected = id => selected === id || (selected instanceof Set && selected.has(id));
     const parts = wallParts(shapes);
@@ -199,6 +199,7 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 
     }
     for (const shape of shapes) {
         const highlighted=isSelected(shape.id);
+        ctx.lineWidth=!highlighted&&shape.weight!=null?Math.max(.02,minimumLine,shape.weight):lineWidth;
         ctx.strokeStyle = ctx.fillStyle = highlighted ? colors.selection : colors.ink;
         if (isOpening(shape)) {
             const edge = openingEdge(shapes,shape);

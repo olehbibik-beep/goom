@@ -1,6 +1,6 @@
-import {distance, frame, isOpening, point, polylineEdges, projectOntoEdge, vector} from './geometry.js?v=11';
-import {openingEdge, wallOutline, wallParts} from './construction.js?v=11';
-import {dimensionPoints} from './render.js?v=11';
+import {distance, frame, isOpening, point, polylineEdges, projectOntoEdge, vector} from './geometry.js?v=12';
+import {openingEdge, wallOutline, wallParts} from './construction.js?v=12';
+import {dimensionPoints} from './render.js?v=12';
 
 const edgesCache = new WeakMap();
 const lineKinds = ['line','arrow','barrier','gateSpan','wicketSpan'];

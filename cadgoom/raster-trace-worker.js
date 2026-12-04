@@ -1,4 +1,4 @@
-import {addPath, newDrawing} from './import-geometry.js?v=11';
+import {addPath, newDrawing} from './import-geometry.js?v=12';
 
 function maskInk({pixels,width,height}) {
     const gray=new Uint8Array(width*height), counts=new Uint32Array(256);
@@ -92,7 +92,7 @@ function pathsFromSkeleton(ink,width,height) {
         }
     }
     const point=p=>({x:p%width,y:Math.floor(p/width)});
-    const minLength=Math.max(10,Math.round(Math.max(width,height)*.008));
+    const minLength=Math.max(5,Math.round(Math.max(width,height)*.0015));
     function walk(first,dir) {
         let at=first;
         const points=[point(at)];

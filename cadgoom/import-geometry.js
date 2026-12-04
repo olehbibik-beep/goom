@@ -1,4 +1,4 @@
-import {distance, MAX_COORDINATE} from './geometry.js?v=11';
+import {distance, MAX_COORDINATE} from './geometry.js?v=12';
 
 export const MAX_IMPORTED_VERTICES=80000;
 
@@ -6,7 +6,7 @@ export function newDrawing() {
     return {paths:[],notes:[],warnings:new Set(),vertices:0};
 }
 
-export function addPath(drawing,points,closed=false) {
+export function addPath(drawing,points,closed=false,weight=null) {
     const clean=[];
     for (const point of points) {
         if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
@@ -19,7 +19,7 @@ export function addPath(drawing,points,closed=false) {
         return;
     }
     drawing.vertices+=clean.length;
-    drawing.paths.push({points:clean,closed});
+    drawing.paths.push({points:clean,closed,weight});
 }
 
 export function addNote(drawing,text,at,height,angle=0) {
@@ -74,9 +74,10 @@ export function editableShapes(drawing,{scale=1,origin,limit=5000}={}) {
         for (let i=0;i<points.length-1;i+=1024) {
             if (shapes.length>=limit) break;
             const [a,...vertices]=points.slice(i,i+1025);
-            const id=crypto.randomUUID();
-            if (vertices.length===1 && distance(a,vertices[0])>=1) shapes.push({id,kind:'line',a,b:vertices[0]});
-            else if (vertices.length>1) shapes.push({id,kind:'polyline',a,vertices,closed:path.closed&&!split});
+            const weight=Number.isFinite(path.weight)?Math.min(1200,path.weight*scale):null;
+            const shape={id:crypto.randomUUID(),a,...(weight!=null?{weight}:{})};
+            if (vertices.length===1 && distance(a,vertices[0])>=1) shapes.push({...shape,kind:'line',b:vertices[0]});
+            else if (vertices.length>1) shapes.push({...shape,kind:'polyline',vertices,closed:path.closed&&!split});
         }
         if (shapes.length>=limit) { drawing.warnings.add('limit prvků'); break; }
     }

@@ -1,4 +1,4 @@
-import {addNote, addPath, curvePoints, ellipsePoints, mapPoint, newDrawing} from './import-geometry.js?v=11';
+import {addNote, addPath, curvePoints, ellipsePoints, mapPoint, newDrawing} from './import-geometry.js?v=12';
 
 const namespace='http://www.w3.org/2000/svg';
 const numberPattern=/[-+]?(?:\d*\.\d+|\d+\.?)(?:e[-+]?\d+)?/gi;

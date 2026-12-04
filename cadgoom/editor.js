@@ -1,14 +1,16 @@
 import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isSwinging,
-    MAX_COORDINATE, nearestWall, noteFrame, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=11';
-import {freeGate, openingEdge, swingHit} from './construction.js?v=11';
-import {drawDaylight} from './daylight.js?v=11';
-import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=11';
-import {selectionRect, selectShapes} from './selection.js?v=11';
-import {findSnap} from './snap.js?v=11';
-import {renderPrintSheet} from './print.js?v=11';
-import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=11';
-import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=11';
-import {drawingTypes, importDrawing} from './drawing-import.js?v=11';
+    MAX_COORDINATE, nearestWall, noteFrame, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=12';
+import {freeGate, openingEdge, swingHit} from './construction.js?v=12';
+import {drawDaylight} from './daylight.js?v=12';
+import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=12';
+import {selectionRect, selectShapes} from './selection.js?v=12';
+import {findSnap} from './snap.js?v=12';
+import {renderPrintSheet} from './print.js?v=12';
+import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=12';
+import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=12';
+import {drawingTypes, importDrawing} from './drawing-import.js?v=12';
+import {OriginalPlan} from './original-plan.js?v=12';
+import {loadOriginal, originalDataUrl, originalFromDataUrl, SOURCE_FILE_LIMIT, storeOriginal} from './source-storage.js?v=12';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -27,10 +29,14 @@ const printSheet = byId('print-sheet');
 const printDialog = byId('print-dialog');
 const pdfPageDialog = byId('pdf-page-dialog');
 const drawingFile = byId('background-file');
+const sourceView = byId('source-view');
+const renderLoading = byId('render-loading');
 const storeKey = 'goom-cadgoom-draft-v1';
 const themeKey = 'goom-cadgoom-theme';
 const wallFillKey = 'goom-cadgoom-wall-fill';
 const baseScale = 0.065;
+const minScale=.0001;
+const maxScale=96;
 const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 2});
 const camera = {x: 0, y: 0, scale: baseScale};
 const defaults = {thickness: 200, door: 900, gate: 3000, wicket: 1000};
@@ -162,15 +168,53 @@ let drawingHeight = 0;
 let pixelRatio = 1;
 let backgroundImage;
 let backgroundIO = 0;
+let originalPlan;
+let zoomReference=baseScale;
+let renderTimer;
+const renderWork=new Set();
+const originalViews=new WeakMap();
 
 function notify(text) {
     message = text;
     byId('hint').textContent = text || hints[tool];
 }
 
+function renderBusy(reason,active) {
+    if (active) renderWork.add(reason);
+    else renderWork.delete(reason);
+    if (!renderWork.size) {
+        clearTimeout(renderTimer);
+        renderTimer=null;
+        renderLoading.hidden=true;
+    } else if (renderLoading.hidden&&!renderTimer) renderTimer=setTimeout(()=>{
+        renderTimer=null;
+        renderLoading.hidden=false;
+    },140);
+}
+
+function displayedShapes(shapes=plan.shapes) {
+    const bg=plan.background;
+    const id=bg?.mode==='original'&&bg.source?.id;
+    if (!id) return shapes;
+    const cached=originalViews.get(shapes);
+    if (cached?.id===id) return cached.shapes;
+    const visible=shapes.filter(shape=>shape.sourceId!==id);
+    originalViews.set(shapes,{id,shapes:visible});
+    return visible;
+}
+
 function updateBackground() {
-    const data = plan.background?.data;
-    byId('drawing').toggleAttribute('data-underlay',Boolean(data&&!plan.background.hidden));
+    const bg=plan.background, data=bg?.data;
+    byId('drawing').toggleAttribute('data-underlay',Boolean(data&&!bg.hidden));
+    sourceView.hidden=!bg?.source;
+    for (const button of sourceView.querySelectorAll('[data-source-mode]')) {
+        button.setAttribute('aria-pressed',String(bg?.mode===button.dataset.sourceMode));
+    }
+    if (originalPlan?.source.id!==bg?.source?.id) {
+        originalPlan?.close();
+        originalPlan=bg?.source?new OriginalPlan(bg.source,queueDraw,active=>renderBusy('preview',active)):null;
+    }
+    if (bg?.hidden) originalPlan?.cancel();
     if (backgroundImage?.source === data) return;
     if (!data) {
         backgroundImage = undefined;
@@ -187,7 +231,7 @@ function refreshPlan() {
     projectName.value = plan.name;
     byId('undo').disabled = !past.length;
     byId('redo').disabled = !future.length;
-    selectedIds = new Set(plan.shapes.filter(item=>selectedIds.has(item.id)).map(item=>item.id));
+    selectedIds = new Set(displayedShapes().filter(item=>selectedIds.has(item.id)).map(item=>item.id));
     byId('empty-project-key').hidden = plan.shapes.length > 0 || Boolean(plan.background);
     renderProperties();
     renderBackgroundProperties();
@@ -268,7 +312,7 @@ function squareCorner(origin, at, xSign = Math.sign(at.x-origin.x) || 1, ySign =
 function snapPoint(raw, from, shift, kind = tool, excludedId) {
     const useSnap = snapActive();
     const magnetic = useSnap && snapTools.includes(kind)
-        && findSnap(plan.shapes,raw,14/camera.scale,{joinWalls:kind==='wall'||kind==='room',exclude:excludedId,dimension:kind==='dimension'});
+        && findSnap(displayedShapes(),raw,14/camera.scale,{joinWalls:kind==='wall'||kind==='room',exclude:excludedId,dimension:kind==='dimension'});
     let at = magnetic ? magnetic.at : useSnap ? {x:roundToGrid(raw.x),y:roundToGrid(raw.y)} : raw;
     if (kind==='room' && from && shift) {
         const corner = squareCorner(from,at);
@@ -282,14 +326,14 @@ function snapPoint(raw, from, shift, kind = tool, excludedId) {
 
 function zoomAt(multiplier, screen = {x:drawingWidth / 2, y:drawingHeight / 2}) {
     const fixed = worldAt(screen);
-    camera.scale = clamp(camera.scale * multiplier, 0.002, 2.5);
+    camera.scale = clamp(camera.scale * multiplier,minScale,maxScale);
     camera.x = screen.x - fixed.x * camera.scale;
     camera.y = screen.y - fixed.y * camera.scale;
     queueDraw();
 }
-const zoomPercent = () => Math.round(camera.scale / baseScale * 100);
+const zoomPercent = () => Math.max(1,Math.round(camera.scale / zoomReference * 100));
 function setZoomPercent(percent) {
-    zoomAt(baseScale * percent / 100 / camera.scale);
+    zoomAt(zoomReference * percent / 100 / camera.scale);
     updateZoomDisplay();
 }
 
@@ -306,7 +350,8 @@ function updateZoomDisplay() {
 }
 
 function fit() {
-    const bounds = drawingBounds(plan.shapes, plan.background);
+    const sourceOnly=plan.background?.mode==='original'&&plan.background.source;
+    const bounds=drawingBounds(sourceOnly?[]:plan.shapes,plan.background);
     if (!bounds) {
         camera.scale = baseScale;
         camera.x = drawingWidth / 2;
@@ -314,10 +359,11 @@ function fit() {
     } else {
         const width = Math.max(100, drawingWidth - 66);
         const height = Math.max(100, drawingHeight - 66);
-        camera.scale = clamp(Math.min(width / (bounds.right - bounds.left), height / (bounds.bottom - bounds.top)), 0.002, 0.85);
+        camera.scale = clamp(Math.min(width / (bounds.right - bounds.left), height / (bounds.bottom - bounds.top)),minScale,maxScale);
         camera.x = drawingWidth / 2 - (bounds.left + bounds.right) * camera.scale / 2;
         camera.y = drawingHeight / 2 - (bounds.top + bounds.bottom) * camera.scale / 2;
     }
+    zoomReference=plan.background?.source?camera.scale:baseScale;
     queueDraw();
 }
 
@@ -358,14 +404,22 @@ function drawGrid() {
     ctx.stroke();
 }
 
-function renderUnderlay(target, theme) {
-    const bg = plan.background;
-    const image = backgroundImage?.image;
-    if (!bg || bg.hidden || !image?.complete || !image.naturalWidth) return;
+function renderUnderlay(target,theme,screen=null,output=null) {
+    const bg=plan.background;
+    if (!bg||bg.hidden) return;
+    const image=backgroundImage?.image;
     target.save();
-    target.globalAlpha = bg.opacity;
-    if (theme === 'dark') target.filter = 'invert(1) hue-rotate(180deg)';
-    target.drawImage(image, bg.a.x, bg.a.y, bg.width, bg.width / bg.ratio);
+    target.globalAlpha=bg.mode==='original'?1:bg.opacity;
+    if (bg.mode==='original') {
+        target.fillStyle='#fff';
+        target.fillRect(bg.a.x,bg.a.y,bg.width,bg.width/bg.ratio);
+    }
+    if (theme==='dark'&&!bg.source) target.filter='invert(1) hue-rotate(180deg)';
+    const painted=screen&&originalPlan?.paint(target,bg,screen);
+    if (!painted) {
+        const source=output || (image?.complete&&image.naturalWidth?image:null);
+        if (source) target.drawImage(source,bg.a.x,bg.a.y,bg.width,bg.width/bg.ratio);
+    }
     target.restore();
 }
 
@@ -418,9 +472,10 @@ function redraw() {
     ctx.translate(camera.x, camera.y);
     ctx.scale(camera.scale, camera.scale);
     if (gridMode!=='off') drawGrid();
-    const theme = main.dataset.theme;
-    renderUnderlay(ctx,theme);
-    const shapes = moving ? syncDimensions(moving) : plan.shapes;
+    const theme=plan.background?.source&&!plan.background.hidden?'light':main.dataset.theme;
+    const first=worldAt({x:0,y:0}), last=worldAt({x:drawingWidth,y:drawingHeight});
+    renderUnderlay(ctx,theme,{left:first.x,top:first.y,right:last.x,bottom:last.y,scale:camera.scale*pixelRatio});
+    const shapes=displayedShapes(moving?syncDimensions(moving):plan.shapes);
     const pointer = cursor && !drag && !['select','hand','erase'].includes(tool) && !isSpaceDown
         && snapPoint(cursor.raw,anchor,cursor.shift);
     const opening = pointer && (['door','gate','wicket'].includes(tool)&&!anchor || tool==='window'&&windowStart)
@@ -430,7 +485,7 @@ function redraw() {
         : provisionalShape(anchor,pointer.at,pointer.link)));
     const visible = preview ? [...shapes, preview] : shapes;
     drawDaylight(ctx,visible,daylight.valueAsNumber/100,theme,['wall','room'].includes(preview?.kind)?visible:shapes);
-    drawPlan(ctx, visible, {selected:preview?.id || selectedIds, lineWidth:1.8 / camera.scale, theme,outlineOnly:!wallFill});
+    drawPlan(ctx, visible, {selected:preview?.id || selectedIds,lineWidth:1.8/camera.scale,minimumLine:.55/camera.scale,theme,outlineOnly:!wallFill});
     if (pendingErase) drawErasePreview(cursor?.raw);
     if (tool==='select' && !drag?.frame) drawHandles(shapes,theme);
     if (drag?.frame && drag.end) drawSelectionFrame(drag.raw,drag.end);
@@ -452,8 +507,8 @@ function redraw() {
         byId('coordinates').textContent = `X ${number.format(Math.round(at.x))} · Y ${number.format(Math.round(at.y))} mm`;
     }
     updateZoomDisplay();
-    const distances = [20, 50, 100, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000];
-    const mark = distances.findLast(value => value * camera.scale <= 130) || 20;
+    const distances = [1,2,5,10,20,50,100,250,500,1000,2000,5000,10000,20000,50000];
+    const mark = distances.findLast(value => value * camera.scale <= 130) || 1;
     const ruler = byId('scale-mark');
     ruler.style.width = `${mark * camera.scale}px`;
     ruler.textContent = mark >= 1000 ? `${number.format(mark / 1000)} m` : `${mark} mm`;
@@ -521,7 +576,7 @@ function drawSnapMarker({at,type},theme) {
 
 function hitShape(raw) {
     const threshold = 10 / camera.scale;
-    for (const shape of [...plan.shapes].reverse()) {
+    for (const shape of [...displayedShapes()].reverse()) {
         if (isOpening(shape)) {
             const wall = plan.shapes.find(item => item.id === shape.host);
             const edge = wallEdges(wall)[shape.edge];
@@ -847,7 +902,7 @@ function finishDrag(event) {
         if (drag.frame) {
             const end=canvasPoint(event);
             const ids=distance(drag.screen,end)>3
-                ?selectShapes(plan.shapes,selectionRect(drag.raw,worldAt(end))):new Set();
+                ?selectShapes(displayedShapes(),selectionRect(drag.raw,worldAt(end))):new Set();
             if (drag.additive) for (const id of selectedIds) ids.add(id);
             setSelection(ids,false);
             if (ids.size) notify(`Vybrané prvky: ${ids.size}`);
@@ -1081,8 +1136,10 @@ function renderBackgroundProperties() {
     check.checked=!bg.hidden;
     check.onchange=()=>edit({hidden:!check.checked});
     visibility.append('Zobrazit předlohu',check);
-    properties.append(name, visibility, field('Šířka (mm)', bg.width, {min:100}, width => edit({width})),
-        field('Krytí (%)', Math.round(bg.opacity * 100), {min:5,max:100}, opacity => edit({opacity:opacity / 100})));
+    properties.append(name);
+    if (!bg.source) properties.append(visibility);
+    properties.append(field('Šířka (mm)',bg.width,{min:1},width=>edit({width})));
+    if (bg.mode!=='original') properties.append(field('Krytí (%)',Math.round(bg.opacity*100),{min:5,max:100},opacity=>edit({opacity:opacity/100})));
     for (const axis of ['x','y']) {
         properties.append(field(`${axis.toUpperCase()} (mm)`, bg.a[axis], {}, value => edit({a:{...bg.a,[axis]:value}})));
     }
@@ -1113,20 +1170,40 @@ function download(content, suffix, mime) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function saveProject() {
+async function saveProject() {
     projectName.blur();
-    download(JSON.stringify(plan), 'cadgoom', 'application/json');
-    cleanPlan = plan;
-    notify('Výkres byl stažen.');
+    const snapshot=plan;
+    let originalFile;
+    const id=snapshot.background?.source?.id;
+    if (id) {
+        renderBusy('save',true);
+        try {
+            const original=await loadOriginal(id);
+            if (original) originalFile=await originalDataUrl(original);
+        } catch { /* Keep the editable project and preview downloadable. */ }
+        finally { renderBusy('save',false); }
+    }
+    download(JSON.stringify({...snapshot,...(originalFile?{originalFile}:{})}),'cadgoom','application/json');
+    if (plan===snapshot) cleanPlan=plan;
+    notify(id&&!originalFile?'Výkres byl stažen s uloženým náhledem předlohy.':'Výkres byl stažen.');
 }
 
 async function openProject(file) {
     if (!file) return;
     try {
-        if (file.size > FILE_SIZE_LIMIT + 4 * 1024 * 1024) throw Error();
-        const next = JSON.parse(await file.text());
+        if (file.size>FILE_SIZE_LIMIT+8*1024*1024+Math.ceil(SOURCE_FILE_LIMIT*4/3)) throw Error();
+        const {originalFile,...next}=JSON.parse(await file.text());
         if (!validatePlan(next)) throw Error();
-        if (allowReplace()) { replacePlan(next); notify('Výkres byl otevřen.'); }
+        if (!allowReplace()) return;
+        const source=next.background?.source;
+        if (source&&originalFile) {
+            const previousId=source.id, id=crypto.randomUUID();
+            await storeOriginal(id,originalFromDataUrl(originalFile,source.type));
+            source.id=id;
+            next.shapes=next.shapes.map(shape=>shape.sourceId===previousId?{...shape,sourceId:id}:shape);
+        }
+        replacePlan(next);
+        notify('Výkres byl otevřen.');
     } catch { notify('Soubor se nepodařilo otevřít. Vyberte platný výkres .cadgoom.'); }
 }
 
@@ -1150,8 +1227,17 @@ async function importBackground(file) {
     try {
         const result=await importDrawing(file,5000-plan.shapes.length,choosePdfPage);
         if (token!==backgroundIO || !result) { if (token===backgroundIO) notify(''); return; }
-        const {shapes,background,warnings,traced}=result;
+        const {shapes,background,page,warnings,traced}=result;
         if (!shapes.length && !background) throw Error('Soubor neobsahuje podporovanou 2D geometrii.');
+        if (background) {
+            const id=crypto.randomUUID();
+            const extension=file.name.toLowerCase().split('.').pop();
+            const mime=page?'application/pdf':`image/${extension==='jpg'?'jpeg':extension}`;
+            await storeOriginal(id,file.slice(0,file.size,mime));
+            if (token!==backgroundIO) return;
+            background.source=page?{id,type:'pdf',page}:{id,type:'image'};
+            for (const shape of shapes) shape.sourceId=id;
+        }
         const first=!plan.shapes.length;
         if (commit({...plan,shapes:[...plan.shapes,...shapes],background:background||plan.background})) {
             if (first) {
@@ -1161,7 +1247,7 @@ async function importBackground(file) {
             setTool('select');
             setSelection([],false);
             fit();
-            if (background) showProperties(true);
+            if (background) showProperties(false);
             const summary=shapes.length?`${traced?'Rozpoznané':'Importované'} prvky: ${number.format(shapes.length)}.`:'Podklad bez rozpoznaných prvků.';
             notify(warnings.length?`${summary} ${warnings.slice(0,5).join(', ')}.`:summary);
         }
@@ -1171,11 +1257,24 @@ async function importBackground(file) {
 
 function setBackgroundLoading(loading) {
     byId('import-background').disabled = byId('choose-background').disabled = loading;
+    renderBusy('import',loading);
 }
 
-function exportDrawing(format) {
+async function outputOriginal() {
+    if (plan.background?.hidden || !originalPlan) return null;
+    renderBusy('output',true);
+    try { return await originalPlan.output(); }
+    catch { return null; }
+    finally { renderBusy('output',false); }
+}
+
+async function exportDrawing(format) {
+    const snapshot=plan;
     const includeBackground = format === 'svg';
-    const bounds = drawingBounds(plan.shapes, includeBackground ? plan.background : null);
+    const picture=includeBackground?await outputOriginal():null;
+    if (snapshot!==plan) return;
+    const shapes=includeBackground?displayedShapes():plan.shapes;
+    const bounds = drawingBounds(shapes,includeBackground&&!plan.background?.hidden?plan.background:null);
     if (!bounds) {
         notify(format === 'dxf' ? 'DXF potřebuje vektorové prvky výkresu.' : 'Výkres je prázdný.');
         return;
@@ -1185,8 +1284,8 @@ function exportDrawing(format) {
     const target = format === 'dxf' ? new DXFPlanContext(width, height) : new SVGPlanContext(width, height);
     target.translate(-bounds.left, -bounds.top);
     try {
-        if (includeBackground) renderUnderlay(target);
-        drawPlan(target,plan.shapes,{outlineOnly:format==='dxf'});
+        if (includeBackground) renderUnderlay(target,undefined,null,picture);
+        drawPlan(target,shapes,{outlineOnly:format==='dxf'});
         const contents=format==='dxf'?target.toDXF():target.toSVG()
             .replace(`width="${width}" height="${height}"`,`width="${width}mm" height="${height}mm"`);
         download(contents,format,format==='svg'?'image/svg+xml':'application/dxf');
@@ -1195,9 +1294,13 @@ function exportDrawing(format) {
 }
 
 async function printDrawing(filled) {
+    const snapshot=plan;
     try { await document.querySelector('.workspace-whale').decode(); } catch { /* Printing still works if the logo is unavailable. */ }
+    const picture=await outputOriginal();
+    if (snapshot!==plan) return;
     const floor = document.querySelector('.floor-name').textContent.trim();
-    if (!renderPrintSheet(printSheet,plan,floor,daylight.valueAsNumber/100,renderUnderlay,filled)) {
+    const visible={...plan,shapes:displayedShapes(),background:plan.background?.hidden?null:plan.background};
+    if (!renderPrintSheet(printSheet,visible,floor,daylight.valueAsNumber/100,target=>renderUnderlay(target,undefined,null,picture),filled)) {
         notify('Výkres je prázdný.');
         return;
     }
@@ -1329,6 +1432,19 @@ byId('project-file').onchange = event => {
     event.target.value = '';
 };
 drawingFile.accept=drawingTypes;
+for (const button of sourceView.querySelectorAll('[data-source-mode]')) {
+    button.onclick=()=>{
+        const mode=button.dataset.sourceMode;
+        const bg=plan.background;
+        if (!bg?.source||bg.mode===mode) return;
+        const unchanged=cleanPlan===plan;
+        plan={...plan,background:{...bg,mode,hidden:mode==='edit'}};
+        if (unchanged) cleanPlan=plan;
+        setTool('select');
+        refreshPlan();
+        canvas.focus({preventScroll:true});
+    };
+}
 menuAction('import-background', () => drawingFile.click());
 byId('choose-background').onclick = () => drawingFile.click();
 drawingFile.onchange = event => {

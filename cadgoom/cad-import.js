@@ -1,5 +1,5 @@
-import {addNote, addPath, ellipsePoints, mapPoint, newDrawing} from './import-geometry.js?v=11';
-import {runImportWorker} from './import-worker-client.js?v=11';
+import {addNote, addPath, ellipsePoints, mapPoint, newDrawing} from './import-geometry.js?v=12';
+import {runImportWorker} from './import-worker-client.js?v=12';
 
 const units={1:25.4,2:304.8,3:1609344,4:1,5:10,6:1000,7:1000000,8:.0000254,9:.0254,10:914.4,11:1e-7,12:1e-6,
     13:.001,14:100,15:10000,16:100000,17:1e12,18:1.495978707e14,19:9.460730472e18,20:3.085677581e19,21:1200000/3937};
@@ -43,7 +43,7 @@ function dxfText(value) {
 
 export async function readCad(file,dwg) {
     const bytes=await file.arrayBuffer();
-    const result=dwg?await runImportWorker(new URL('./dwg-import-worker.js?v=11',import.meta.url),
+    const result=dwg?await runImportWorker(new URL('./dwg-import-worker.js?v=12',import.meta.url),
         {buffer:bytes},[bytes],'DWG'):{buffer:bytes};
     const input=decodeDxf(result.buffer);
     if (input.startsWith('AutoCAD Binary DXF')) throw Error('Binární DXF uložte jako textový DXF.');
