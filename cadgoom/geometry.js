@@ -31,6 +31,8 @@ export const vector = (a, b) => ({x: b.x - a.x, y: b.y - a.y});
 export const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
 export const clamp = (number, low, high) => Math.max(low, Math.min(high, number));
 export const point = (a, direction, amount) => ({x: a.x + direction.x * amount, y: a.y + direction.y * amount});
+export const dot = (a,b) => a.x*b.x+a.y*b.y;
+export const cross = (a,b) => a.x*b.y-a.y*b.x;
 
 export function wallEdges(shape) {
     if (shape.kind === 'wall') return [{a: shape.a, b: shape.b}];
@@ -53,11 +55,38 @@ export function projectOntoEdge(cursor, edge) {
     return {offset, distance: distance(cursor, point(edge.a, direction, offset)), length};
 }
 
+export function wallGaps(shape,index,length) {
+    return (shape.gaps || []).filter(gap=>gap.edge===index).map(gap=>[gap.from*length,gap.to*length]);
+}
+
+// Paired fractions where two segments meet, including the ends of a collinear overlap.
+export function segmentCrossings(first, second) {
+    const {a,b} = first;
+    const {a:c,b:d} = second;
+    const tolerance = .01;
+    if (Math.max(a.x,b.x)+tolerance<Math.min(c.x,d.x) || Math.max(c.x,d.x)+tolerance<Math.min(a.x,b.x)
+        || Math.max(a.y,b.y)+tolerance<Math.min(c.y,d.y) || Math.max(c.y,d.y)+tolerance<Math.min(a.y,b.y)) return [];
+    const u = vector(a,b), v = vector(c,d), delta = vector(a,c);
+    const nu = Math.hypot(u.x,u.y), nv = Math.hypot(v.x,v.y);
+    if (!nu || !nv) return [];
+    const divisor = cross(u,v);
+    const within = (value,length) => value>=-tolerance/length && value<=1+tolerance/length;
+    if (Math.abs(divisor)>nu*nv*1e-8) {
+        const t = cross(delta,v)/divisor, s = cross(delta,u)/divisor;
+        return within(t,nu)&&within(s,nv)?[[clamp(t,0,1),clamp(s,0,1)]]:[];
+    }
+    if (Math.abs(cross(delta,u))>tolerance*nu) return [];
+    const pairs = [[0,dot(vector(c,a),v)/(nv*nv)],[1,dot(vector(c,b),v)/(nv*nv)],
+        [dot(delta,u)/(nu*nu),0],[dot(vector(a,d),u)/(nu*nu),1]];
+    return pairs.filter(([t,s])=>within(t,nu)&&within(s,nv)).map(([t,s])=>[clamp(t,0,1),clamp(s,0,1)]);
+}
+
 export function nearestWall(shapes, cursor, tolerance) {
     let best;
     for (const shape of shapes) {
         wallEdges(shape).forEach((edge, index) => {
             const hit = projectOntoEdge(cursor, edge);
+            if (wallGaps(shape,index,hit.length).some(([a,b])=>hit.offset>=a && hit.offset<=b)) return;
             if (hit.distance <= tolerance + shape.thickness / 2 && (!best || hit.distance < best.distance)) {
                 best = {...hit, edge: index, host: shape.id};
             }
@@ -80,7 +109,9 @@ export function canPlaceOpening(shapes, opening) {
     if (!edge || !Number.isFinite(opening.offset) || !Number.isFinite(opening.width)) return false;
     const start = opening.offset - opening.width / 2;
     const end = opening.offset + opening.width / 2;
-    if (start < 1 || end > distance(edge.a, edge.b) - 1) return false;
+    const length = distance(edge.a,edge.b);
+    if (start < 1 || end > length - 1) return false;
+    if (wallGaps(wall,opening.edge,length).some(([a,b])=>start<b-.02 && end>a+.02)) return false;
     return !shapes.some(other => isOpening(other) && other.id !== opening.id
         && other.host === opening.host && other.edge === opening.edge
         && Math.abs(other.offset - opening.offset) < (other.width + opening.width) / 2 + 1);
@@ -105,6 +136,10 @@ export function validatePlan(plan) {
     for (const shape of plan.shapes) {
         if (!shape || typeof shape.id !== 'string' || !shape.id || ids.has(shape.id)) return false;
         ids.add(shape.id);
+        if (shape.gaps!=null && (!Array.isArray(shape.gaps) || shape.gaps.length>5000
+            || !['wall','room'].includes(shape.kind) || shape.gaps.some(gap=>!gap || !Number.isInteger(gap.edge)
+                || gap.edge<0 || gap.edge>=(shape.kind==='wall'?1:4) || !Number.isFinite(gap.from) || !Number.isFinite(gap.to)
+                || gap.from<0 || gap.to>1 || gap.from>=gap.to))) return false;
         switch (shape.kind) {
             case 'wall': if (!segment(shape) || !thickness(shape.thickness)) return false; break;
             case 'room':

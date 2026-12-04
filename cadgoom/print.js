@@ -1,5 +1,5 @@
-import {drawDaylight} from './daylight.js?v=7';
-import {drawPlan, drawingBounds, roomArea} from './render.js?v=7';
+import {drawDaylight} from './daylight.js?v=8';
+import {drawPlan, drawingBounds, roomArea} from './render.js?v=8';
 
 const areaFormat = new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:2});
 
@@ -52,11 +52,12 @@ export function renderPrintSheet(sheet,plan,floor,amount,drawUnderlay) {
     target.translate(-bounds.left,-bounds.top);
     drawUnderlay(target);
     drawDaylight(target,plan.shapes,amount,'mono');
-    drawPlan(target,plan.shapes,{theme:'mono',colorLandscape:true});
+    drawPlan(target,plan.shapes,{theme:'mono',outlineOnly:true,colorLandscape:true});
     const title = document.createElement('h1');
     title.textContent = `${plan.name} · ${floor}`;
     const rooms = plan.shapes.filter(shape=>shape.kind==='room' && shape.title.trim());
     sheet.toggleAttribute('data-legend',Boolean(rooms.length));
+    sheet.style.setProperty('--legend-rows',Math.min(rooms.length,4));
     sheet.replaceChildren(title);
     sheet.insertAdjacentHTML('beforeend',target.toSVG());
     if (rooms.length) sheet.append(roomLegend(rooms,floor));

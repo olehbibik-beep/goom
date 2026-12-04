@@ -1,11 +1,12 @@
 import {blankPlan, canPlaceOpening, clamp, distance, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isSwinging, nearestWall,
-    point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=5';
-import {freeGate, openingEdge, swingHit} from './construction.js?v=7';
-import {drawDaylight} from './daylight.js?v=7';
-import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=7';
-import {selectionRect, selectShapes} from './selection.js?v=7';
-import {findSnap} from './snap.js?v=7';
-import {renderPrintSheet} from './print.js?v=7';
+    point, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=8';
+import {freeGate, openingEdge, swingHit} from './construction.js?v=8';
+import {drawDaylight} from './daylight.js?v=8';
+import {dimensionPoints, drawPlan, drawingBounds} from './render.js?v=8';
+import {selectionRect, selectShapes} from './selection.js?v=8';
+import {findSnap} from './snap.js?v=8';
+import {renderPrintSheet} from './print.js?v=8';
+import {eraseHit, eraseSpan, eraseTarget} from './wall-eraser.js?v=8';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -30,7 +31,7 @@ const defaults = {thickness: 200, door: 900, gate: 3000, wicket: 1000};
 const themes = {dark:'Tmavý',light:'Světlý',mono:'Černobílý',blueprint:'Modrotisk'};
 const gridModes = ['coarse','fine','off'];
 const gridLabels = {coarse:'Hrubá mřížka',fine:'Jemná mřížka',off:'Mřížka vypnuta'};
-const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',a:'arrow',d:'door',o:'window',k:'dimension',t:'note'};
+const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',a:'arrow',d:'door',o:'window',k:'dimension',t:'note',e:'erase'};
 const toolKeys = Object.fromEntries(Object.entries(shortcuts).map(([key,type])=>[type,key.toUpperCase()]));
 const snapTools = ['wall','room','line','arrow','dimension','gate','wicket','gateSpan','wicketSpan','barrier'];
 const past = [];
@@ -47,7 +48,8 @@ const hints = {
     door:'Dveře se otevřou na stranu kurzoru. Klikněte u stěny.', window:'Klikněte na první okraj okna.',
     note:'Klikněte na výkres a upravte text vpravo.',arrow:'Určete začátek a špičku šipky.',fixture:'Kliknutím umístíte vybavení.',
     gate:'Klikněte u stěny nebo vyznačte dva sloupky.',wicket:'Klikněte u stěny nebo vyznačte dva sloupky.',
-    barrier:'Určete sloupek a konec ramene závory.'
+    barrier:'Určete sloupek a konec ramene závory.',
+    erase:'Kliknutím označte část stěny.'
 };
 const iconPaths = {
     select:'M5 3l14 9-7 1-3 7z',
@@ -75,7 +77,8 @@ const iconPaths = {
     print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',
     gate:'M3 20V4m18 16V4M5 8h14v10H5zM12 8v10m-7 0 7-10 7 10',
     wicket:'M4 20V4m16 16V4M6 8h12v10H6zm1 8 10-7',
-    barrier:'M4 20v-7h4v7m0-5h12v-3H8m5 0-3 3m8-3-3 3'
+    barrier:'M4 20v-7h4v7m0-5h12v-3H8m5 0-3 3m8-3-3 3',
+    erase:'M3 13 13 3a1.5 1.5 0 0 1 2 0l6 6a1.5 1.5 0 0 1 0 2l-8 9H8l-5-5a1.5 1.5 0 0 1 0-2Zm5-5 8 8m-3 4h8'
 };
 function icon(button, type) {
     button.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[type]}"/></svg>`);
@@ -118,6 +121,7 @@ let fixtureRotation = 0;
 let resizeFeedback;
 let resizeTimeout;
 let cursor = null;
+let pendingErase = null;
 let clipboard = [];
 let pasteCount = 0;
 let drag = null;
@@ -174,6 +178,7 @@ function commit(next) {
     if (past.length > 50) past.shift();
     future.length = 0;
     plan = next;
+    pendingErase = null;
     notify('');
     refreshPlan();
     return true;
@@ -184,6 +189,7 @@ function reflectHistory(source, target) {
     target.push(plan);
     plan = source.pop();
     anchor = null;
+    pendingErase = null;
     windowStart = null;
     moving = null;
     notify('');
@@ -193,6 +199,7 @@ function reflectHistory(source, target) {
 function setTool(type) {
     tool = type;
     anchor = null;
+    pendingErase = null;
     windowStart = null;
     canvas.dataset.tool = tool;
     for (const button of byId('tools').querySelectorAll('[data-tool]')) {
@@ -379,7 +386,7 @@ function redraw() {
     const theme = main.dataset.theme;
     renderUnderlay(ctx,theme);
     const shapes = moving || plan.shapes;
-    const pointer = cursor && !drag && tool!=='select' && tool!=='hand' && !isSpaceDown
+    const pointer = cursor && !drag && !['select','hand','erase'].includes(tool) && !isSpaceDown
         && snapPoint(cursor.raw,anchor,cursor.shift);
     const opening = pointer && (['door','gate','wicket'].includes(tool)&&!anchor || tool==='window'&&windowStart)
         && openingAt(cursor.raw);
@@ -387,8 +394,9 @@ function redraw() {
         ? {kind:'fixture',id:'preview',a:pointer.at,symbol:fixtureSymbol,size:1,rotation:fixtureRotation}
         : provisionalShape(anchor,pointer.at)));
     const visible = preview ? [...shapes, preview] : shapes;
-    drawDaylight(ctx,visible,daylight.valueAsNumber/100,theme);
+    drawDaylight(ctx,visible,daylight.valueAsNumber/100,theme,['wall','room'].includes(preview?.kind)?visible:shapes);
     drawPlan(ctx, visible, {selected:preview?.id || selectedIds, lineWidth:1.8 / camera.scale, theme});
+    if (pendingErase) drawErasePreview(pendingErase);
     if (tool==='select' && !drag?.frame) drawHandles(shapes,theme);
     if (drag?.frame && drag.end) drawSelectionFrame(drag.raw,drag.end);
     if (resizeFeedback) drawResizeFeedback(shapes);
@@ -414,6 +422,34 @@ function redraw() {
     const ruler = byId('scale-mark');
     ruler.style.width = `${mark * camera.scale}px`;
     ruler.textContent = mark >= 1000 ? `${number.format(mark / 1000)} m` : `${mark} mm`;
+}
+
+function drawErasePreview({a,b,normal,half}) {
+    ctx.save();
+    ctx.fillStyle='#ff696b70';
+    ctx.strokeStyle='#ff777a';
+    ctx.lineWidth=2/camera.scale;
+    ctx.beginPath();
+    const first=point(a,normal,half);
+    ctx.moveTo(first.x,first.y);
+    for (const at of [point(b,normal,half),point(b,normal,-half),point(a,normal,-half)]) ctx.lineTo(at.x,at.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+}
+
+function eraseClick(raw) {
+    const tolerance=5/camera.scale;
+    if (pendingErase && eraseHit(pendingErase,raw,tolerance)) {
+        const target=pendingErase;
+        pendingErase=null;
+        if (commit({...plan,shapes:eraseSpan(plan.shapes,target)})) notify('Část stěny byla odstraněna.');
+    } else {
+        pendingErase=eraseTarget(plan.shapes,raw,tolerance);
+        notify(pendingErase?'Klikněte znovu na označenou část pro odstranění.':'');
+    }
+    queueDraw();
 }
 
 function drawSnapMarker({at,type},theme) {
@@ -472,6 +508,7 @@ function addShape(shape) {
 }
 
 function drawClick(raw, shift) {
+    if (tool==='erase') { eraseClick(raw); return; }
     if (['door','window','gate','wicket'].includes(tool)) {
         const opening = !anchor&&openingAt(raw);
         if (tool==='window' && !windowStart && opening) {

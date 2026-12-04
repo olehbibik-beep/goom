@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
-    <link rel="stylesheet" href="editor.css?v=8">
+    <link rel="stylesheet" href="editor.css?v=9">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -43,6 +43,7 @@
                 <hr>
                 <button type="button" data-tool="wall" title="Stěna (W)" aria-label="Stěna (W)"></button>
                 <button type="button" data-tool="room" title="Místnost (R)" aria-label="Místnost (R)"></button>
+                <button type="button" data-tool="erase" title="Vymazat část stěny (E)" aria-label="Vymazat část stěny (E)"></button>
                 <button type="button" data-tool="line" title="Čára (L)" aria-label="Čára (L)"></button>
                 <button type="button" data-tool="arrow" title="Směr (A)" aria-label="Směr (A)"></button>
                 <button type="button" data-tool="door" title="Dveře (D)" aria-label="Dveře (D)"></button>
@@ -76,6 +77,7 @@
                     <p><kbd>F</kbd> Nabídka projektu</p>
                     <p><kbd>0</kbd> Zobrazit celý výkres</p>
                     <p><kbd>W</kbd> Stěna · <kbd>R</kbd> Místnost · <kbd>L</kbd> Čára</p>
+                    <p><kbd>E</kbd> Označit a druhým kliknutím odstranit část stěny</p>
                     <p><kbd>A</kbd> Směr · <kbd>D</kbd> Dveře · <kbd>O</kbd> Okno</p>
                     <p><kbd>K</kbd> Kóta · <kbd>T</kbd> Popisek</p>
                     <p><kbd>S</kbd> / <kbd>D</kbd> Otočit vybrané vybavení</p>
@@ -156,6 +158,6 @@
     <article id="print-sheet"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=7"></script>
+    <script type="module" src="editor.js?v=8"></script>
 </body>
 </html>

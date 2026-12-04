@@ -1,74 +1,113 @@
-import {distance, frame, isOpening, point, wallEdges} from './geometry.js?v=5';
+import {clamp, cross, distance, dot, frame, isOpening, point, vector, wallEdges, wallGaps} from './geometry.js?v=8';
 
 const geometry = new WeakMap();
+const solidGeometry = new WeakMap();
+const precision = .01;
 
-export function wallParts(shapes) {
-    if (geometry.has(shapes)) return geometry.get(shapes);
-    const walls = shapes.flatMap(shape => wallEdges(shape).map((edge,index) => ({...edge,index,shape})));
-    const endpoints = new Map();
-    const key = p => `${p.x},${p.y}`;
-    for (const wall of walls) {
-        for (const p of [wall.a,wall.b]) endpoints.set(key(p),(endpoints.get(key(p)) || 0) + 1);
-    }
-    const wallsById = new Map(walls.map(wall => [`${wall.shape.id}:${wall.index}`,wall]));
-    const openings = shapes.filter(isOpening).map(opening => {
-        const host = wallsById.get(`${opening.host}:${opening.edge}`);
-        const {direction,normal} = frame(host.a,host.b);
-        const a = point(host.a,direction,opening.offset-opening.width/2);
-        const b = point(host.a,direction,opening.offset+opening.width/2);
-        return {host,a,b,normal};
-    });
-    const parts = walls.flatMap(wall => {
-        const {direction,normal,length} = frame(wall.a,wall.b);
-        const half = wall.shape.thickness / 2;
-        let start = endpoints.get(key(wall.a)) > 1 ? -half : 0;
-        const limit = length + (endpoints.get(key(wall.b)) > 1 ? half : 0);
-        const cuts = [];
-        for (const opening of openings) {
-            if (Math.abs(dot(normal,opening.normal)) < .99999) continue;
-            const a = delta(opening.a,wall.a), b = delta(opening.b,wall.a);
-            const thickness = half+opening.host.shape.thickness/2;
-            if (Math.max(Math.abs(dot(a,normal)),Math.abs(dot(b,normal))) >= thickness-.02) continue;
-            const first = dot(a,direction), last = dot(b,direction);
-            const lo = Math.max(start,Math.min(first,last));
-            const hi = Math.min(limit,Math.max(first,last));
-            if (hi>lo) cuts.push([lo,hi]);
+export function planWalls(shapes) {
+    return shapes.flatMap(shape=>wallEdges(shape).map((edge,index)=>({
+        ...edge,...frame(edge.a,edge.b),index,shape,half:shape.thickness/2
+    })));
+}
+
+// Project a cut through layers of the same wall, including reversed wall axes.
+export function parallelCut(wall,span) {
+    if (Math.abs(dot(wall.normal,span.normal))<.99999) return null;
+    const a=vector(wall.a,span.a), b=vector(wall.a,span.b);
+    if (Math.max(Math.abs(dot(a,wall.normal)),Math.abs(dot(b,wall.normal)))>=wall.half+span.half-.02) return null;
+    const first=dot(a,wall.direction), last=dot(b,wall.direction);
+    const lo=clamp(Math.min(first,last),0,wall.length), hi=clamp(Math.max(first,last),0,wall.length);
+    return hi-lo>precision?[lo,hi]:null;
+}
+
+function joinedCorners(first,second) {
+    const turn=cross(first.along,second.along);
+    if (Math.abs(turn)<1e-8) return;
+    const left=point(first.at,first.side,first.part.half);
+    const right=point(first.at,first.side,-first.part.half);
+    const otherRight=point(second.at,second.side,-second.part.half);
+    const otherLeft=point(second.at,second.side,second.part.half);
+    const alongLeft=cross(vector(left,otherRight),second.along)/turn;
+    const alongRight=cross(vector(right,otherLeft),second.along)/turn;
+    const a=point(left,first.along,alongLeft), b=point(right,first.along,alongRight);
+    const limit=4*Math.max(first.part.half,second.part.half);
+    if (Math.max(distance(a,first.at),distance(b,first.at))>limit) return;
+    const runsIntoPart=(end,p)=>dot(vector(end.at,p),end.along)>distance(end.part.a,end.part.b)*.45;
+    if ([a,b].some(p=>runsIntoPart(first,p)||runsIntoPart(second,p))) return;
+    first.part[first.end]=first.start?[a,b]:[b,a];
+    second.part[second.end]=second.start?[b,a]:[a,b];
+}
+
+function makeCorners(parts) {
+    const ends=new Map();
+    for (const part of parts) {
+        for (const start of [true,false]) {
+            const at=start?part.a:part.b, sign=start?1:-1;
+            const end=start?'capA':'capB';
+            part[end]=[point(at,part.normal,part.half),point(at,part.normal,-part.half)];
+            const key=`${Math.round(at.x/precision)},${Math.round(at.y/precision)}`;
+            if (!ends.has(key)) ends.set(key,[]);
+            ends.get(key).push({part,at,start,end,along:{x:sign*part.direction.x,y:sign*part.direction.y},
+                side:{x:sign*part.normal.x,y:sign*part.normal.y}});
         }
-        const rectangles = [];
-        function add(end) {
-            if (end - start < 1) return;
-            const a = point(wall.a,direction,start), b = point(wall.a,direction,end);
-            const corners = [point(a,normal,half),point(b,normal,half),point(b,normal,-half),point(a,normal,-half)];
-            rectangles.push({wall,a,b,direction,normal,half,corners});
+    }
+    for (const group of ends.values()) if (group.length===2) joinedCorners(...group);
+    for (const part of parts) part.corners=[part.capA[0],part.capB[0],part.capB[1],part.capA[1]];
+}
+
+export function wallParts(shapes, sealOpenings = false) {
+    const cache=sealOpenings?solidGeometry:geometry;
+    if (cache.has(shapes)) return cache.get(shapes);
+    const walls=planWalls(shapes);
+    const wallsById=new Map(walls.map(wall=>[`${wall.shape.id}:${wall.index}`,wall]));
+    const openings=sealOpenings?[]:shapes.filter(isOpening).map(opening=>{
+        const host=wallsById.get(`${opening.host}:${opening.edge}`);
+        return {
+            a:point(host.a,host.direction,opening.offset-opening.width/2),
+            b:point(host.a,host.direction,opening.offset+opening.width/2),
+            normal:host.normal,half:host.half
+        };
+    });
+    const parts=walls.flatMap(wall=>{
+        const cuts=wallGaps(wall.shape,wall.index,wall.length);
+        for (const opening of openings) {
+            const cut=parallelCut(wall,opening);
+            if (cut) cuts.push(cut);
+        }
+        let from=0;
+        const spans=[];
+        function add(to) {
+            if (to-from<precision) return;
+            const a=from===0?wall.a:point(wall.a,wall.direction,from);
+            const b=to===wall.length?wall.b:point(wall.a,wall.direction,to);
+            spans.push({wall,from,to,a,b,direction:wall.direction,normal:wall.normal,half:wall.half});
         }
         for (const [lo,hi] of cuts.sort((a,b)=>a[0]-b[0])) {
             add(lo);
-            start = Math.max(start,hi);
+            from=Math.max(from,hi);
         }
-        add(limit);
-        return rectangles;
+        add(wall.length);
+        return spans;
     });
-    geometry.set(shapes,parts);
+    makeCorners(parts);
+    cache.set(shapes,parts);
     return parts;
 }
 
-const dot = (a,b) => a.x*b.x+a.y*b.y;
-const delta = (a,b) => ({x:a.x-b.x,y:a.y-b.y});
-
-// Clip a parametric line to a wall rectangle in the wall's local coordinates.
-export function interval(a, b, part) {
-    const from = delta(a,part.a), vector = delta(b,a);
-    let lo = 0, hi = 1;
-    for (const [axis,min,max] of [[part.direction,0,distance(part.a,part.b)],[part.normal,-part.half,part.half]]) {
-        const origin = dot(from,axis), velocity = dot(vector,axis);
-        if (Math.abs(velocity) < 1e-8) {
-            if (origin < min || origin > max) return null;
+// Clip a parametric line to a convex wall span, including its mitered ends.
+export function interval(a,b,part) {
+    const motion=vector(a,b);
+    let lo=0, hi=1;
+    for (const [i,start] of part.corners.entries()) {
+        const edge=vector(start,part.corners[(i+1)%part.corners.length]);
+        const origin=cross(edge,vector(start,a)), velocity=cross(edge,motion);
+        if (Math.abs(velocity)<1e-8) {
+            if (origin>1e-8) return null;
             continue;
         }
-        const enter = (min-origin)/velocity, exit = (max-origin)/velocity;
-        lo = Math.max(lo,Math.min(enter,exit));
-        hi = Math.min(hi,Math.max(enter,exit));
-        if (lo >= hi) return null;
+        if (velocity<0) lo=Math.max(lo,-origin/velocity);
+        else hi=Math.min(hi,-origin/velocity);
+        if (lo>=hi) return null;
     }
     return [lo,hi];
 }
@@ -88,16 +127,17 @@ export function wallOutline(part, parts) {
     });
     part.outline = part.corners.flatMap((a,index) => {
         const b = part.corners[(index+1)%4];
-        const {normal} = frame(a,b);
+        const {normal,length} = frame(a,b);
+        const minSpan = .02/length;
         const shiftedA = point(a,normal,.015), shiftedB = point(b,normal,.015);
         const covered = neighbors.map(other => interval(shiftedA,shiftedB,other)).filter(Boolean).sort((a,b)=>a[0]-b[0]);
         const segments = [];
         let start = 0;
         for (const [lo,hi] of covered) {
-            if (lo > start) segments.push([point(a,delta(b,a),start),point(a,delta(b,a),lo)]);
+            if (lo-start>minSpan) segments.push([point(a,vector(a,b),start),point(a,vector(a,b),lo)]);
             start = Math.max(start,hi);
         }
-        if (start < 1) segments.push([point(a,delta(b,a),start),b]);
+        if (1-start>minSpan) segments.push([point(a,vector(a,b),start),b]);
         return segments;
     });
     return part.outline;
@@ -136,7 +176,7 @@ export function swingHit(cursor,edge,opening,tolerance) {
 }
 
 function segmentDistance(p,a,b) {
-    const along=frame(a,b).direction, local=delta(p,a);
+    const along=frame(a,b).direction, local=vector(a,p);
     const offset=Math.max(0,Math.min(distance(a,b),dot(local,along)));
     return distance(p,point(a,along,offset));
 }

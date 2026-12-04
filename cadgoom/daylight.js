@@ -1,16 +1,31 @@
-import {frame, point} from './geometry.js?v=5';
-import {interval, openingEdge, wallParts} from './construction.js?v=7';
+import {dot, frame, point} from './geometry.js?v=8';
+import {interval, openingEdge, wallParts} from './construction.js?v=8';
+import {containsPoint, enclosedFaces} from './enclosure.js?v=8';
+
+function depthAt(parts,mid,normal,side) {
+    const distance=5000;
+    const far=point(mid,normal,side*distance);
+    const spans=parts.filter(part=>Math.abs(dot(normal,part.normal))>.99999)
+        .map(part=>interval(mid,far,part)).filter(Boolean).sort((a,b)=>a[0]-b[0]);
+    let depth=0;
+    for (const [lo,hi] of spans) {
+        if (lo*distance>depth+.02) break;
+        depth=Math.max(depth,hi*distance);
+    }
+    return depth;
+}
 
 // Each ray stops at the first wall. Multiple bands give the light a soft falloff.
-export function drawDaylight(ctx, shapes, amount, theme = 'dark') {
+export function drawDaylight(ctx, shapes, amount, theme = 'dark', structure = shapes) {
     if (!amount) return;
     const windows = shapes.filter(shape=>shape.kind==='window');
     if (!windows.length) return;
-    const rooms = shapes.filter(shape=>shape.kind==='room');
-    const parts = wallParts(shapes);
+    const rooms = structure.filter(shape=>shape.kind==='room');
+    const parts = wallParts(structure,true);
     if (!parts.length) return;
-    const xs=parts.flatMap(part=>[part.a.x,part.b.x]), ys=parts.flatMap(part=>[part.a.y,part.b.y]);
-    const center={x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2};
+    const faces=enclosedFaces(parts);
+    const interior=p=>rooms.some(room=>p.x>room.a.x&&p.x<room.b.x&&p.y>room.a.y&&p.y<room.b.y)
+        || faces.some(face=>containsPoint(face,p));
     const onPaper = theme==='light' || theme==='mono';
     const nearColor = onPaper ? '226,168,61' : '255,221,141';
     const farColor = onPaper ? '239,189,87' : '255,215,132';
@@ -19,12 +34,13 @@ export function drawDaylight(ctx, shapes, amount, theme = 'dark') {
     for (const window of windows) {
         const edge = openingEdge(shapes,window);
         const {direction,normal} = frame(edge.a,edge.b);
-        const host = shapes.find(shape=>shape.id===window.host);
         const mid = point(edge.a,direction,window.offset);
-        const inside = point(mid,normal,host.thickness/2+4);
-        const room = rooms.find(item=>item.id===host.id);
-        const side = room || rooms.some(item=>inside.x>item.a.x&&inside.x<item.b.x&&inside.y>item.a.y&&inside.y<item.b.y)
-            ? 1 : Math.sign((center.x-mid.x)*normal.x+(center.y-mid.y)*normal.y) || 1;
+        const front=depthAt(parts,mid,normal,1)+3, back=depthAt(parts,mid,normal,-1)+3;
+        const positive=interior(point(mid,normal,front));
+        const negative=interior(point(mid,normal,-back));
+        if (positive===negative) continue;
+        const side=positive?1:-1;
+        const inset=positive?front:back;
         const reach = 450+4200*amount;
         const profiles = [[.08,1,.075],[.17,.92,.063],[.26,.84,.056],[.36,.74,.05],
             [.47,.65,.045],[.58,.56,.038],[.72,.46,.033]];
@@ -32,7 +48,7 @@ export function drawDaylight(ctx, shapes, amount, theme = 'dark') {
             const starts=[],ends=[];
             for (let i=0;i<=24;i++) {
                 const lateral=i/12-1;
-                const start=point(point(mid,normal,side*(host.thickness/2+2)),direction,lateral*window.width*.485);
+                const start=point(point(mid,normal,side*inset),direction,lateral*window.width*.485);
                 const candidate=point(point(start,normal,reach*side*fraction),direction,lateral*reach*spread);
                 let end=1;
                 for (const part of parts) {

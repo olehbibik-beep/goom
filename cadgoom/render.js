@@ -1,5 +1,5 @@
-import {FIXTURES, fixtureFrame, frame, isOpening, isSwinging, point, wallEdges} from './geometry.js?v=5';
-import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=7';
+import {FIXTURES, fixtureFrame, frame, isOpening, isSwinging, point, wallEdges} from './geometry.js?v=8';
+import {freeGate, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=8';
 
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
@@ -253,6 +253,7 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, theme = 
 
 export function drawingBounds(shapes, background) {
     const points = [];
+    for (const part of wallParts(shapes)) points.push(...part.corners);
     for (const shape of shapes) {
         if (shape.a) points.push(shape.a);
         if (shape.b) points.push(shape.b);
@@ -279,10 +280,12 @@ export function drawingBounds(shapes, background) {
         points.push(background.a, {x:background.a.x + background.width, y:background.a.y + background.width / background.ratio});
     }
     if (!points.length) return null;
-    return {
-        left: Math.min(...points.map(p => p.x)) - 350,
-        top: Math.min(...points.map(p => p.y)) - 350,
-        right: Math.max(...points.map(p => p.x)) + 350,
-        bottom: Math.max(...points.map(p => p.y)) + 350
-    };
+    const bounds={left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
+    for (const {x,y} of points) {
+        bounds.left=Math.min(bounds.left,x-350);
+        bounds.top=Math.min(bounds.top,y-350);
+        bounds.right=Math.max(bounds.right,x+350);
+        bounds.bottom=Math.max(bounds.bottom,y+350);
+    }
+    return bounds;
 }
