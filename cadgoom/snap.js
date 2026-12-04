@@ -55,7 +55,7 @@ export function findSnap(shapes, cursor, radius, {joinWalls,exclude,dimension} =
     }
     if (dimension) for (const {at,source} of contacts) consider('endpoint',at,source);
     for (const edge of joinWalls ? [...walls,...lines] : [...outlines,...lines]) {
-        if (edge.id===exclude) continue;
+        if (edge.id===exclude || (dimension && !edge.source)) continue;
         const {a,b} = edge;
         const half=dimension?0:edge.half||0;
         const reach = radius+half;
