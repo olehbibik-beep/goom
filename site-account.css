@@ -25,15 +25,14 @@
 }
 #voteLogin::backdrop { background:#0b0e12bb; }
 #voteLogin h2 { margin:0 0 12px; font-size:1.45rem; }
-#voteLogin button, #voteLogin input {
+#voteLogin button {
     box-sizing:border-box; width:100%; border:0; border-radius:5px; padding:9px 10px; font:inherit; color:inherit;
 }
 #voteLogin button { margin:4px 0; background:#373f3b; }
-#voteLogin button:is(#voteGoogle,[type=submit]) { background:#b9ed72; color:#202a16; font-weight:650; }
+#voteLogin #voteGoogle { background:#b9ed72; color:#202a16; font-weight:650; }
 #voteLogin button:disabled { opacity:.55; cursor:default; }
-#voteLogin label { display:grid; gap:4px; margin-block:8px; font-size:.875rem; }
-#voteLogin input { background:#141819; }
 #voteLoginStatus { color:#ffc0b5; font-size:.85rem; }
+.format-details a[data-privacy-copy] { display:inline-block; margin-top:10px; color:#b9ed72; text-decoration:underline; text-underline-offset:3px; }
 @media (max-width:500px) {
     .site-account-name { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
     .site-header-account { gap:5px; }

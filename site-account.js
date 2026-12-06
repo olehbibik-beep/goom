@@ -22,11 +22,11 @@ window.renderGoomAccountBadge = (target, account) => {
     const signInButton = document.querySelector('[data-site-sign-in]');
     const signOutButton = document.querySelector('[data-site-sign-out]');
     const copy = {
-        cs:['Přihlásit se','Odhlásit se','Účet GooM','Pokračovat s Google','E-mail','Heslo','Zavřít','Přihlášení se nezdařilo.','Odhlášení se nezdařilo.'],
-        en:['Sign in','Sign out','GooM account','Continue with Google','Email','Password','Close','Sign-in failed.','Sign-out failed.'],
+        cs:['Přihlásit se','Odhlásit se','Účet GooM','Pokračovat s Google','Zavřít','Přihlášení se nezdařilo.','Odhlášení se nezdařilo.'],
+        en:['Sign in','Sign out','GooM account','Continue with Google','Close','Sign-in failed.','Sign-out failed.'],
         de:['Anmelden','Abmelden','GooM-Konto','Mit Google fortfahren','E-Mail','Passwort','Schließen','Anmeldung fehlgeschlagen.','Abmeldung fehlgeschlagen.'],
-        ru:['Войти','Выйти','Аккаунт GooM','Войти через Google','Электронная почта','Пароль','Закрыть','Не удалось войти.','Не удалось выйти.'],
-        pl:['Zaloguj się','Wyloguj się','Konto GooM','Kontynuuj z Google','E-mail','Hasło','Zamknij','Logowanie nie powiodło się.','Wylogowanie nie powiodło się.']
+        ru:['Войти','Выйти','Аккаунт GooM','Войти через Google','Закрыть','Не удалось войти.','Не удалось выйти.'],
+        pl:['Zaloguj się','Wyloguj się','Konto GooM','Kontynuuj z Google','Zamknij','Logowanie nie powiodło się.','Wylogowanie nie powiodło się.']
     };
     let opening;
 
@@ -67,16 +67,14 @@ window.renderGoomAccountBadge = (target, account) => {
         dialog.innerHTML = `
             <h2 id="voteLoginTitle"></h2>
             <button id="voteGoogle" type="button"></button>
-            <form id="voteEmailForm">
-                <label><span></span><input name="email" type="email" autocomplete="username" required></label>
-                <label><span></span><input name="password" type="password" autocomplete="current-password" required></label>
-                <button type="submit"></button>
-            </form>
             <p id="voteLoginStatus" role="status"></p><button id="voteClose" type="button"></button>`;
         document.body.append(dialog);
     }
-    const form = dialog.querySelector('form');
     const google = dialog.querySelector('#voteGoogle');
+    const microsoft = document.createElement('button');
+    microsoft.type = 'button';
+    microsoft.hidden = !GoomAuthProviders.available('microsoft.com');
+    google.after(microsoft);
     const close = dialog.querySelector('#voteClose');
     const status = dialog.querySelector('#voteLoginStatus');
     const signOutError = document.createElement('span');
@@ -85,15 +83,13 @@ window.renderGoomAccountBadge = (target, account) => {
     signOutButton.after(signOutError);
     const labels = () => copy[document.documentElement.lang] || copy.cs;
     function renderLanguage() {
-        const [inLabel,outLabel,title,provider,email,password,closeLabel] = labels();
+        const [inLabel,outLabel,title,provider,closeLabel] = labels();
         signInButton.textContent = inLabel;
         signOutButton.textContent = outLabel;
         if (dialog.dataset.loginError) return;
         dialog.querySelector('h2').textContent = title;
         google.textContent = provider;
-        form.querySelector('label:first-child span').textContent = email;
-        form.querySelector('label:nth-child(2) span').textContent = password;
-        form.querySelector('button').textContent = inLabel;
+        microsoft.textContent = GoomAuthProviders.labels(document.documentElement.lang)[0];
         close.textContent = closeLabel;
     }
     new MutationObserver(renderLanguage).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
@@ -130,34 +126,30 @@ window.renderGoomAccountBadge = (target, account) => {
         status.textContent = '';
         dialog.showModal();
     };
-    async function signIn(action) {
+    async function signIn(provider) {
         if (dialog.hasAttribute('aria-busy')) return;
         dialog.setAttribute('aria-busy','true');
         status.textContent = '';
-        google.disabled = form.querySelector('button').disabled = true;
-        try { await action(await watchAuth()); }
-        catch { status.textContent = labels()[7]; }
+        google.disabled = microsoft.disabled = true;
+        try { await (await watchAuth()).signInWithPopup(GoomAuthProviders.provider(provider)); }
+        catch (error) {
+            if (!GoomAuthProviders.isCancelled(error)) status.textContent = GoomAuthProviders.isConflict(error)
+                ? GoomAuthProviders.labels(document.documentElement.lang)[3] : labels()[5];
+        }
         finally {
             dialog.removeAttribute('aria-busy');
-            google.disabled = form.querySelector('button').disabled = false;
-            form.elements.password.value = '';
+            google.disabled = microsoft.disabled = false;
         }
     }
     signInButton.addEventListener('click',window.openGoomSiteLogin);
-    google.addEventListener('click',() => void signIn(auth => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())));
-    form.addEventListener('submit',event => {
-        event.preventDefault();
-        const {email,password} = form.elements;
-        const credentials = [email.value.trim(),password.value];
-        void signIn(auth => auth.signInWithEmailAndPassword(...credentials));
-    });
+    google.addEventListener('click',() => void signIn('google.com'));
+    microsoft.addEventListener('click',() => void signIn('microsoft.com'));
     close.addEventListener('click',() => dialog.close());
-    dialog.addEventListener('close',() => { form.elements.password.value = ''; });
     signOutButton.addEventListener('click',async () => {
         signOutButton.disabled = true;
         signOutError.textContent = '';
         try { await (await watchAuth()).signOut(); signInButton.focus({preventScroll:true}); }
-        catch { signOutError.textContent = labels()[8]; }
+        catch { signOutError.textContent = labels()[6]; }
         finally { signOutButton.disabled = false; }
     });
     void watchAuth().catch(() => {});

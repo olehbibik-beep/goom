@@ -1083,7 +1083,6 @@ function showWelcomeScreen(step = 'auth') {
     window.refreshMobileViewer?.();
     modal.style.display = 'flex';
     document.getElementById('welcomeAuthBlock').hidden = step !== 'auth';
-    document.getElementById('welcomeEmailBlock').hidden = step !== 'email';
     document.getElementById('welcomeButtonsBlock').hidden = step !== 'projects';
     if (step === 'projects') {
         const uid = window.getFirebaseUser?.()?.uid;

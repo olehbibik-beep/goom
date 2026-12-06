@@ -49,8 +49,7 @@
         let welcomeChanged = false;
         for (const record of records) {
             if (roots.includes(record.target)) sync(record.target);
-            if ((record.target.id === 'welcomeModal' && record.attributeName === 'data-step')
-                || (record.target.id === 'emailAuthForm' && record.attributeName === 'data-mode')) welcomeChanged = true;
+            if ((record.target.id === 'welcomeModal' && record.attributeName === 'data-step')) welcomeChanged = true;
         }
         if (welcomeChanged) fadeWelcomeContent();
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style','hidden','data-step','data-mode'] });

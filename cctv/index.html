@@ -195,19 +195,9 @@
         #welcomeModal .welcome-auth-status { display: none; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 6px; background: rgba(15,23,42,0.72); color: #d4d4d8; font-size: 12px; overflow-wrap: anywhere; }
         #welcomeModal .welcome-signout { align-self: flex-start; padding: 5px 8px; background: transparent; color: #c4c4cc; font-size: 12px; }
         #welcomeModal .welcome-naming { display: none; flex-direction: column; gap: 12px; width: 100%; }
-        .email-auth-form, .account-form { display: flex; flex-direction: column; gap: 12px; }
-        .email-auth-form label, .account-form label { display: flex; flex-direction: column; gap: 5px; color: #d4d4d8; font-size: 12px; }
         .account-input { box-sizing: border-box; width: 100%; min-height: 40px; border: 1px solid #52525b; border-radius: 6px; padding: 9px 11px; background: rgba(18,18,20,0.9); color: #fff; font: inherit; }
         .auth-link { border: 0; background: transparent; color: #a5d8fa; cursor: pointer; padding: 5px 0; text-align: left; font: inherit; font-size: 12px; }
         .auth-primary { justify-content: center; background: #9b88b4; color: #fff; }
-        #welcomeEmailBlock .welcome-description { font-size: 12px; }
-        #welcomeModal[data-step="email"] .welcome-panel { justify-content: flex-start; }
-        #welcomeModal[data-step="email"] .welcome-brand { font-size: 26px; }
-        #welcomeModal[data-step="email"] .welcome-edition { margin-bottom: 12px; }
-        #welcomeModal[data-step="email"] .welcome-copyright { display: none; }
-        #emailAuthForm[data-mode="register"] { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px 12px; }
-        #emailAuthForm[data-mode="register"] > * { grid-column: 1 / -1; }
-        #emailAuthForm[data-mode="register"] > :is(#emailPasswordField, #emailConfirmField) { grid-column: auto; }
         #userAccountModal { z-index: 450; padding: 20px; box-sizing: border-box; }
         .account-card { max-width: 520px; }
         .account-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
@@ -601,10 +591,7 @@
                     <button id="btnGoogleSignIn" class="btn-cad welcome-auth-button" type="button" aria-label="Přihlásit se nebo registrovat přes Google">
                         Pokračovat s Google
                     </button>
-                    <div id="welcomeEmailActions" class="welcome-actions">
-                        <button id="btnEmailSignIn" class="btn-cad welcome-auth-button" type="button">Přihlásit se e-mailem</button>
-                        <button id="btnEmailRegister" class="auth-link" type="button">Vytvořit účet</button>
-                    </div>
+                    <button id="btnMicrosoftSignIn" class="btn-cad welcome-auth-button" type="button" hidden>Pokračovat s Microsoftem</button>
                         </div>
                     </details>
                     <p id="googleAuthMessage" role="status" aria-live="polite" hidden></p>
@@ -614,28 +601,6 @@
                     </div>
                     <button id="btnWelcomeContinue" class="btn-cad" type="button" hidden style="background: #9b88b4; color: #fff;">Přejít k projektům</button>
                     <button id="btnWelcomeProfile" class="auth-link" type="button" hidden>Uživatelský účet</button>
-                </div>
-
-                <div id="welcomeEmailBlock" class="welcome-actions" hidden>
-                    <h2 id="emailAuthTitle" class="welcome-heading">Přihlášení</h2>
-                    <p id="emailRegistrationHelp" class="welcome-description" hidden>Použijte libovolnou e-mailovou adresu. Heslo musí mít alespoň 8 znaků.</p>
-                    <form id="emailAuthForm" class="email-auth-form">
-                        <label id="emailNameField" hidden>Jméno<input id="emailDisplayName" class="account-input" type="text" name="displayName" autocomplete="name" maxlength="120"></label>
-                        <label>E-mail<input id="emailAuthEmail" class="account-input" type="email" name="email" autocomplete="email" required maxlength="254"></label>
-                        <label id="emailPasswordField">Heslo<input id="emailAuthPassword" class="account-input" type="password" name="password" autocomplete="current-password" required minlength="8"></label>
-                        <label id="emailConfirmField" hidden>Potvrdit heslo<input id="emailAuthConfirm" class="account-input" type="password" name="passwordConfirm" autocomplete="new-password"></label>
-                        <div id="emailTypeField" hidden>
-                            <label class="email-account-switch">
-                                <input id="emailAccountType" name="accountType" type="checkbox" role="switch" value="company" aria-label="Firma">
-                                <span class="email-account-switch-track" aria-hidden="true"></span>
-                                <span id="emailAccountTypeValue" aria-hidden="true">Osobní účet</span>
-                            </label>
-                        </div>
-                        <label id="emailIcoField" hidden>IČO<input id="emailCompanyIco" class="account-input" name="ico" inputmode="numeric" maxlength="8" placeholder="8 číslic včetně kontrolní číslice"></label>
-                        <p id="emailAuthFeedback" class="account-note" role="status" aria-live="polite" hidden></p>
-                        <button id="btnEmailAuthSubmit" class="btn-cad auth-primary" type="submit">Přihlásit se</button>
-                        <button id="btnEmailResetPassword" class="auth-link" type="button">Zapomenuté heslo?</button>
-                    </form>
                 </div>
 
                 <div id="welcomeButtonsBlock" class="welcome-actions" hidden>
@@ -693,8 +658,15 @@
             </dl>
             <form id="accountProfileForm" class="account-form">
                 <label>Jméno<input id="accountDisplayName" class="account-input" name="displayName" autocomplete="name" maxlength="120" required></label>
+                <label class="email-account-switch"><input id="accountCompanyType" type="checkbox" role="switch" aria-label="Firma"><span class="email-account-switch-track" aria-hidden="true"></span><span id="accountCompanyTypeValue" aria-hidden="true">Osobní účet</span></label>
+                <label id="accountCompanyIcoField" hidden>IČO<input id="accountCompanyIco" class="account-input" inputmode="numeric" maxlength="8"></label>
                 <button id="btnAccountSave" class="btn-cad auth-primary" type="submit">Uložit údaje</button>
             </form>
+            <div id="accountLoginMethods" class="account-actions" hidden>
+                <button id="btnLinkGoogle" class="btn-cad" type="button" hidden>Propojit s Googlem</button>
+                <button id="btnLinkMicrosoft" class="btn-cad" type="button" hidden>Propojit s Microsoftem</button>
+            </div>
+            <p class="account-note"><a id="accountGoogleSecurity" href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" hidden>Nastavení zabezpečení Google</a></p>
             <p id="accountEmailStatus" class="account-note"></p>
             <div class="account-actions"><button id="btnAccountVerifyEmail" class="btn-cad" type="button">Ověřit e-mail</button><button id="btnAccountRefresh" class="btn-cad" type="button">E-mail jsem ověřil(a)</button></div>
             </div><div class="account-subscription"><section class="account-cloud" aria-labelledby="accountCloudTitle">
@@ -1119,6 +1091,7 @@
         document.getElementById('startupLoading').hidden = false;
     }, true);
     </script>
-    <script src="bootstrap.js?v=20261202-menu-controls"></script>
+    <script src="../auth-providers.js?v=20261206"></script>
+    <script src="bootstrap.js?v=20261206-provider-auth"></script>
 </body>
 </html>

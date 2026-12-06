@@ -59,7 +59,7 @@
         }else if(type!=='pointermove'){points.delete(event.pointerId);begin();}
     },{capture:true,passive:false});
     for(const type of ['click','dblclick','contextmenu']) container.addEventListener(type,event=>{event.preventDefault();event.stopImmediatePropagation();},true);
-    const allowed = '#mobileViewerBar,#mobileWelcomeCloud,#welcomeAuthBlock,#welcomeEmailBlock,.welcome-controls,.ui-select-list,.ui-select-trigger,#btnWelcomeContinue,#btnWelcomeAccount,#btnWelcomeProfile,#btnCloudProjectsClose,#cloudProjectsList .cloud-project-actions button:not(.cloud-project-delete),#detectorSearchModal,#appDialog,#appDialogBackdrop,#btnAccountClose,#btnAccountCloudProjects,#btnAccountRefresh,#btnAccountVerifyEmail,#btnAccountSignOut,#btnProClose';
+    const allowed = '#mobileViewerBar,#mobileWelcomeCloud,#welcomeAuthBlock,.welcome-controls,.ui-select-list,.ui-select-trigger,#btnWelcomeContinue,#btnWelcomeAccount,#btnWelcomeProfile,#btnCloudProjectsClose,#cloudProjectsList .cloud-project-actions button:not(.cloud-project-delete),#detectorSearchModal,#appDialog,#appDialogBackdrop,#btnAccountClose,#btnAccountCloudProjects,#btnAccountRefresh,#btnAccountVerifyEmail,#btnLinkGoogle,#btnLinkMicrosoft,#btnAccountSignOut,#btnProClose';
     document.addEventListener('click',event=>{
         const control=event.target.closest('button,a,select,input');
         if(control?.id==='btnAccountCloudProjects'&&!window.hasCloudAccess?.()){

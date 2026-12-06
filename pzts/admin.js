@@ -635,15 +635,7 @@
         auth.onAuthStateChanged(onSession, error => status(readableError(error), true));
     } catch (error) { status(readableError(error), true); return; }
 
-    byId('adminGoogle').addEventListener('click', event => signIn(event.currentTarget, () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())));
-    byId('adminLoginForm').addEventListener('submit', event => {
-        event.preventDefault();
-        const { email, password } = event.currentTarget.elements;
-        void signIn(event.submitter || event.currentTarget.querySelector('button'), async () => {
-            try { await auth.signInWithEmailAndPassword(email.value.trim(), password.value); }
-            finally { password.value = ''; }
-        });
-    });
+    byId('adminGoogle').addEventListener('click', event => signIn(event.currentTarget, () => auth.signInWithPopup(GoomAuthProviders.provider('google.com'))));
     byId('adminSignOut').addEventListener('click', async () => {
         try { await auth.signOut(); } catch (error) { status(readableError(error), true); }
     });

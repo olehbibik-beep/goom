@@ -54,9 +54,31 @@
         byId('accountFeedback').hidden = !message;
         byId('accountFeedback').dataset.error = String(error);
     }
+    const linkedMethods = [['btnLinkGoogle','google.com',1], ['btnLinkMicrosoft','microsoft.com',2]];
+    let linkingMethod = false;
+
+    function renderLinkMethods(user) {
+        const labels = GoomAuthProviders.labels(window.getGoomLanguage());
+        let visible = false;
+        for (const [id, provider, label] of linkedMethods) {
+            const button = byId(id);
+            button.hidden = !user || !GoomAuthProviders.available(provider)
+                || user.providerData?.some(identity => identity.providerId === provider);
+            button.disabled = linkingMethod;
+            if (button.textContent !== labels[label]) button.textContent = labels[label];
+            visible ||= !button.hidden;
+        }
+        byId('accountLoginMethods').hidden = !visible;
+        const security = byId('accountGoogleSecurity');
+        security.hidden = !user?.providerData?.some(identity => identity.providerId === 'google.com');
+        if (security.textContent !== labels[5]) security.textContent = labels[5];
+    }
+
     function render() {
         const user = window.getFirebaseUser();
         const company = profile?.accountType === 'company';
+        renderLinkMethods(user);
+        renderCompanyField();
         const entitled = window.hasCloudAccess();
         byId('accountName').textContent = profile?.displayName || user?.displayName || '';
         byId('accountProBadge').hidden = !entitled;
@@ -105,9 +127,20 @@
         if (Number.isFinite(expiryMs)) expiryTimer = setTimeout(announce, Math.min(2147483647, expiryMs - Date.now() + 25));
         document.dispatchEvent(new CustomEvent('goom-account-changed', { detail: { user: window.getFirebaseUser(), profile, licensed: window.hasCloudAccess() } }));
     }
+    function renderCompanyField() {
+        const checkbox = byId('accountCompanyType');
+        const company = checkbox.checked;
+        byId('accountCompanyIcoField').hidden = !company;
+        byId('accountCompanyIco').required = company;
+        byId('accountCompanyTypeValue').textContent = tr(company ? 'Firma' : 'Osobní účet');
+    }
     function fillForm() {
         const user = window.getFirebaseUser();
         byId('accountDisplayName').value = profile?.displayName || user?.displayName || user?.email?.split('@')[0] || '';
+        byId('accountCompanyType').checked = profile?.accountType === 'company';
+        byId('accountCompanyType').disabled = profile?.accountType === 'company';
+        byId('accountCompanyIco').value = profile?.ico || '';
+        renderCompanyField();
     }
     function fillCompanySeatForm() {
         if (companyTeamDirty) return;
@@ -151,7 +184,6 @@
 
     async function load(user, sessionGeneration) {
         if (sessionGeneration !== generation || user.uid !== uid) return;
-        const pending = window.pendingAccountRegistration;
         const db = await window.getFirebaseDatabase();
         const profileRef = db.collection('users').doc(user.uid);
         const licenseRef = db.collection('cloudLicenses').doc(user.uid);
@@ -163,7 +195,7 @@
         ]);
         if (sessionGeneration !== generation) return;
         if (!storedProfile.exists) {
-            const data = profileData(user, pending?.email === user.email ? pending : {}, null);
+            const data = profileData(user, {}, null);
             await db.runTransaction(async transaction => {
                 const existing = await transaction.get(profileRef);
                 if (!existing.exists) transaction.set(profileRef, data);
@@ -273,8 +305,7 @@
         const sessionGeneration = generation;
         unsubscribe.forEach(stop => stop()); unsubscribe = [];
         uid = user?.uid || null;
-        const registration = window.pendingAccountRegistration;
-        profile = user && registration?.email === user.email ? registration : null;
+        profile = null;
         license = null; grant = null; adminRole = null;
         companyTeam = null; companyTeamDirty = false;
         byId('companySeatStatus').hidden = true;
@@ -295,11 +326,35 @@
     }));
     byId('btnWelcomeProfile').addEventListener('click', window.openAccountPanel);
     byId('btnAccountClose').addEventListener('click', () => { byId('userAccountModal').style.display = 'none'; });
+    for (const [id, provider] of linkedMethods) {
+        byId(id).addEventListener('click', async () => {
+            const user = window.getFirebaseUser();
+            if (!user || linkingMethod || byId(id).hidden || !GoomAuthProviders.available(provider)) return;
+            linkingMethod = true;
+            renderLinkMethods(user);
+            const labels = GoomAuthProviders.labels(window.getGoomLanguage());
+            try {
+                const result = await user.linkWithPopup(GoomAuthProviders.provider(provider));
+                if (result.user.uid !== user.uid || window.getFirebaseUser()?.uid !== user.uid) return;
+                await window.ensureFirebaseSession();
+                if (window.getFirebaseUser()?.uid === user.uid) feedback(labels[4]);
+            } catch (error) {
+                if (window.getFirebaseUser()?.uid === user.uid && !GoomAuthProviders.isCancelled(error)) {
+                    feedback(GoomAuthProviders.isConflict(error) ? labels[3] : tr('Přihlášení se nezdařilo'), true);
+                }
+            } finally {
+                linkingMethod = false;
+                renderLinkMethods(window.getFirebaseUser());
+            }
+        });
+    }
+    byId('accountCompanyType').addEventListener('change', renderCompanyField);
     byId('accountProfileForm').addEventListener('submit', async event => {
         event.preventDefault();
         byId('btnAccountSave').disabled = true;
         try {
-            await window.saveAccountProfile({ displayName: byId('accountDisplayName').value, accountType: profile?.accountType, ico: profile?.ico });
+            await window.saveAccountProfile({ displayName: byId('accountDisplayName').value,
+                accountType: byId('accountCompanyType').checked ? 'company' : 'personal', ico: byId('accountCompanyIco').value });
             feedback(tr('Údaje účtu byly uloženy.'));
         } catch (error) { feedback(error.code ? tr('Údaje účtu nelze načíst. Zkuste to znovu.') : error.message, true); }
         finally { byId('btnAccountSave').disabled = false; }

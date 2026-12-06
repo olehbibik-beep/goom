@@ -15,7 +15,8 @@
     <meta name="robots" content="noindex">
     <script defer src="admin-capacity.js?v=20261125-polish-14"></script>
     <script defer src="../admin-user-insights.js?v=1"></script>
-    <script defer src="admin.js?v=20261204-user-insights"></script>
+    <script defer src="../auth-providers.js?v=20261206"></script>
+    <script defer src="admin.js?v=20261206-provider-auth"></script>
     <script defer src="compact-scroll.js?v=27"></script>
 </head>
 <body>
@@ -23,6 +24,7 @@
         <a class="brand" href="./"><img src="Logo.png" alt="">GooM <span>Администрирование</span></a>
         <div class="session" id="adminSession" hidden>
             <span id="adminIdentity"></span>
+            <a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer">Защита входа Google</a>
             <button id="adminSignOut" type="button">Выйти</button>
         </div>
     </header>
@@ -31,11 +33,6 @@
             <h1 id="loginTitle">Панель управления</h1>
             <p class="muted">Войдите в свой аккаунт GooM с правами администратора.</p>
             <button class="primary" type="button" id="adminGoogle">Войти через Google</button>
-            <form id="adminLoginForm" class="login-form">
-                <label>Электронная почта <input name="email" type="email" autocomplete="username" required></label>
-                <label>Пароль <input name="password" type="password" autocomplete="current-password" required></label>
-                <button type="submit">Войти по почте</button>
-            </form>
         </section>
         <p id="adminStatus" class="status" role="status">Проверяем подключение…</p>
         <div id="adminWorkspace" hidden>
