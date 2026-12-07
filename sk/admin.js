@@ -18,8 +18,9 @@
     let feedbackCursor = null, feedbackLoading = false, feedbackRevision = 0;
     let feedbackEntries = [], selectedFeedback = new Set(), feedbackWriting = false;
     const nav = [...document.querySelectorAll('[data-view]')];
-    const viewTitles = { overview: 'Обзор', users: 'Пользователи', insights: 'Использование', access: 'Pro и доступ', activity: 'Активность', feedback: 'Обратная связь', reviews:'Комментарии пользователей', capacity:'Квоты и ёмкость' };
+    const viewTitles = { overview: 'Обзор', users: 'Пользователи', insights: 'Использование', access: 'Pro и доступ', activity: 'Активность', feedback: 'Обратная связь', reviews:'Комментарии пользователей', capacity:'Квоты и ёмкость', budget:'Сервисы и расходы' };
     const server = { source: 'server' };
+    const serviceBudget = window.createGoomServiceBudget();
     const unavailable = Symbol('unavailable');
     const insights = window.createGoomUserInsights({ getUser: () => auth.currentUser, readableError, dateLabel, durationLabel, accessState,
         onBack: () => { inspectedUser = null; insights.clear(); showView('insights'); byId('adminQuery').focus(); } });
@@ -54,6 +55,7 @@
     function clearWorkspace() {
         session = null;
         window.clearGoomInfrastructureCapacity();
+        serviceBudget.clear();
         insights.clear();
         inspectedUser = null;
         selectedUser = null;
@@ -238,13 +240,15 @@
         const feedback = view === 'feedback';
         const reviews=view==='reviews';
         const capacity = view === 'capacity' && session?.role === 'owner';
+        const budget = view === 'budget' && session?.role === 'owner';
+        byId('adminServiceBudget').hidden = !budget;
         const viewingInsights = view === 'insights';
         byId('adminCapacitySection').hidden = !capacity;
-        byId('adminProgramSection').hidden = capacity;
+        byId('adminProgramSection').hidden = capacity || budget;
         byId('adminReviewsSection').hidden=!reviews;
-        byId('adminPrograms').hidden = activity || feedback || reviews || capacity || (viewingInsights && Boolean(inspectedUser));
+        byId('adminPrograms').hidden = activity || feedback || reviews || capacity || budget || (viewingInsights && Boolean(inspectedUser));
         byId('adminSummary').hidden = view !== 'overview';
-        byId('adminUserList').hidden = activity || feedback || reviews || capacity || (viewingInsights && Boolean(inspectedUser));
+        byId('adminUserList').hidden = activity || feedback || reviews || capacity || budget || (viewingInsights && Boolean(inspectedUser));
         byId('adminInsightsSection').hidden = !(viewingInsights && inspectedUser);
         byId('adminVisitsSection').hidden = !activity;
         byId('adminAuditSection').hidden = !activity;
@@ -255,6 +259,7 @@
         if (feedback) void loadFeedback();
         if(reviews)void loadReviews();
         if (capacity && auth.currentUser) void window.loadGoomInfrastructureCapacity(auth.currentUser);
+        if (budget) void serviceBudget.load(db);
     }
 
     function paidLabel(user, application) {
@@ -606,6 +611,7 @@
             if (currentEpoch !== epoch) return;
             session = verified;
             byId('adminCapacityNav').hidden = session.role !== 'owner';
+            byId('adminServiceBudgetNav').hidden = session.role !== 'owner';
             byId('adminUserFilter').querySelector('[value=paid]').disabled = session.role !== 'owner';
             byId('adminIdentity').textContent = `${user.email || user.uid} · ${roleLabels[session.role]}`;
             program = session.programs[0];

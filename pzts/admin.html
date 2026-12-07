@@ -8,6 +8,7 @@
     <link rel="icon" type="image/png" href="Logosite.png?v=20261120-experience">
     <link rel="stylesheet" href="admin.css?v=20261125-polish-14">
     <link rel="stylesheet" href="../admin-user-insights.css?v=1">
+    <link rel="stylesheet" href="../admin-service-budget.css?v=1">
     <script defer src="firebase-public-config.js?v=20261125-polish-14"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -16,7 +17,8 @@
     <script defer src="admin-capacity.js?v=20261125-polish-14"></script>
     <script defer src="../admin-user-insights.js?v=1"></script>
     <script defer src="../auth-providers.js?v=20261207"></script>
-    <script defer src="admin.js?v=20261206-provider-auth"></script>
+    <script defer src="../admin-service-budget.js?v=1"></script>
+    <script defer src="admin.js?v=20261207-budget"></script>
     <script defer src="compact-scroll.js?v=27"></script>
 </head>
 <body>
@@ -45,6 +47,7 @@
                 <button type="button" data-view="feedback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a7 7 0 0 1-7 7H8l-4 3v-6a7 7 0 0 1 6-11h3a7 7 0 0 1 7 7Z"/><path d="M8 10h8M8 13h5"/></svg>Обратная связь</button>
                 <button type="button" data-view="reviews"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4Z"/><path d="M8 8h8M8 12h6"/></svg>Комментарии пользователей</button>
                 <button type="button" id="adminCapacityNav" data-view="capacity" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18a9 9 0 1 1 18 0M12 14l4-5"/><circle cx="12" cy="14" r="1"/></svg>Квоты и ёмкость</button>
+                <button type="button" id="adminServiceBudgetNav" data-view="budget" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16l-3-2-4 2-4-2-3 2V4Zm3 5h8m-8 4h8"/></svg>Сервисы и расходы</button>
             </nav>
             <div class="dashboard">
             <section id="adminCapacitySection" class="card infrastructure-capacity" aria-labelledby="adminCapacityTitle" hidden>
@@ -64,6 +67,23 @@
     </article>
   </div>
 </section>
+            <section id="adminServiceBudget" class="card service-budget" aria-labelledby="adminServiceBudgetTitle" hidden>
+                <h1 id="adminServiceBudgetTitle">Сервисы и расходы</h1>
+                <div class="budget-overview">
+                    <p class="muted">Оценка ежемесячных расходов GooM</p>
+                    <strong id="adminServiceBudgetTotal">—</strong>
+                    <p id="adminServiceBudgetSummary" class="muted" aria-live="polite"></p>
+                </div>
+                <p class="muted">Укажи суммы из счетов в кронах. Годовой платёж за домен делится на 12. Для расходов по использованию внеси сумму за последний месяц. Тарифы и подключения сверены 7 декабря 2026 года.</p>
+                <form id="adminServiceBudgetForm" class="service-budget">
+                    <div id="adminServiceBudgetCards" class="budget-services"></div>
+                    <div class="section-header">
+                        <button id="adminServiceBudgetSave" type="submit" class="primary" disabled>Сохранить суммы</button>
+                        <button id="adminServiceBudgetRetry" type="button" hidden>Повторить загрузку</button>
+                        <p id="adminServiceBudgetStatus" class="status" role="status" hidden></p>
+                    </div>
+                </form>
+            </section>
             <section id="adminProgramSection" aria-labelledby="programTitle">
                 <h1 id="programTitle">Обзор</h1>
                 <div id="adminPrograms" class="programs"></div>

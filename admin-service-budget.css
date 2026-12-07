@@ -1,0 +1,49 @@
+.service-budget {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+}
+.card.service-budget { padding: clamp(16px, 3vw, 32px); }
+.service-budget h1, .service-budget h2, .service-budget p { margin: 0; }
+.budget-overview {
+    display: grid;
+    gap: 4px;
+    padding: 18px 20px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--accent-bg);
+}
+.budget-overview strong { font-size: clamp(1.45rem, 3vw, 2rem); }
+.budget-services {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 14px;
+}
+.budget-service {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+.budget-service-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+}
+.budget-service h2 { font-size: 1rem; }
+.budget-service-tag {
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--accent-bg);
+    color: #50319f;
+    font-size: .75rem;
+}
+.budget-service-price { font-size: .88rem; font-weight: 650; }
+.budget-service-links { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .85rem; }
+.budget-service-field { display: grid; gap: 4px; max-width: 15rem; font-size: .84rem; }
+.budget-service-field input { width: 100%; }
+.budget-service-field input[aria-invalid="true"] { border-color: #b74242; }
