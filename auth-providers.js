@@ -1,6 +1,4 @@
 (() => {
-    // Turn on the Microsoft button after the provider has been configured in Firebase.
-    const microsoftEnabled = false;
     const copy = {
         cs: ['Pokračovat s Microsoftem','Propojit s Googlem','Propojit s Microsoftem','Tento způsob přihlášení je už spojený s jiným účtem GooM. Přihlaste se původním způsobem nebo kontaktujte podporu.','Způsob přihlášení byl připojen.','Nastavení zabezpečení Google'],
         en: ['Continue with Microsoft','Link Google','Link Microsoft','This sign-in method is already associated with another GooM account. Use your original sign-in method or contact support.','Sign-in method linked.','Google security settings'],
@@ -9,7 +7,7 @@
         pl: ['Kontynuuj z Microsoft','Połącz z Google','Połącz z Microsoft','Ta metoda logowania jest już powiązana z innym kontem GooM. Zaloguj się dotychczasową metodą lub skontaktuj się z pomocą.','Metoda logowania została powiązana.','Ustawienia zabezpieczeń Google']
     };
     const labels = language => copy[language] || copy.cs;
-    const available = id => id === 'google.com' || (id === 'microsoft.com' && microsoftEnabled);
+    const available = id => id === 'google.com' || id === 'microsoft.com';
     function provider(id) {
         if (!available(id)) throw new Error('Unsupported sign-in provider');
         const result = id === 'google.com' ? new firebase.auth.GoogleAuthProvider() : new firebase.auth.OAuthProvider(id);
