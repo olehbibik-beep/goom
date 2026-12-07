@@ -11,7 +11,7 @@
             usageText:'GooM zaznamenává aktivní čas v editorech, počet založených projektů, nedávnou aktivitu a využití cloudového úložiště. Oprávnění správci mají k těmto údajům přístup pro provoz služby a podporu. Veřejné statistiky GooM zobrazují souhrnné počty.',
             support:'Dotazy a bezpečnostní hlášení',
             supportText:'Kvůli přístupu k údajům, jejich opravě nebo smazání i kvůli podezření na zneužití účtu můžete napsat na podporu GooM.',
-            back:'Na úvod', language:'Jazyk'
+            back:'Na úvod', language:'Jazyk', termsLink:'Podmínky používání'
         },
         en: {
             title:'Privacy and security', home:'Account and project protection',
@@ -24,7 +24,7 @@
             usageText:'GooM records active time in the editors, project starts, recent activity and cloud storage use. Authorized administrators can access this data to operate the service and provide support. Public GooM statistics show aggregate counts.',
             support:'Questions and security reports',
             supportText:'Contact GooM support to request access to, correction or deletion of your data, or to report suspected account misuse.',
-            back:'Back to home', language:'Language'
+            back:'Back to home', language:'Language', termsLink:'Terms of use'
         },
         de: {
             title:'Datenschutz und Sicherheit', home:'Schutz für Konto und Projekte',
@@ -37,7 +37,7 @@
             usageText:'GooM erfasst aktive Zeit in den Editoren, gestartete Projekte, letzte Aktivitäten und die Belegung des Cloud-Speichers. Berechtigte Administratoren können diese Daten für Betrieb und Support einsehen. Öffentliche GooM-Statistiken zeigen zusammengefasste Zahlen.',
             support:'Fragen und Sicherheitsmeldungen',
             supportText:'Wenden Sie sich an den GooM-Support, um Auskunft, Berichtigung oder Löschung zu beantragen oder möglichen Kontomissbrauch zu melden.',
-            back:'Zur Startseite', language:'Sprache'
+            back:'Zur Startseite', language:'Sprache', termsLink:'Nutzungsbedingungen'
         },
         ru: {
             title:'Конфиденциальность и безопасность', home:'Защита аккаунта и проектов',
@@ -50,7 +50,7 @@
             usageText:'GooM учитывает активное время в редакторах, число начатых проектов, недавние действия и объём облачного хранилища. Эти данные доступны уполномоченным администраторам для работы сервиса и поддержки. В публичной статистике GooM отображаются общие показатели.',
             support:'Вопросы и сообщения о безопасности',
             supportText:'Напишите в поддержку GooM, если хотите получить, исправить или удалить данные либо подозреваете, что кто-то получил доступ к вашему аккаунту.',
-            back:'На главную', language:'Язык'
+            back:'На главную', language:'Язык', termsLink:'Условия использования'
         },
         pl: {
             title:'Prywatność i bezpieczeństwo', home:'Ochrona konta i projektów',
@@ -63,7 +63,7 @@
             usageText:'GooM rejestruje aktywny czas w edytorach, rozpoczęte projekty, ostatnie działania i wykorzystanie miejsca w chmurze. Uprawnieni administratorzy mają dostęp do tych danych w celu obsługi usługi i pomocy użytkownikom. Publiczne statystyki GooM pokazują dane zbiorcze.',
             support:'Pytania i zgłoszenia dotyczące bezpieczeństwa',
             supportText:'Skontaktuj się z pomocą GooM, aby uzyskać dostęp do danych, poprawić je lub usunąć albo zgłosić podejrzenie przejęcia konta.',
-            back:'Strona główna', language:'Język'
+            back:'Strona główna', language:'Język', termsLink:'Warunki korzystania'
         }
     };
     const selector = document.querySelector('[data-privacy-language]');
