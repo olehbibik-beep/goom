@@ -5,7 +5,7 @@
             edit: 'Upravit profil', refresh: 'Obnovit údaje', verified: 'E-mail je ověřen', security: 'Nastavení zabezpečení Google',
             conflict: 'Pro tento e-mail už máte účet GooM. Použijte původní způsob přihlášení nebo jiný e-mail.',
             blocked: 'Povolte vyskakovací okna pro GooM a zkuste to znovu.',
-            missingEmail: 'V účtu Seznam je potřeba e-mailová adresa.',
+            missingEmail: 'Pro přihlášení přes Seznam použijte adresu @seznam.cz, @email.cz nebo @post.cz.',
             microsoftFailed: 'Přihlášení přes Microsoft se nezdařilo.',
             passkey: 'Microsoft nepřijal přístupový klíč. V okně Microsoftu vyberte jiný způsob přihlášení.',
             network: 'Připojení se přerušilo. Zkuste se přihlásit znovu.'
@@ -15,7 +15,7 @@
             edit: 'Edit profile', refresh: 'Refresh account', verified: 'Email verified', security: 'Google security settings',
             conflict: 'You already have a GooM account for this email. Use the original sign-in method or a different email.',
             blocked: 'Allow pop-ups for GooM and try again.',
-            missingEmail: 'Your Seznam account needs an email address.',
+            missingEmail: 'To sign in with Seznam, use an @seznam.cz, @email.cz or @post.cz address.',
             microsoftFailed: 'Microsoft sign-in failed.',
             passkey: 'Microsoft could not use your passkey. Choose another sign-in method in the Microsoft window.',
             network: 'The connection was interrupted. Try signing in again.'
@@ -25,7 +25,7 @@
             edit: 'Profil bearbeiten', refresh: 'Konto aktualisieren', verified: 'E-Mail bestätigt', security: 'Google-Sicherheitseinstellungen',
             conflict: 'Für diese E-Mail-Adresse gibt es bereits ein GooM-Konto. Melden Sie sich wie bisher oder mit einer anderen E-Mail-Adresse an.',
             blocked: 'Erlauben Sie Pop-ups für GooM und versuchen Sie es erneut.',
-            missingEmail: 'Ihr Seznam-Konto benötigt eine E-Mail-Adresse.',
+            missingEmail: 'Melden Sie sich bei Seznam mit einer Adresse unter @seznam.cz, @email.cz oder @post.cz an.',
             microsoftFailed: 'Die Anmeldung mit Microsoft ist fehlgeschlagen.',
             passkey: 'Microsoft konnte den Passkey nicht verwenden. Wählen Sie im Microsoft-Fenster eine andere Anmeldemethode.',
             network: 'Die Verbindung wurde unterbrochen. Versuchen Sie erneut, sich anzumelden.'
@@ -35,7 +35,7 @@
             edit: 'Редактировать профиль', refresh: 'Обновить данные', verified: 'Почта подтверждена', security: 'Настройки защиты Google',
             conflict: 'Для этой почты уже есть профиль GooM. Войдите прежним способом или выберите другой адрес.',
             blocked: 'Разрешите всплывающие окна для GooM и попробуйте снова.',
-            missingEmail: 'В аккаунте Seznam нужно указать адрес почты.',
+            missingEmail: 'Для входа через Seznam используй адрес @seznam.cz, @email.cz или @post.cz.',
             microsoftFailed: 'Не удалось войти через Microsoft.',
             passkey: 'Microsoft не принял ключ доступа. Выберите другой способ входа в окне Microsoft.',
             network: 'Соединение прервалось. Попробуйте войти снова.'
@@ -45,7 +45,7 @@
             edit: 'Edytuj profil', refresh: 'Odśwież konto', verified: 'E-mail zweryfikowany', security: 'Ustawienia zabezpieczeń Google',
             conflict: 'Dla tego adresu istnieje już konto GooM. Zaloguj się dotychczasową metodą lub użyj innego adresu.',
             blocked: 'Zezwól na wyskakujące okna dla GooM i spróbuj ponownie.',
-            missingEmail: 'Konto Seznam musi mieć adres e-mail.',
+            missingEmail: 'Do logowania przez Seznam użyj adresu @seznam.cz, @email.cz lub @post.cz.',
             microsoftFailed: 'Nie udało się zalogować przez Microsoft.',
             passkey: 'Microsoft nie zaakceptował klucza dostępu. Wybierz inną metodę logowania w oknie Microsoftu.',
             network: 'Połączenie zostało przerwane. Spróbuj zalogować się ponownie.'

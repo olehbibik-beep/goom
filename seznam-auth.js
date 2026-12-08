@@ -13,7 +13,7 @@
         const result = await response.json();
         if (response.ok && result.result) return result.result;
         if (result.error?.status === 'ALREADY_EXISTS') throw failure('auth/account-exists-with-different-credential');
-        if (result.error?.details?.reason === 'missing-email') throw failure('auth/seznam-email-required');
+        if (result.error?.details?.reason === 'seznam-email-required') throw failure('auth/seznam-email-required');
         throw failure('auth/seznam-unavailable');
     }
 
