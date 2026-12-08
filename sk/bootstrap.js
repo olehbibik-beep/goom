@@ -60,7 +60,7 @@
             if (window.goomProduct === 'CCTV') scripts.splice(scripts.indexOf('state'), 0, 'cctv');
             const updatedAuthScripts = new Set(['app', 'modal-ui', 'mobile-viewer', 'firebase-auth', 'account-profile']);
             const loadEditorScripts = names => Promise.all(names.map(name => loadScript(
-                `${name}.js?v=${updatedAuthScripts.has(name) ? "20261207-account" : version}`, true)));
+                `${name}.js?v=${(name === "account-profile" || name === "firebase-auth") ? "20261208-single-provider" : updatedAuthScripts.has(name) ? "20261207-account" : version}`, true)));
             const iconEditor = scripts.indexOf('icon-editor');
             // Ordered classic scripts fetch in parallel without changing dependency order.
             await loadEditorScripts(scripts.slice(0, iconEditor));

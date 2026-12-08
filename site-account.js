@@ -94,8 +94,8 @@ window.renderGoomAccountBadge = (target, account) => {
         dialog.querySelector('h2').textContent = title;
         const language = document.documentElement.lang;
         GoomAuthProviders.setButton(google, 'google.com', provider);
-        GoomAuthProviders.setButton(microsoft, 'microsoft.com', GoomAuthProviders.labels(language)[0]);
-        GoomAuthProviders.setButton(seznam, 'seznam.cz', GoomAuthProviders.accountLabels(language)[3]);
+        GoomAuthProviders.setButton(microsoft, 'microsoft.com', GoomAuthProviders.labels(language).microsoft);
+        GoomAuthProviders.setButton(seznam, 'seznam.cz', GoomAuthProviders.labels(language).seznam);
         close.textContent = closeLabel;
     }
     new MutationObserver(renderLanguage).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});

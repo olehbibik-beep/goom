@@ -674,11 +674,7 @@
                 <label id="accountCompanyIcoField" hidden>IČO<input id="accountCompanyIco" class="account-input" inputmode="numeric" maxlength="8"></label>
                 <button id="btnAccountSave" class="btn-cad auth-primary" type="submit">Uložit údaje</button>
             </form></details>
-            <div class="account-provider-actions"><div id="accountLoginMethods" class="account-actions" hidden>
-                <button id="btnLinkGoogle" class="btn-cad" type="button" hidden>Propojit s Googlem</button>
-                <button id="btnLinkMicrosoft" class="btn-cad" type="button" hidden>Propojit s Microsoftem</button>
-                <button id="btnLinkSeznam" class="btn-cad" type="button" hidden>Propojit se Seznamem</button>
-            </div>
+            <div class="account-provider-actions">
             <a id="accountGoogleSecurity" class="btn-cad account-icon" href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" aria-label="Nastavení zabezpečení Google" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4 3 7 7 10 4-3 7-6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></a>
             <button id="btnAccountRefresh" class="btn-cad account-icon" type="button" aria-label="Obnovit údaje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/></svg></button></div>
             <p id="accountEmailStatus" class="account-note"></p>
@@ -1061,8 +1057,8 @@
     }, true);
     </script>
     <script src="../seznam-auth-config.js?v=20261207"></script>
-    <script src="../seznam-auth.js?v=20261207"></script>
-    <script src="../auth-providers.js?v=20261207-account"></script>
-    <script src="bootstrap.js?v=20261207-account"></script>
+    <script src="../seznam-auth.js?v=20261208-single-provider"></script>
+    <script src="../auth-providers.js?v=20261208-single-provider"></script>
+    <script src="bootstrap.js?v=20261208-single-provider"></script>
 </body>
 </html>

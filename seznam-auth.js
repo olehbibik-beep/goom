@@ -7,15 +7,13 @@
     const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const nonce = () => encode(crypto.getRandomValues(new Uint8Array(32)));
 
-    async function request(data, user) {
+    async function request(data) {
         const headers = { 'Content-Type': 'application/json' };
-        if (user) headers.Authorization = 'Bearer ' + await user.getIdToken();
         const response = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify({ data }), signal: AbortSignal.timeout(20000) });
         const result = await response.json();
         if (response.ok && result.result) return result.result;
         if (result.error?.status === 'ALREADY_EXISTS') throw failure('auth/account-exists-with-different-credential');
         if (result.error?.details?.reason === 'missing-email') throw failure('auth/seznam-email-required');
-        if (result.error?.details?.reason === 'recent-login') throw failure('auth/requires-recent-login');
         throw failure('auth/seznam-unavailable');
     }
 
@@ -49,7 +47,7 @@
         });
     }
 
-    async function start(getAuth, user) {
+    async function start(getAuth) {
         if (!available()) throw failure('auth/seznam-unavailable');
         const popup = window.open('about:blank', '_blank', 'popup,width=520,height=680');
         if (!popup) throw failure('auth/popup-blocked');
@@ -58,15 +56,14 @@
             const authReady = getAuth();
             const [code, auth] = await Promise.all([authorize(popup, verifier), authReady]);
             popup.close();
-            if (user && auth.currentUser?.uid !== user.uid) throw failure('auth/seznam-unavailable');
             const originalUid = auth.currentUser?.uid;
-            const result = await request({ action: user ? 'link' : 'sign-in', code, verifier }, user);
+            const result = await request({ action: 'sign-in', code, verifier });
             if (auth.currentUser?.uid !== originalUid) throw failure('auth/seznam-unavailable');
-            return user ? result : auth.signInWithCustomToken(result.token);
+            return auth.signInWithCustomToken(result.token);
         } finally {
             popup.close();
         }
     }
 
-    window.GoomSeznamAuth = Object.freeze({ available, start, linked: async user => (await request({action: 'status'}, user)).linked });
+    window.GoomSeznamAuth = Object.freeze({ available, start });
 })();

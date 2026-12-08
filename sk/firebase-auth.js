@@ -43,11 +43,11 @@ function updateGoogleSignInButton(user, message = '', checking = false) {
     microsoft.hidden = !GoomAuthProviders.available('microsoft.com');
     microsoft.disabled = checking || providerSignInPending;
     const language = window.getGoomLanguage();
-    GoomAuthProviders.setButton(microsoft, 'microsoft.com', GoomAuthProviders.labels(language)[0]);
+    GoomAuthProviders.setButton(microsoft, 'microsoft.com', GoomAuthProviders.labels(language).microsoft);
     const seznam = document.getElementById('btnSeznamSignIn');
     seznam.hidden = !GoomAuthProviders.available('seznam.cz');
     seznam.disabled = checking || providerSignInPending;
-    GoomAuthProviders.setButton(seznam, 'seznam.cz', GoomAuthProviders.accountLabels(language)[3]);
+    GoomAuthProviders.setButton(seznam, 'seznam.cz', GoomAuthProviders.labels(language).seznam);
     document.getElementById('googleAuthStatus').style.display = user ? 'flex' : 'none';
     document.getElementById('googleAuthUser').textContent = user
         ? tr`Вы вошли как ${user.displayName || user.email || tr('Google-пользователь')}`

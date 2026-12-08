@@ -1,27 +1,57 @@
 (() => {
-    const copy = {
-        cs: ['Pokračovat s Microsoftem','Propojit s Googlem','Propojit s Microsoftem','Tento způsob přihlášení je už spojený s jiným účtem GooM. Přihlaste se původním způsobem nebo kontaktujte podporu.','Způsob přihlášení byl připojen.','Nastavení zabezpečení Google'],
-        en: ['Continue with Microsoft','Link Google','Link Microsoft','This sign-in method is already associated with another GooM account. Use your original sign-in method or contact support.','Sign-in method linked.','Google security settings'],
-        de: ['Mit Microsoft fortfahren','Google verknüpfen','Microsoft verknüpfen','Diese Anmeldemethode gehört bereits zu einem anderen GooM-Konto. Melden Sie sich wie bisher an oder kontaktieren Sie den Support.','Anmeldemethode verknüpft.','Google-Sicherheitseinstellungen'],
-        ru: ['Войти через Microsoft','Привязать Google','Привязать Microsoft','Этот способ входа уже связан с другим аккаунтом GooM. Войдите прежним способом или обратитесь в поддержку.','Способ входа привязан.','Настройки защиты Google'],
-        pl: ['Kontynuuj z Microsoft','Połącz z Google','Połącz z Microsoft','Ta metoda logowania jest już powiązana z innym kontem GooM. Zaloguj się dotychczasową metodą lub skontaktuj się z pomocą.','Metoda logowania została powiązana.','Ustawienia zabezpieczeń Google']
+    const translations = {
+        cs: {
+            microsoft: 'Pokračovat s Microsoftem', seznam: 'Pokračovat se Seznamem',
+            edit: 'Upravit profil', refresh: 'Obnovit údaje', verified: 'E-mail je ověřen', security: 'Nastavení zabezpečení Google',
+            conflict: 'Pro tento e-mail už máte účet GooM. Použijte původní způsob přihlášení nebo jiný e-mail.',
+            blocked: 'Povolte vyskakovací okna pro GooM a zkuste to znovu.',
+            missingEmail: 'V účtu Seznam je potřeba e-mailová adresa.',
+            microsoftFailed: 'Přihlášení přes Microsoft se nezdařilo.',
+            passkey: 'Microsoft nepřijal přístupový klíč. V okně Microsoftu vyberte jiný způsob přihlášení.',
+            network: 'Připojení se přerušilo. Zkuste se přihlásit znovu.'
+        },
+        en: {
+            microsoft: 'Continue with Microsoft', seznam: 'Continue with Seznam',
+            edit: 'Edit profile', refresh: 'Refresh account', verified: 'Email verified', security: 'Google security settings',
+            conflict: 'You already have a GooM account for this email. Use the original sign-in method or a different email.',
+            blocked: 'Allow pop-ups for GooM and try again.',
+            missingEmail: 'Your Seznam account needs an email address.',
+            microsoftFailed: 'Microsoft sign-in failed.',
+            passkey: 'Microsoft could not use your passkey. Choose another sign-in method in the Microsoft window.',
+            network: 'The connection was interrupted. Try signing in again.'
+        },
+        de: {
+            microsoft: 'Mit Microsoft fortfahren', seznam: 'Mit Seznam fortfahren',
+            edit: 'Profil bearbeiten', refresh: 'Konto aktualisieren', verified: 'E-Mail bestätigt', security: 'Google-Sicherheitseinstellungen',
+            conflict: 'Für diese E-Mail-Adresse gibt es bereits ein GooM-Konto. Melden Sie sich wie bisher oder mit einer anderen E-Mail-Adresse an.',
+            blocked: 'Erlauben Sie Pop-ups für GooM und versuchen Sie es erneut.',
+            missingEmail: 'Ihr Seznam-Konto benötigt eine E-Mail-Adresse.',
+            microsoftFailed: 'Die Anmeldung mit Microsoft ist fehlgeschlagen.',
+            passkey: 'Microsoft konnte den Passkey nicht verwenden. Wählen Sie im Microsoft-Fenster eine andere Anmeldemethode.',
+            network: 'Die Verbindung wurde unterbrochen. Versuchen Sie erneut, sich anzumelden.'
+        },
+        ru: {
+            microsoft: 'Войти через Microsoft', seznam: 'Войти через Seznam',
+            edit: 'Редактировать профиль', refresh: 'Обновить данные', verified: 'Почта подтверждена', security: 'Настройки защиты Google',
+            conflict: 'Для этой почты уже есть профиль GooM. Войдите прежним способом или выберите другой адрес.',
+            blocked: 'Разрешите всплывающие окна для GooM и попробуйте снова.',
+            missingEmail: 'В аккаунте Seznam нужно указать адрес почты.',
+            microsoftFailed: 'Не удалось войти через Microsoft.',
+            passkey: 'Microsoft не принял ключ доступа. Выберите другой способ входа в окне Microsoft.',
+            network: 'Соединение прервалось. Попробуйте войти снова.'
+        },
+        pl: {
+            microsoft: 'Kontynuuj z Microsoft', seznam: 'Kontynuuj z Seznam',
+            edit: 'Edytuj profil', refresh: 'Odśwież konto', verified: 'E-mail zweryfikowany', security: 'Ustawienia zabezpieczeń Google',
+            conflict: 'Dla tego adresu istnieje już konto GooM. Zaloguj się dotychczasową metodą lub użyj innego adresu.',
+            blocked: 'Zezwól na wyskakujące okna dla GooM i spróbuj ponownie.',
+            missingEmail: 'Konto Seznam musi mieć adres e-mail.',
+            microsoftFailed: 'Nie udało się zalogować przez Microsoft.',
+            passkey: 'Microsoft nie zaakceptował klucza dostępu. Wybierz inną metodę logowania w oknie Microsoftu.',
+            network: 'Połączenie zostało przerwane. Spróbuj zalogować się ponownie.'
+        }
     };
-    const labels = language => copy[language] || copy.cs;
-    const accounts = {
-        cs: ['Upravit profil','Obnovit údaje','E-mail je ověřen','Pokračovat se Seznamem','Propojit se Seznamem','Microsoft: zkuste znovu a v okně přihlášení vyberte jiný způsob. PIN vyžaduje uložený přístupový klíč.','Povolte vyskakovací okna pro GooM a zkuste to znovu.'],
-        en: ['Edit profile','Refresh account','Email verified','Continue with Seznam','Link Seznam','Microsoft: try again and choose another sign-in method in the sign-in window. To use your PIN, you need a saved passkey.','Allow pop-ups for GooM and try again.'],
-        de: ['Profil bearbeiten','Konto aktualisieren','E-Mail bestätigt','Mit Seznam fortfahren','Seznam verknüpfen','Microsoft: Versuchen Sie es erneut und wählen Sie im Anmeldefenster eine andere Methode. Für die PIN benötigen Sie einen gespeicherten Passkey.','Erlauben Sie Pop-ups für GooM und versuchen Sie es erneut.'],
-        ru: ['Редактировать профиль','Обновить данные','Почта подтверждена','Войти через Seznam','Привязать Seznam','Microsoft: попробуйте ещё раз и выберите другой способ входа в окне Microsoft. Для PIN нужен сохранённый ключ доступа.','Разрешите всплывающие окна для GooM и попробуйте снова.'],
-        pl: ['Edytuj profil','Odśwież konto','E-mail zweryfikowany','Kontynuuj z Seznam','Połącz z Seznam','Microsoft: spróbuj ponownie i wybierz inną metodę logowania w oknie Microsoft. PIN wymaga zapisanego klucza dostępu.','Zezwól na wyskakujące okna dla GooM i spróbuj ponownie.']
-    };
-    const accountLabels = language => accounts[language] || accounts.cs;
-    const seznamErrors = {
-        cs: ['Přihlaste se znovu původním způsobem a potom propojte Seznam.', 'V účtu Seznam je potřeba e-mailová adresa.'],
-        en: ['Sign in again with your usual provider, then link Seznam.', 'Your Seznam account needs an email address.'],
-        de: ['Melden Sie sich wie bisher erneut an und verknüpfen Sie dann Seznam.', 'Ihr Seznam-Konto benötigt eine E-Mail-Adresse.'],
-        ru: ['Войди привычным способом заново и затем привяжи Seznam.', 'В аккаунте Seznam нужно указать адрес почты.'],
-        pl: ['Zaloguj się ponownie dotychczasową metodą, a potem połącz Seznam.', 'Konto Seznam musi mieć adres e-mail.']
-    };
+    const labels = language => translations[language] || translations.cs;
     const available = id => id === 'google.com' || id === 'microsoft.com'
         || (id === 'seznam.cz' && Boolean(window.GoomSeznamAuth?.available()));
     function setButton(button, id, label) {
@@ -45,16 +75,20 @@
         result.setCustomParameters({ prompt: 'select_account' });
         return result;
     }
-    const isConflict = error => ['auth/account-exists-with-different-credential','auth/credential-already-in-use',
-        'auth/email-already-in-use','auth/provider-already-linked'].includes(error?.code);
     const isCancelled = error => ['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(error?.code);
     function errorMessage(error, id, language, fallback) {
-        if (isConflict(error)) return labels(language)[3];
-        if (error?.code === 'auth/popup-blocked') return accountLabels(language)[6];
-        const messages = seznamErrors[language] || seznamErrors.cs;
-        if (error?.code === 'auth/requires-recent-login' && id === 'seznam.cz') return messages[0];
-        if (error?.code === 'auth/seznam-email-required') return messages[1];
-        return id === 'microsoft.com' ? accountLabels(language)[5] : fallback;
+        const copy = labels(language);
+        const code = error?.code;
+        if (code === 'auth/account-exists-with-different-credential' || code === 'auth/email-already-in-use') return copy.conflict;
+        if (code === 'auth/popup-blocked') return copy.blocked;
+        if (code === 'auth/network-request-failed') return copy.network;
+        if (code === 'auth/seznam-email-required') return copy.missingEmail;
+        if (id !== 'microsoft.com') return fallback;
+        const details = String(error?.message || '');
+        if (/\b(?:passkey|webauthn|windows hello|fido2)\b/i.test(details)) return copy.passkey;
+        const reason = details.match(/\bAADSTS\d{4,9}\b/i)?.[0].toUpperCase()
+            || (typeof code === 'string' && /^auth\/[a-z-]{1,60}$/.test(code) ? code.slice(5) : '');
+        return copy.microsoftFailed + (reason ? ' (' + reason + ')' : '');
     }
-    window.GoomAuthProviders = Object.freeze({ available, provider, labels, accountLabels, setButton, errorMessage, isConflict, isCancelled });
+    window.GoomAuthProviders = Object.freeze({ available, provider, labels, setButton, errorMessage, isCancelled });
 })();

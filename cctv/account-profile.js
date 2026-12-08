@@ -54,39 +54,24 @@
         byId('accountFeedback').hidden = !message;
         byId('accountFeedback').dataset.error = String(error);
     }
-    const linkedMethods = [['btnLinkGoogle','google.com',1], ['btnLinkMicrosoft','microsoft.com',2], ['btnLinkSeznam','seznam.cz',4]];
-    let linkingMethod = false, seznamStatus = null;
-
-    function renderLinkMethods(user) {
+    function renderAccountControls(user) {
         const language = window.getGoomLanguage();
         const labels = GoomAuthProviders.labels(language);
-        const accountCopy = GoomAuthProviders.accountLabels(language);
-        byId('accountEditSummary').textContent = accountCopy[0];
+        byId('accountEditSummary').textContent = labels.edit;
         const refresh = byId('btnAccountRefresh');
-        const refreshLabel = user?.emailVerified ? accountCopy[1] : tr('E-mail jsem ověřil(a)');
+        const refreshLabel = user?.emailVerified ? labels.refresh : tr('E-mail jsem ověřil(a)');
         refresh.setAttribute('aria-label', refreshLabel);
         refresh.title = refreshLabel;
-        let visible = false;
-        for (const [id, provider, label] of linkedMethods) {
-            const button = byId(id);
-            button.hidden = !user || !GoomAuthProviders.available(provider)
-                || (provider === 'seznam.cz' ? seznamStatus?.uid !== user.uid || seznamStatus.linked
-                    : user.providerData?.some(identity => identity.providerId === provider));
-            button.disabled = linkingMethod;
-            GoomAuthProviders.setButton(button, provider, provider === 'seznam.cz' ? accountCopy[label] : labels[label]);
-            visible ||= !button.hidden;
-        }
-        byId('accountLoginMethods').hidden = !visible;
         const security = byId('accountGoogleSecurity');
         security.hidden = !user?.providerData?.some(identity => identity.providerId === 'google.com');
-        security.setAttribute('aria-label', labels[5]);
-        security.title = labels[5];
+        security.setAttribute('aria-label', labels.security);
+        security.title = labels.security;
     }
 
     function render() {
         const user = window.getFirebaseUser();
         const company = profile?.accountType === 'company';
-        renderLinkMethods(user);
+        renderAccountControls(user);
         renderCompanyField();
         const entitled = window.hasCloudAccess();
         byId('accountProBadge').hidden = !entitled;
@@ -95,7 +80,7 @@
         byId('accountEmail').textContent = user?.email || '';
         const verified = byId('accountVerified');
         verified.hidden = !user?.emailVerified;
-        verified.title = GoomAuthProviders.accountLabels(window.getGoomLanguage())[2];
+        verified.title = GoomAuthProviders.labels(window.getGoomLanguage()).verified;
         verified.setAttribute('aria-label', verified.title);
         const emailStatus = byId('accountEmailStatus');
         emailStatus.hidden = Boolean(user?.emailVerified);
@@ -304,14 +289,6 @@
             byId('userAccountModal').querySelector('.account-card').scrollTop = 0;
             byId('accountEditSummary').parentElement.open = false;
         }
-        const accountUser = window.getFirebaseUser();
-        if (GoomAuthProviders.available('seznam.cz') && seznamStatus?.uid !== accountUser.uid) {
-            void GoomSeznamAuth.linked(accountUser).then(linked => {
-                if (window.getFirebaseUser()?.uid !== accountUser.uid) return;
-                seznamStatus = { uid: accountUser.uid, linked };
-                renderLinkMethods(window.getFirebaseUser());
-            }).catch(() => {});
-        }
         render(); fillForm();
         await ready;
         render(); fillForm();
@@ -325,7 +302,6 @@
         const sessionGeneration = generation;
         unsubscribe.forEach(stop => stop()); unsubscribe = [];
         uid = user?.uid || null;
-        seznamStatus = null;
         profile = null;
         license = null; grant = null; adminRole = null;
         companyTeam = null; companyTeamDirty = false;
@@ -347,36 +323,6 @@
     }));
     byId('btnWelcomeProfile').addEventListener('click', window.openAccountPanel);
     byId('btnAccountClose').addEventListener('click', () => { byId('userAccountModal').style.display = 'none'; });
-    for (const [id, provider] of linkedMethods) {
-        byId(id).addEventListener('click', async () => {
-            const user = window.getFirebaseUser();
-            if (!user || linkingMethod || byId(id).hidden || !GoomAuthProviders.available(provider)) return;
-            linkingMethod = true;
-            renderLinkMethods(user);
-            const labels = GoomAuthProviders.labels(window.getGoomLanguage());
-            try {
-                if (provider === 'seznam.cz') {
-                    await GoomSeznamAuth.start(getFirebaseAuth, user);
-                    if (window.getFirebaseUser()?.uid === user.uid) {
-                        seznamStatus = { uid: user.uid, linked: true };
-                        feedback(labels[4]);
-                    }
-                    return;
-                }
-                const result = await user.linkWithPopup(GoomAuthProviders.provider(provider));
-                if (result.user.uid !== user.uid || window.getFirebaseUser()?.uid !== user.uid) return;
-                await window.ensureFirebaseSession();
-                if (window.getFirebaseUser()?.uid === user.uid) feedback(labels[4]);
-            } catch (error) {
-                if (window.getFirebaseUser()?.uid === user.uid && !GoomAuthProviders.isCancelled(error)) {
-                    feedback(GoomAuthProviders.errorMessage(error, provider, window.getGoomLanguage(), tr('Přihlášení se nezdařilo')), true);
-                }
-            } finally {
-                linkingMethod = false;
-                renderLinkMethods(window.getFirebaseUser());
-            }
-        });
-    }
     byId('accountCompanyType').addEventListener('change', renderCompanyField);
     byId('accountProfileForm').addEventListener('submit', async event => {
         event.preventDefault();
