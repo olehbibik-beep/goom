@@ -1,0 +1,80 @@
+.goom-provider-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    flex: none;
+    vertical-align: middle;
+}
+.goom-provider-mark svg { display: block; width: 100%; height: 100%; }
+.goom-provider-mark[data-provider="microsoft.com"] {
+    grid-template: repeat(2, 1fr) / repeat(2, 1fr);
+    gap: 1.5px;
+}
+.goom-provider-mark[data-provider="microsoft.com"] > i { width: 100%; height: 100%; }
+.goom-provider-mark[data-provider="microsoft.com"] > :nth-child(1) { background: #f35325; }
+.goom-provider-mark[data-provider="microsoft.com"] > :nth-child(2) { background: #81bc06; }
+.goom-provider-mark[data-provider="microsoft.com"] > :nth-child(3) { background: #05a6f0; }
+.goom-provider-mark[data-provider="microsoft.com"] > :nth-child(4) { background: #ffba08; }
+.goom-provider-mark[data-provider="seznam.cz"] {
+    border-radius: 4px;
+    background: #c00;
+    color: #fff;
+    font: 800 13px/1 system-ui, sans-serif;
+}
+
+.goom-provider-button:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+}
+#welcomeModal #welcomeAuthMethods .goom-provider-button:not([hidden]),
+#voteLogin .goom-provider-button:not([hidden]) { justify-content: flex-start; }
+#welcomeModal #welcomeAuthMethods .goom-provider-button svg { margin: 0; }
+
+#userAccountModal .account-identity-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    color: #d7dbe0;
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+}
+#userAccountModal .account-verified {
+    display: inline-flex;
+    color: #a9d8a4;
+}
+#userAccountModal .account-edit {
+    margin-bottom: 12px;
+    border: 1px solid #ffffff16;
+    border-radius: 8px;
+}
+#userAccountModal .account-edit > summary { cursor: pointer; padding: 9px 11px; font-size: .85rem; }
+#userAccountModal .account-edit > form { margin: 0; padding: 2px 11px 11px; }
+#userAccountModal .account-provider-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+#userAccountModal .account-provider-actions .btn-cad { margin: 0; }
+#userAccountModal .account-provider-actions .goom-provider-mark { width: 14px; height: 14px; }
+#userAccountModal #accountGoogleSecurity:not([hidden]),
+#userAccountModal #btnAccountRefresh:not([hidden]) {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    color: #d7dbe0;
+    text-decoration: none;
+}
+#userAccountModal .account-icon svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+#userAccountModal #accountEmailStatus { margin: 8px 0 0; }
+#userAccountModal .account-practice-caption { display: none; }

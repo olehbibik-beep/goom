@@ -444,6 +444,7 @@
 <script src="silent-video.js?v=20261125-drawing-15"></script>
 <link rel="stylesheet" href="editor-polish.css?v=20261202-menu-controls">
 <link rel="canonical" href="https://goom.cz/cctv/">
+    <link rel="stylesheet" href="../account-provider-ui.css?v=20261207">
 </head>
 <body>
     <div id="deviceSupportNotice" role="alert">
@@ -592,6 +593,7 @@
                         Pokračovat s Google
                     </button>
                     <button id="btnMicrosoftSignIn" class="btn-cad welcome-auth-button" type="button" hidden>Pokračovat s Microsoftem</button>
+                    <button id="btnSeznamSignIn" class="btn-cad welcome-auth-button" type="button" hidden>Pokračovat se Seznamem</button>
                         </div>
                     </details>
                     <p id="googleAuthMessage" role="status" aria-live="polite" hidden></p>
@@ -650,25 +652,23 @@
                 <h2 id="userAccountTitle">Uživatelský účet</h2>
                 <div class="account-language-controls"><select class="language-picker" data-language-select aria-label="Jazyk"><option value="cs" data-language-name="Čeština">Cz</option><option value="en" data-language-name="English">En</option><option value="de" data-language-name="Deutsch">De</option><option value="ru" data-language-name="Русский">Ru</option><option value="pl" data-language-name="Polski">Pl</option></select></div>
             </div>
-            <div class="account-columns"><div class="account-personal"><dl class="account-details">
-                <dt>Jméno</dt><dd class="pro-name"><span id="accountName" data-user-content></span><span id="accountProBadge" class="pro-badge" hidden>PROJECT</span></dd>
-                <dt>E-mail</dt><dd id="accountEmail" data-user-content></dd>
-                <dt>Typ účtu</dt><dd id="accountTypeLabel"></dd>
-                <dt id="accountIcoLabel" hidden>IČO</dt><dd id="accountIcoValue" data-user-content hidden></dd>
-            </dl>
+            <div class="account-columns"><div class="account-personal"><div class="account-identity-line"><span id="accountEmail" data-user-content></span><span id="accountVerified" class="account-verified account-icon" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4 3 7 7 10 4-3 7-6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span><span id="accountProBadge" class="pro-badge" hidden></span></div>
+            <details class="account-edit"><summary id="accountEditSummary">Upravit profil</summary>
             <form id="accountProfileForm" class="account-form">
                 <label>Jméno<input id="accountDisplayName" class="account-input" name="displayName" autocomplete="name" maxlength="120" required></label>
                 <label class="email-account-switch"><input id="accountCompanyType" type="checkbox" role="switch" aria-label="Firma"><span class="email-account-switch-track" aria-hidden="true"></span><span id="accountCompanyTypeValue" aria-hidden="true">Osobní účet</span></label>
                 <label id="accountCompanyIcoField" hidden>IČO<input id="accountCompanyIco" class="account-input" inputmode="numeric" maxlength="8"></label>
                 <button id="btnAccountSave" class="btn-cad auth-primary" type="submit">Uložit údaje</button>
-            </form>
-            <div id="accountLoginMethods" class="account-actions" hidden>
+            </form></details>
+            <div class="account-provider-actions"><div id="accountLoginMethods" class="account-actions" hidden>
                 <button id="btnLinkGoogle" class="btn-cad" type="button" hidden>Propojit s Googlem</button>
                 <button id="btnLinkMicrosoft" class="btn-cad" type="button" hidden>Propojit s Microsoftem</button>
+                <button id="btnLinkSeznam" class="btn-cad" type="button" hidden>Propojit se Seznamem</button>
             </div>
-            <p class="account-note"><a id="accountGoogleSecurity" href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" hidden>Nastavení zabezpečení Google</a></p>
+            <a id="accountGoogleSecurity" class="btn-cad account-icon" href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" aria-label="Nastavení zabezpečení Google" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4 3 7 7 10 4-3 7-6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></a>
+            <button id="btnAccountRefresh" class="btn-cad account-icon" type="button" aria-label="Obnovit údaje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/></svg></button></div>
             <p id="accountEmailStatus" class="account-note"></p>
-            <div class="account-actions"><button id="btnAccountVerifyEmail" class="btn-cad" type="button">Ověřit e-mail</button><button id="btnAccountRefresh" class="btn-cad" type="button">E-mail jsem ověřil(a)</button></div>
+            <div class="account-actions"><button id="btnAccountVerifyEmail" class="btn-cad" type="button">Ověřit e-mail</button></div>
             </div><div class="account-subscription"><section class="account-cloud" aria-labelledby="accountCloudTitle">
                 <h3 id="accountCloudTitle" data-user-content>Cloud</h3>
                 <p id="accountCloudInfo" class="account-note"></p>
@@ -1091,7 +1091,9 @@
         document.getElementById('startupLoading').hidden = false;
     }, true);
     </script>
-    <script src="../auth-providers.js?v=20261207"></script>
-    <script src="bootstrap.js?v=20261206-provider-auth"></script>
+    <script src="../seznam-auth-config.js?v=20261207"></script>
+    <script src="../seznam-auth.js?v=20261207"></script>
+    <script src="../auth-providers.js?v=20261207-account"></script>
+    <script src="bootstrap.js?v=20261207-account"></script>
 </body>
 </html>

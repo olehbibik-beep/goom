@@ -26,8 +26,6 @@ function connectLocalFirebaseClient(client, ...address) {
 window.getFirebaseUser = () => verifiedFirebaseUser && firebaseAuthInstance?.currentUser?.uid === verifiedFirebaseUser.uid
     ? verifiedFirebaseUser : null;
 
-const GOOGLE_SIGNIN_HTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-1.9 4.6-4 6v5h6.5c3.8-3.5 6.1-8.6 6.1-14.7z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.5-5c-1.8 1.2-4.1 2-7 2-5.3 0-9.8-3.6-11.4-8.4H5.9v5.2C9.3 39.5 16 44 24 44z"/><path fill="#FBBC05" d="M12.6 27.8a12 12 0 0 1 0-7.6V15H5.9a20 20 0 0 0 0 18l6.7-5.2z"/><path fill="#EA4335" d="M24 11.8c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 5.8 29.5 4 24 4 16 4 9.3 8.5 5.9 15l6.7 5.2c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg> Войти или зарегистрироваться с Google`;
-
 let providerSignInPending = false;
 function updateGoogleSignInButton(user, message = '', checking = false) {
     const signInButton = document.getElementById('btnGoogleSignIn');
@@ -36,7 +34,7 @@ function updateGoogleSignInButton(user, message = '', checking = false) {
     chooser.hidden = Boolean(user);
     if (user) chooser.open = false;
     signInButton.disabled = checking || providerSignInPending;
-    signInButton.innerHTML = GOOGLE_SIGNIN_HTML;
+    GoomAuthProviders.setButton(signInButton, 'google.com', tr('Pokračovat s Google'));
     if (checking && !endAuthBusy) endAuthBusy = window.startGoomBusy(document.getElementById('welcomeModal'));
     else if (!checking && endAuthBusy) { endAuthBusy(); endAuthBusy = undefined; }
     document.getElementById('btnWelcomeContinue').hidden = !user;
@@ -44,7 +42,12 @@ function updateGoogleSignInButton(user, message = '', checking = false) {
     const microsoft = document.getElementById('btnMicrosoftSignIn');
     microsoft.hidden = !GoomAuthProviders.available('microsoft.com');
     microsoft.disabled = checking || providerSignInPending;
-    microsoft.textContent = GoomAuthProviders.labels(window.getGoomLanguage())[0];
+    const language = window.getGoomLanguage();
+    GoomAuthProviders.setButton(microsoft, 'microsoft.com', GoomAuthProviders.labels(language)[0]);
+    const seznam = document.getElementById('btnSeznamSignIn');
+    seznam.hidden = !GoomAuthProviders.available('seznam.cz');
+    seznam.disabled = checking || providerSignInPending;
+    GoomAuthProviders.setButton(seznam, 'seznam.cz', GoomAuthProviders.accountLabels(language)[3]);
     document.getElementById('googleAuthStatus').style.display = user ? 'flex' : 'none';
     document.getElementById('googleAuthUser').textContent = user
         ? tr`Вы вошли как ${user.displayName || user.email || tr('Google-пользователь')}`
@@ -200,28 +203,27 @@ window.claimCompanyProSeat = async () => {
 };
 
 
-for (const [id, provider] of [['btnGoogleSignIn','google.com'], ['btnMicrosoftSignIn','microsoft.com']]) {
+for (const [id, provider] of [['btnGoogleSignIn','google.com'], ['btnMicrosoftSignIn','microsoft.com'], ['btnSeznamSignIn','seznam.cz']]) {
     document.getElementById(id).addEventListener('click', async () => {
         if (providerSignInPending || !GoomAuthProviders.available(provider)) return;
         providerSignInPending = true;
-        const buttons = ['btnGoogleSignIn', 'btnMicrosoftSignIn'].map(name => document.getElementById(name));
+        const buttons = ['btnGoogleSignIn', 'btnMicrosoftSignIn', 'btnSeznamSignIn'].map(name => document.getElementById(name));
         buttons.forEach(button => { button.disabled = true; });
         const finish = window.startGoomBusy(document.getElementById('welcomeModal'));
+        let message = "";
         try {
+            if (provider === 'seznam.cz') await GoomSeznamAuth.start(getFirebaseAuth);
             const auth = await getFirebaseAuth();
-            await auth.signInWithPopup(GoomAuthProviders.provider(provider));
+            if (provider !== 'seznam.cz') await auth.signInWithPopup(GoomAuthProviders.provider(provider));
             if (await verifyFirebaseSession(auth.currentUser)) showWelcomeScreen('projects');
         } catch (error) {
             if (!GoomAuthProviders.isCancelled(error)) {
-                const guidance = GoomAuthProviders.isConflict(error)
-                    ? GoomAuthProviders.labels(window.getGoomLanguage())[3]
-                    : tr('Přihlášení se nezdařilo');
-                showAppAlert(guidance);
+                message = GoomAuthProviders.errorMessage(error, provider, window.getGoomLanguage(), tr('Přihlášení se nezdařilo'));
             }
         } finally {
             finish();
             providerSignInPending = false;
-            if (!pendingAuthCheck) updateGoogleSignInButton(window.getFirebaseUser());
+            if (!pendingAuthCheck) updateGoogleSignInButton(window.getFirebaseUser(), message);
         }
     });
 }

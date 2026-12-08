@@ -1,0 +1,61 @@
+.hero-cinematic .site-header nav { text-transform: uppercase; }
+.hero-cinematic .site-header nav a { font-weight: 650; letter-spacing: .035em; }
+
+.site-support-band { background: #f5f6f7; color: #24292c; border-top: 9px solid #292e32; }
+.site-support-band .support-section { border: 0; }
+.site-support-band .support-email { color: #324a2d; margin-top: 8px; }
+.site-support-band .support-email:hover { color: #182b16; }
+.site-support-band .faq details { border-color: #cfd4d7; }
+.site-support-band .faq summary { cursor: pointer; font-weight: 600; }
+.site-support-band .faq summary::after { color: #4a565e; }
+.site-support-band .faq p { color: #515960; }
+.site-reviews-band { background: #272c30; }
+.site-reviews-band .reviews-section { padding-block: 36px 38px; }
+
+.site-footer {
+    display: block;
+    background: #1b1f23;
+    color: #b6bec3;
+    border-top: 1px solid #ffffff16;
+    padding-block: 34px 18px;
+    font-size: .88rem;
+}
+.site-footer-columns {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 1fr 1.15fr;
+    gap: 20px 36px;
+}
+.site-footer-group { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.site-footer-group h2 { margin: 0 0 3px; color: #f2f4f4; font-size: .9rem; }
+.site-footer-group a { color: #c2cacf; padding-block: 2px; }
+.site-footer-group a:hover { color: #b9ed72; text-decoration: underline; text-underline-offset: 3px; }
+.site-footer-group .brand { color: #f2f4f4; padding: 0; text-decoration: none; font-size: 1.65rem; }
+.site-footer-group .brand-dot { color: #b9ed72; }
+.site-footer-bottom {
+    border-top: 1px solid #ffffff16;
+    margin-top: 24px;
+    padding-top: 14px;
+    font-size: .8rem;
+}
+
+.site-back-to-top {
+    position: fixed;
+    z-index: 20;
+    inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #ffffff2a;
+    border-radius: 50%;
+    background: #262c30;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 2px 12px #0005;
+}
+.site-back-to-top[hidden] { display: none; }
+.site-back-to-top:hover { color: #b9ed72; }
+.site-back-to-top svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+@media (max-width: 720px) {
+    .site-footer-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+}

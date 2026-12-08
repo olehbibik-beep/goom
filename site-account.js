@@ -24,7 +24,7 @@ window.renderGoomAccountBadge = (target, account) => {
     const copy = {
         cs:['Přihlásit se','Odhlásit se','Účet GooM','Pokračovat s Google','Zavřít','Přihlášení se nezdařilo.','Odhlášení se nezdařilo.'],
         en:['Sign in','Sign out','GooM account','Continue with Google','Close','Sign-in failed.','Sign-out failed.'],
-        de:['Anmelden','Abmelden','GooM-Konto','Mit Google fortfahren','E-Mail','Passwort','Schließen','Anmeldung fehlgeschlagen.','Abmeldung fehlgeschlagen.'],
+        de:['Anmelden','Abmelden','GooM-Konto','Mit Google fortfahren','Schließen','Anmeldung fehlgeschlagen.','Abmeldung fehlgeschlagen.'],
         ru:['Войти','Выйти','Аккаунт GooM','Войти через Google','Закрыть','Не удалось войти.','Не удалось выйти.'],
         pl:['Zaloguj się','Wyloguj się','Konto GooM','Kontynuuj z Google','Zamknij','Logowanie nie powiodło się.','Wylogowanie nie powiodło się.']
     };
@@ -74,7 +74,11 @@ window.renderGoomAccountBadge = (target, account) => {
     const microsoft = document.createElement('button');
     microsoft.type = 'button';
     microsoft.hidden = !GoomAuthProviders.available('microsoft.com');
-    google.after(microsoft);
+    const seznam = document.createElement('button');
+    seznam.type = 'button';
+    seznam.hidden = !GoomAuthProviders.available('seznam.cz');
+    google.after(microsoft, seznam);
+    const methods = [google, microsoft, seznam];
     const close = dialog.querySelector('#voteClose');
     const status = dialog.querySelector('#voteLoginStatus');
     const signOutError = document.createElement('span');
@@ -88,8 +92,10 @@ window.renderGoomAccountBadge = (target, account) => {
         signOutButton.textContent = outLabel;
         if (dialog.dataset.loginError) return;
         dialog.querySelector('h2').textContent = title;
-        google.textContent = provider;
-        microsoft.textContent = GoomAuthProviders.labels(document.documentElement.lang)[0];
+        const language = document.documentElement.lang;
+        GoomAuthProviders.setButton(google, 'google.com', provider);
+        GoomAuthProviders.setButton(microsoft, 'microsoft.com', GoomAuthProviders.labels(language)[0]);
+        GoomAuthProviders.setButton(seznam, 'seznam.cz', GoomAuthProviders.accountLabels(language)[3]);
         close.textContent = closeLabel;
     }
     new MutationObserver(renderLanguage).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
@@ -130,20 +136,24 @@ window.renderGoomAccountBadge = (target, account) => {
         if (dialog.hasAttribute('aria-busy')) return;
         dialog.setAttribute('aria-busy','true');
         status.textContent = '';
-        google.disabled = microsoft.disabled = true;
-        try { await (await watchAuth()).signInWithPopup(GoomAuthProviders.provider(provider)); }
+        methods.forEach(button => { button.disabled = true; });
+        try {
+            if (provider === 'seznam.cz') await GoomSeznamAuth.start(watchAuth);
+            else await (await watchAuth()).signInWithPopup(GoomAuthProviders.provider(provider));
+        }
         catch (error) {
-            if (!GoomAuthProviders.isCancelled(error)) status.textContent = GoomAuthProviders.isConflict(error)
-                ? GoomAuthProviders.labels(document.documentElement.lang)[3] : labels()[5];
+            if (!GoomAuthProviders.isCancelled(error)) status.textContent =
+                GoomAuthProviders.errorMessage(error, provider, document.documentElement.lang, labels()[5]);
         }
         finally {
             dialog.removeAttribute('aria-busy');
-            google.disabled = microsoft.disabled = false;
+            methods.forEach(button => { button.disabled = false; });
         }
     }
     signInButton.addEventListener('click',window.openGoomSiteLogin);
     google.addEventListener('click',() => void signIn('google.com'));
     microsoft.addEventListener('click',() => void signIn('microsoft.com'));
+    seznam.addEventListener('click',() => void signIn('seznam.cz'));
     close.addEventListener('click',() => dialog.close());
     signOutButton.addEventListener('click',async () => {
         signOutButton.disabled = true;
