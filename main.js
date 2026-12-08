@@ -24,6 +24,84 @@
   for(const[locale,words]of Object.entries(suiteCopy))Object.assign(text[locale],words);
   for(const[locale,label]of Object.entries({cs:'PZTS · EPS · CCTV · SK — jedno předplatné',en:'PZTS · EPS · CCTV · SK — one subscription',de:'PZTS · EPS · CCTV · SK — ein Abonnement',ru:'PZTS · EPS · CCTV · SK — одна подписка'}))text[locale].suitePrograms=label;
   text.pl=window.GOOM_SITE_POLISH;
+  const tutorialCopy = {
+    cs: {
+      tutorialTitle: 'První výkres krok za krokem',
+      tutorialImportTitle: 'Vložte podklad do projektu',
+      tutorialImportOpen: 'Otevřete nabídku editoru.',
+      tutorialImportChoose: 'Zvolte PDF / CAD.',
+      tutorialImportFile: 'Vyberte PDF, obrázek nebo výkres DWG či DXF.',
+      tutorialImportImage: 'Zvětšit snímek nabídky PDF / CAD',
+      tutorialImportLink: 'Více o podkladech',
+      tutorialRoutesTitle: 'Propojte zařízení a přidejte legendu',
+      tutorialRoutesDraw: 'Nástrojem Hlavní trasa nakreslete vedení.',
+      tutorialRoutesConnect: 'Vyberte zařízení a klikněte na trasu v místě připojení.',
+      tutorialRoutesLegend: 'V horní liště zapněte legendu použitých značek.',
+      tutorialRoutesImage: 'Zvětšit snímek trasy a legendy',
+      tutorialRoutesLink: 'Více o hlavní trase'
+    },
+    en: {
+      tutorialTitle: 'Your first drawing, step by step',
+      tutorialImportTitle: 'Add a floor plan',
+      tutorialImportOpen: 'Open the editor menu.',
+      tutorialImportChoose: 'Choose PDF / CAD.',
+      tutorialImportFile: 'Select a PDF, image, DWG or DXF file.',
+      tutorialImportImage: 'Enlarge the PDF / CAD menu screenshot',
+      tutorialImportLink: 'More about importing plans',
+      tutorialRoutesTitle: 'Connect devices and add a legend',
+      tutorialRoutesDraw: 'Draw the cable run with the Main route tool.',
+      tutorialRoutesConnect: 'Select a device and click the route where you want to connect it.',
+      tutorialRoutesLegend: 'Turn on the legend in the top toolbar.',
+      tutorialRoutesImage: 'Enlarge the route and legend screenshot',
+      tutorialRoutesLink: 'More about the main route'
+    },
+    de: {
+      tutorialTitle: 'Ihre erste Zeichnung Schritt für Schritt',
+      tutorialImportTitle: 'Einen Grundriss hinzufügen',
+      tutorialImportOpen: 'Öffnen Sie das Menü des Editors.',
+      tutorialImportChoose: 'Wählen Sie PDF / CAD.',
+      tutorialImportFile: 'Wählen Sie eine PDF-, Bild-, DWG- oder DXF-Datei.',
+      tutorialImportImage: 'Screenshot des PDF-/CAD-Menüs vergrößern',
+      tutorialImportLink: 'Mehr zum Planimport',
+      tutorialRoutesTitle: 'Geräte verbinden und eine Legende hinzufügen',
+      tutorialRoutesDraw: 'Zeichnen Sie die Leitung mit dem Werkzeug für die Haupttrasse.',
+      tutorialRoutesConnect: 'Wählen Sie ein Gerät und klicken Sie auf die gewünschte Anschlussstelle.',
+      tutorialRoutesLegend: 'Blenden Sie die Legende über die obere Werkzeugleiste ein.',
+      tutorialRoutesImage: 'Screenshot von Trasse und Legende vergrößern',
+      tutorialRoutesLink: 'Mehr zur Haupttrasse'
+    },
+    ru: {
+      tutorialTitle: 'Первый чертёж шаг за шагом',
+      tutorialImportTitle: 'Добавьте подложку проекта',
+      tutorialImportOpen: 'Откройте меню редактора.',
+      tutorialImportChoose: 'Выберите PDF / CAD.',
+      tutorialImportFile: 'Выберите PDF, изображение или чертёж DWG либо DXF.',
+      tutorialImportImage: 'Увеличить снимок меню PDF / CAD',
+      tutorialImportLink: 'Подробнее об импорте подложки',
+      tutorialRoutesTitle: 'Соедините устройства и добавьте легенду',
+      tutorialRoutesDraw: 'Нарисуйте линию инструментом «Главная трасса».',
+      tutorialRoutesConnect: 'Выберите устройство и нажмите на трассу в месте подключения.',
+      tutorialRoutesLegend: 'Включите легенду обозначений на верхней панели.',
+      tutorialRoutesImage: 'Увеличить снимок трассы и легенды',
+      tutorialRoutesLink: 'Подробнее о главной трассе'
+    },
+    pl: {
+      tutorialTitle: 'Pierwszy rysunek krok po kroku',
+      tutorialImportTitle: 'Dodaj podkład do projektu',
+      tutorialImportOpen: 'Otwórz menu edytora.',
+      tutorialImportChoose: 'Wybierz PDF / CAD.',
+      tutorialImportFile: 'Wybierz plik PDF, obraz albo rysunek DWG lub DXF.',
+      tutorialImportImage: 'Powiększ zrzut menu PDF / CAD',
+      tutorialImportLink: 'Więcej o podkładach',
+      tutorialRoutesTitle: 'Połącz urządzenia i dodaj legendę',
+      tutorialRoutesDraw: 'Narysuj przebieg przewodów narzędziem Trasa główna.',
+      tutorialRoutesConnect: 'Wybierz urządzenie i kliknij trasę w miejscu podłączenia.',
+      tutorialRoutesLegend: 'Włącz legendę użytych symboli na górnym pasku.',
+      tutorialRoutesImage: 'Powiększ zrzut trasy i legendy',
+      tutorialRoutesLink: 'Więcej o trasie głównej'
+    }
+  };
+  for (const [locale, copy] of Object.entries(tutorialCopy)) Object.assign(text[locale], copy);
   for(const[lang,copy]of Object.entries({"cs":{"localLabel":"Pro domácí práci","projectDescription":"Profesionální nástroje Pro, vlastní nástroje, Cloud a čisté výstupy ve všech čtyřech editorech.","pro2":"Profesionální sada Pro i vlastní nástroje","projectCta":"Pro","companyCta":"Team","companyDescription":"Pro pro menší tým, spravovaný z firemního účtu.","company1":"Vše z Pro","company2":"Až 3 další přístupy Pro"},"en":{"localLabel":"For home projects","projectDescription":"Professional Pro tools, your own tools, Cloud and clean output in all four editors.","pro2":"Professional Pro tool set and your own tools","projectCta":"Pro","companyCta":"Team","companyDescription":"Pro for a small team, managed through a company account.","company1":"Everything in Pro","company2":"Up to 3 extra Pro accounts"},"de":{"localLabel":"Für Projekte zu Hause","projectDescription":"Professionelle Pro-Werkzeuge, eigene Werkzeuge, Cloud und saubere Ausgaben in allen vier Editoren.","pro2":"Professionelles Pro-Werkzeugset und eigene Werkzeuge","projectCta":"Pro","companyCta":"Team","companyDescription":"Pro für kleine Teams, verwaltet über ein Firmenkonto.","company1":"Alles aus Pro","company2":"Bis zu 3 weitere Pro-Zugänge"},"ru":{"localLabel":"Для домашней работы","projectDescription":"Профессиональные инструменты Pro, свои инструменты, Cloud и чистые результаты во всех четырёх программах.","pro2":"Профессиональный набор Pro и свои инструменты","projectCta":"Pro","companyCta":"Team","companyDescription":"Pro для небольшой команды с управлением через аккаунт компании.","company1":"Всё из Pro","company2":"До 3 дополнительных аккаунтов Pro"},"pl":{"localLabel":"Do pracy w domu","projectDescription":"Profesjonalne narzędzia Pro, własne narzędzia, Cloud i czyste wydruki we wszystkich czterech edytorach.","pro2":"Profesjonalny zestaw Pro i własne narzędzia","projectCta":"Pro","companyCta":"Team","companyDescription":"Pro dla małego zespołu zarządzanego z konta firmowego.","company1":"Wszystko z Pro","company2":"Do 3 dodatkowych kont Pro"}}))Object.assign(text[lang],copy);
   for(const[lang,label]of Object.entries({cs:'Cloud: až 5 projektů v každém editoru',en:'Cloud: up to 5 projects in each editor',de:'Cloud: bis zu 5 Projekte je Editor',ru:'Cloud: до 5 проектов в каждой программе',pl:'Cloud: do 5 projektów w każdym edytorze'}))text[lang].pro1=label;
   const formats = {
@@ -89,7 +167,11 @@
   }
   function render(){
     document.documentElement.lang=language;document.title=tr('pageTitle');document.getElementById('language').value=language;
-    document.querySelectorAll('[data-guide-link]').forEach(link => { link.href = language === 'cs' ? '/guide/' : `/guide/${language}/`; });
+    const guidePath = language === 'cs' ? '/guide/' : `/guide/${language}/`;
+    document.querySelectorAll('[data-guide-link]').forEach(link => {
+      const topic = link.dataset.guideLink;
+      link.href = topic ? `${guidePath}#${topic}` : guidePath;
+    });
     document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=tr(el.dataset.i18n));renderPreview();renderPrices();renderProgram();
     document.querySelectorAll('[data-i18n-label]').forEach(el=>el.setAttribute('aria-label',tr(el.dataset.i18nLabel)));
   }

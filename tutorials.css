@@ -1,0 +1,96 @@
+.home-tutorials {
+    padding-block: clamp(42px, 6vw, 76px);
+}
+
+.home-tutorials > h2 {
+    margin: 0 0 24px;
+    font-size: clamp(1.7rem, 3.2vw, 2.75rem);
+    line-height: 1.12;
+    letter-spacing: -.025em;
+}
+
+.tutorial-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(14px, 2vw, 24px);
+}
+
+.tutorial-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: #23282c;
+    border: 1px solid #ffffff19;
+    border-radius: 14px;
+}
+
+.tutorial-preview {
+    position: relative;
+    display: block;
+    background: #191c1f;
+    border-radius: 13px 13px 0 0;
+}
+
+.tutorial-preview img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: inherit;
+}
+
+.tutorial-preview span {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #20262aee;
+    color: #fff;
+    font-size: 1rem;
+}
+
+.tutorial-preview:hover span { color: #b9ed72; }
+
+.tutorial-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: clamp(17px, 2.4vw, 28px);
+}
+
+.tutorial-content h3 {
+    margin: 0;
+    font-size: clamp(1.16rem, 2vw, 1.5rem);
+    line-height: 1.2;
+}
+
+.tutorial-content ol {
+    margin: 12px 0 16px;
+    padding-inline-start: 1.4em;
+    color: #d3dbdf;
+}
+
+.tutorial-content li { padding-inline-start: 3px; }
+.tutorial-content li + li { margin-top: 5px; }
+.tutorial-content li::marker { color: #a4b4bb; }
+
+.tutorial-details {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: auto;
+    color: #c3ec99;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.tutorial-details:hover { color: #e2ffc4; }
+
+@media (max-width: 760px) {
+    .tutorial-grid { grid-template-columns: minmax(0, 1fr); }
+}
