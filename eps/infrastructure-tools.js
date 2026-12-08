@@ -1,9 +1,80 @@
 // Shared building routes retain editable topology independently of their palette artwork.
 let activeTrunkEdit=null;
+let trunkSnapPreview = null;
 function trunkComponent(floor,cableId){const edges=new Set([cableId]),nodes=new Set();let changed=true;while(changed){changed=false;for(const c of floor.cables.filter(c=>c.kind==='trunk')){if(edges.has(c.id)||nodes.has(c.fromId)||nodes.has(c.toId)){if(!edges.has(c.id)){edges.add(c.id);changed=true;}for(const id of [c.fromId,c.toId])if(!nodes.has(id)){nodes.add(id);changed=true;}}}for(const d of floor.devices)if(d.attachedCableId&&edges.has(d.attachedCableId)&&!nodes.has(d.id)){nodes.add(d.id);changed=true;}}return{edges,nodes};}
 function selectTrunkForEditing(floor,cableId,nodeId){const part=cableId?trunkComponent(floor,cableId):{edges:new Set(),nodes:new Set(nodeId?[nodeId]:[])};activeTrunkEdit={floor,cableId,...part};requestRedraw();return part;}
 function showTrunkHandle(device){const floor=floors[currentFloorIndex];return isOwnPlanEntity(device)&&(selectedTool==='trunkTool'||activeDeviceIds.has(device.id)||activeTrunkEdit?.floor===floor&&activeTrunkEdit.nodes.has(device.id));}
-function nearestTrunkPoint(floor,p,allowed=null){let best=null;const nodes=new Map(floor.devices.map(d=>[d.id,d]));for(const cable of floor.cables){if(cable.kind!=='trunk'||allowed&&!allowed.has(cable.id))continue;const a=nodes.get(cable.fromId),b=nodes.get(cable.toId);if(!a||!b)continue;const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1))),x=a.x+dx*t,y=a.y+dy*t,distance=Math.hypot(x-p.x,y-p.y);if(!best||distance<best.distance)best={cable,t,x,y,distance};}return best;}
+function nearestTrunkPoint(floor, point, allowed = null, magnet = false) {
+    let best = null;
+    const nodes = new Map(floor.devices.map(device => [device.id, device]));
+    for (const cable of floor.cables) {
+        if (cable.kind !== 'trunk' || allowed && !allowed.has(cable.id)) continue;
+        const from = nodes.get(cable.fromId), to = nodes.get(cable.toId);
+        if (!from || !to) continue;
+        const dx = to.x - from.x, dy = to.y - from.y;
+        const t = Math.max(0, Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / (dx * dx + dy * dy || 1)));
+        const x = from.x + dx * t, y = from.y + dy * t;
+        const distance = Math.hypot(x - point.x, y - point.y);
+        if (magnet && distance > getTrunkRouteStyle(cable).width / 2 + 11 / scale) continue;
+        if (!best || distance < best.distance) best = { cable, from, to, t, x, y, distance };
+    }
+    return best;
+}
+
+function alignTrunkPoint(hit, source) {
+    if (!source) return null;
+    const { from, to } = hit;
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const length = Math.hypot(dx, dy);
+    let closest = 12 / scale;
+    let aligned = null;
+    for (const t of [(source.x - from.x) / dx, (source.y - from.y) / dy]) {
+        if (!Number.isFinite(t) || t < 0 || t > 1) continue;
+        const distance = Math.abs(t - hit.t) * length;
+        if (distance > closest) continue;
+        closest = distance;
+        aligned = { ...hit, t, x: from.x + dx * t, y: from.y + dy * t };
+    }
+    return aligned;
+}
+
+function getTrunkMagnet(floor, point, source) {
+    const hit = nearestTrunkPoint(floor, point, null, true);
+    if (!hit) return null;
+    const aligned = alignTrunkPoint(hit, source);
+    const target = aligned || hit;
+    let closest = aligned ? .001 : 8 / scale;
+    let node = null;
+    for (const device of floor.devices) {
+        if (device.type !== 'trunkJunction' || (device !== hit.from && device !== hit.to && device.attachedCableId !== hit.cable.id)) continue;
+        const distance = Math.hypot(device.x - target.x, device.y - target.y);
+        if (distance > closest) continue;
+        node = device;
+        closest = distance;
+    }
+    return node ? { ...target, x: node.x, y: node.y, node } : target;
+}
+
+function updateTrunkSnapPreview(floor, hit = null) {
+    if (!hit && !trunkSnapPreview) return;
+    if (hit && trunkSnapPreview?.floor === floor && trunkSnapPreview.x === hit.x && trunkSnapPreview.y === hit.y) return;
+    trunkSnapPreview = hit ? { floor, x: hit.x, y: hit.y } : null;
+    requestRedraw();
+}
+
+function drawTrunkSnapPreview(context, floor, theme) {
+    if (!trunkSnapPreview || trunkSnapPreview.floor !== floor || !floor.showConnections) return;
+    const { x, y } = trunkSnapPreview;
+    context.save();
+    context.beginPath();
+    context.arc(x, y, 5 / scale, 0, Math.PI * 2);
+    context.fillStyle = theme === 'dark' ? '#191d21' : '#fff';
+    context.strokeStyle = theme === 'dark' ? '#9feaff' : '#096991';
+    context.lineWidth = 2 / scale;
+    context.fill();
+    context.stroke();
+    context.restore();
+}
 (() => {
     const palette=document.getElementById('deviceSetTools'),text=document.getElementById('textTools');
     for(const[type,label,icon]of [
@@ -14,13 +85,21 @@ function nearestTrunkPoint(floor,p,allowed=null){let best=null;const nodes=new M
     const host=document.getElementById('canvasContainer');
     const point=e=>{const r=host.getBoundingClientRect();return{x:(e.clientX-r.left-offsetX)/scale,y:(e.clientY-r.top-offsetY)/scale};};
     const findDevice=(floor,p)=>[...floor.devices].reverse().find(d=>Math.hypot(d.x-p.x,d.y-p.y)<(d.type==='trunkJunction'?10/scale:22*(Number(document.getElementById('deviceSizeSlider').value)||14)/14));
-    function junction(floor,hit){const near=[...floor.devices].reverse().find(d=>d.type==='trunkJunction'&&Math.hypot(d.x-hit.x,d.y-hit.y)<8/scale);if(near)return near;const node={id:genId(),type:'trunkJunction',ownerApplication:APP_PRODUCT,x:hit.x,y:hit.y,rotation:0,attachedCableId:hit.cable.id,attachedT:hit.t};floor.devices.push(node);return node;}
+    function junction(floor,hit){if(hit.node)return hit.node;const node={id:genId(),type:'trunkJunction',ownerApplication:APP_PRODUCT,x:hit.x,y:hit.y,rotation:0,attachedCableId:hit.cable.id,attachedT:hit.t};floor.devices.push(node);return node;}
     function connect(floor,from,to,kind){if(!from||!to||from.id===to.id||floor.cables.some(c=>(c.fromId===from.id&&c.toId===to.id)||(c.fromId===to.id&&c.toId===from.id)))return false;const cable={id:genId(),ownerApplication:APP_PRODUCT,fromId:from.id,toId:to.id,isCustom:false,...(kind?{kind}:{})};recalcCableHandles(cable,from,to);floor.cables.push(cable);return cable;}
     function enabled(){return isSystemReady&&!isOverviewMode&&!window.isGoomReadOnly?.()&&!document.querySelector('.modal[data-modal-open="true"],.app-dialog-backdrop:not([hidden])');}
+    function branchSource(floor) {
+        if (selectedTool === 'trunkTool') return floor.devices.find(device => device.id === trunkStart);
+        if (!['select', 'cableTool'].includes(selectedTool) || activeDeviceIds.size !== 1) return null;
+        return floor.devices.find(device => activeDeviceIds.has(device.id) && device.type !== 'trunkJunction');
+    }
     function startSnapshot(floor){return{nodes:floor.devices.filter(isOwnPlanEntity).map(d=>({d,x:d.x,y:d.y,attachedCableId:d.attachedCableId,attachedT:d.attachedT})),cables:floor.cables.filter(isOwnPlanEntity).map(c=>({c,values:Object.fromEntries(['h1x','h1y','h2x','h2y','h3x','h3y'].map(k=>[k,c[k]]))}))};}
     function restore(snapshot){for(const row of snapshot.nodes){Object.assign(row.d,{x:row.x,y:row.y});for(const key of ['attachedCableId','attachedT'])if(row[key]===undefined)delete row.d[key];else row.d[key]=row[key];}for(const row of snapshot.cables)Object.assign(row.c,row.values);}
     host.addEventListener('pointerdown',e=>{
-        if(!enabled()||e.button!==0||press)return;const floor=floors[currentFloorIndex],p=point(e),hit=findDevice(floor,p),nearest=floor.showConnections?nearestTrunkPoint(floor,p):null,line=nearest&&nearest.distance<12/scale?nearest:null;
+        if(!enabled()||e.button!==0||press)return;
+        const floor=floors[currentFloorIndex],p=point(e),hit=findDevice(floor,p);
+        const line=floor.showConnections?getTrunkMagnet(floor,p,branchSource(floor)):null;
+        updateTrunkSnapPreview(floor);
         if(selectedTool!=='trunkTool'&&!line&&hit?.type!=='trunkJunction'&&activeTrunkEdit){activeTrunkEdit=null;requestRedraw();}
         if(!['select','cableTool','trunkTool'].includes(selectedTool))return;
         if(selectedTool!=='trunkTool'&&hit&&hit.type!=='trunkJunction'&&isOwnPlanEntity(hit))return;
@@ -32,11 +111,31 @@ function nearestTrunkPoint(floor,p,allowed=null){let best=null;const nodes=new M
         e.preventDefault();e.stopImmediatePropagation();host.setPointerCapture(e.pointerId);
     },true);
     host.addEventListener('pointermove',e=>{
-        if(!press||press.pointer!==e.pointerId)return;e.preventDefault();e.stopImmediatePropagation();if(!enabled())return;
+        if (!press) {
+            const floor = floors[currentFloorIndex];
+            const source = floor && branchSource(floor);
+            const drawing = selectedTool === 'trunkTool';
+            const canSnap = floor?.showConnections && (drawing || source) && enabled();
+            const p = canSnap ? point(e) : null;
+            const device = p && !drawing ? findDevice(floor, p) : null;
+            const overDevice = device && device.type !== 'trunkJunction' && isOwnPlanEntity(device);
+            updateTrunkSnapPreview(floor, p && !overDevice ? getTrunkMagnet(floor, p, source) : null);
+            return;
+        }
+        if(press.pointer!==e.pointerId)return;e.preventDefault();e.stopImmediatePropagation();if(!enabled())return;
         if(Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)<5&&!press.moved)return;press.moved=true;const p=point(e),{floor,hit,line,component,snapshot}=press;
         if(hit?.type==='trunkJunction'&&isOwnPlanEntity(hit)){
             const original=snapshot.nodes.find(row=>row.d===hit);
-            if(hit.attachedCableId){const nearest=nearestTrunkPoint(floor,p,component.edges);if(nearest){hit.attachedCableId=nearest.cable.id;hit.attachedT=nearest.t;hit.x=nearest.x;hit.y=nearest.y;}}
+            if(hit.attachedCableId){
+                const carriers=new Set(floor.cables.filter(c=>component.edges.has(c.id)&&c.fromId!==hit.id&&c.toId!==hit.id).map(c=>c.id));
+                const nearest=nearestTrunkPoint(floor,p,carriers);
+                if(nearest){
+                    const branch=floor.cables.find(c=>c.kind!=='trunk'&&(c.fromId===hit.id||c.toId===hit.id));
+                    const source=branch&&floor.devices.find(d=>d.id===(branch.fromId===hit.id?branch.toId:branch.fromId));
+                    const target=alignTrunkPoint(nearest,source)||nearest;
+                    hit.attachedCableId=target.cable.id;hit.attachedT=target.t;hit.x=target.x;hit.y=target.y;
+                }
+            }
             else{hit.x=Math.round((original.x+p.x-press.p.x)/10)*10;hit.y=Math.round((original.y+p.y-press.p.y)/10)*10;}
         }else if(line&&isOwnPlanEntity(line.cable)&&!press.drawing){const dx=Math.round((p.x-press.p.x)/10)*10,dy=Math.round((p.y-press.p.y)/10)*10;for(const row of snapshot.nodes)if(component.nodes.has(row.d.id)&&!row.d.attachedCableId){row.d.x=row.x+dx;row.d.y=row.y+dy;}}
         else return;
@@ -47,13 +146,23 @@ function nearestTrunkPoint(floor,p,allowed=null){let best=null;const nodes=new M
         if(!press||press.pointer!==e.pointerId)return;const old=press;press=null;e.preventDefault();e.stopImmediatePropagation();isDragging=false;if(host.hasPointerCapture(e.pointerId))host.releasePointerCapture(e.pointerId);
         if(!enabled()){restore(old.snapshot);requestRedraw();return;}if(old.moved){if(old.changed){activeDeviceIds.clear();saveStateToHistory();triggerAutoSave();}requestRedraw();return;}
         const floor=old.floor,p=point(e),beforeNodes=floor.devices.length,beforeCables=floor.cables.length;let node=old.hit;
-        if(old.drawing){if(!node){node=old.line?junction(floor,old.line):{id:genId(),type:'trunkJunction',ownerApplication:APP_PRODUCT,x:Math.round(p.x/10)*10,y:Math.round(p.y/10)*10,rotation:0};if(!old.line)floor.devices.push(node);}const previous=floor.devices.find(d=>d.id===trunkStart),cable=connect(floor,previous,node,'trunk');trunkStart=node.id;activeDeviceIds.clear();selectTrunkForEditing(floor,cable?.id||node.attachedCableId||floor.cables.find(c=>c.kind==='trunk'&&(c.fromId===node.id||c.toId===node.id))?.id,node.id);}
-        else{if(!node)node=old.line?junction(floor,old.line):null;if(!node)return;const previous=activeDeviceIds.size===1?floor.devices.find(d=>activeDeviceIds.has(d.id)):null;if(previous&&previous.type!=='trunkJunction')connect(floor,previous,node);activeDeviceIds.clear();activeDeviceIds.add(node.id);const carrier=node.attachedCableId||old.line?.cable.id||floor.cables.find(c=>c.kind==='trunk'&&(c.fromId===node.id||c.toId===node.id))?.id;selectTrunkForEditing(floor,carrier,node.id);}
+        if(old.drawing){
+            if(old.line&&(!node||node.type==='trunkJunction'))node=junction(floor,old.line);
+            if(!node){
+                node={id:genId(),type:'trunkJunction',ownerApplication:APP_PRODUCT,x:Math.round(p.x/10)*10,y:Math.round(p.y/10)*10,rotation:0};
+                floor.devices.push(node);
+            }
+            const previous=floor.devices.find(d=>d.id===trunkStart),cable=connect(floor,previous,node,'trunk');
+            trunkStart=node.id;activeDeviceIds.clear();
+            selectTrunkForEditing(floor,cable?.id||node.attachedCableId||floor.cables.find(c=>c.kind==='trunk'&&(c.fromId===node.id||c.toId===node.id))?.id,node.id);
+        }
+        else{const previous=branchSource(floor);if(old.line&&(!node||previous&&node.type==='trunkJunction'))node=junction(floor,old.line);if(!node)return;if(previous)connect(floor,previous,node);activeDeviceIds.clear();activeDeviceIds.add(node.id);const carrier=node.attachedCableId||old.line?.cable.id||floor.cables.find(c=>c.kind==='trunk'&&(c.fromId===node.id||c.toId===node.id))?.id;selectTrunkForEditing(floor,carrier,node.id);}
         if(floor.devices.length!==beforeNodes||floor.cables.length!==beforeCables){calculateDynamicNumbersGlobal(floors);saveStateToHistory();triggerAutoSave();}requestRedraw();
     },true);
     host.addEventListener('pointercancel',e=>{if(!press||press.pointer!==e.pointerId)return;restore(press.snapshot);press=null;isDragging=false;requestRedraw();},true);
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'){trunkStart=null;activeTrunkEdit=null;if(press){restore(press.snapshot);press=null;isDragging=false;}requestRedraw();}});
-    document.addEventListener('click',e=>{const button=e.target.closest('.device-btn[data-type]');if(button){trunkStart=null;activeTrunkEdit=null;if(button.dataset.type==='trunkTool'&&floors[currentFloorIndex]){floors[currentFloorIndex].showConnections=true;updateConnectionButton();}requestRedraw();}},true);
+    host.addEventListener('pointerleave',()=>updateTrunkSnapPreview());
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'){trunkStart=null;activeTrunkEdit=null;updateTrunkSnapPreview();if(press){restore(press.snapshot);press=null;isDragging=false;}requestRedraw();}});
+    document.addEventListener('click',e=>{const button=e.target.closest('.device-btn[data-type]');if(button){trunkStart=null;activeTrunkEdit=null;updateTrunkSnapPreview();if(button.dataset.type==='trunkTool'&&floors[currentFloorIndex]){floors[currentFloorIndex].showConnections=true;updateConnectionButton();}requestRedraw();}},true);
     const modal=document.createElement('div');modal.className='modal';modal.id='passageSettingsModal';modal.innerHTML='<form class="modal-content" style="max-width:420px"><div class="modal-title">Mezipodlažní průchod</div><label>Cílové podlaží<select id="passageTargetFloor" class="account-input"></select></label><label>Název<input id="passageName" class="account-input" maxlength="120"></label><div class="modal-buttons"><button type="button" class="btn-cad" id="passageCancel">Zavřít</button><button type="submit" class="btn-cad">Uložit</button></div></form>';document.body.append(modal);let editing=null;
     host.addEventListener('dblclick',e=>{if(!enabled())return;const d=findDevice(floors[currentFloorIndex],point(e));if(d?.type!=='floorPassage'||!isOwnPlanEntity(d))return;e.preventDefault();e.stopImmediatePropagation();editing=d;const select=document.getElementById('passageTargetFloor');select.replaceChildren(new Option('—',''),...floors.filter(f=>f!==floors[currentFloorIndex]).map(f=>new Option(f.name,f.name)));select.value=d.targetFloorName||'';document.getElementById('passageName').value=d.manualName||'';modal.style.display='flex';},true);
     document.getElementById('passageCancel').onclick=()=>modal.style.display='none';modal.querySelector('form').onsubmit=e=>{e.preventDefault();if(editing&&isOwnPlanEntity(editing)){editing.targetFloorName=document.getElementById('passageTargetFloor').value;editing.manualName=document.getElementById('passageName').value;saveStateToHistory();triggerAutoSave();requestRedraw();}modal.style.display='none';};

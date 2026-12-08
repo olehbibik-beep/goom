@@ -6,6 +6,23 @@ legendDeviceTypes.add('trunkTool');
 let selectedProjectLegend = null;
 let projectLegendDrag = null;
 const projectLegendLayouts = new WeakMap();
+let projectLegendToolbarOrder;
+const legendToolbar = document.getElementById('deviceSetTools');
+new MutationObserver(() => {
+    projectLegendToolbarOrder = undefined;
+    requestRedraw();
+}).observe(legendToolbar, { childList: true });
+
+function getProjectLegendToolbarOrder() {
+    if (!projectLegendToolbarOrder) {
+        const buttons = [...legendToolbar.querySelectorAll('.device-btn[data-type]')];
+        projectLegendToolbarOrder = new Map(buttons.map(({dataset}, index) => [
+            floorLegendSymbolKey({type:dataset.type, catalogDeviceId:dataset.catalogDevice}), index
+        ]));
+    }
+    return projectLegendToolbarOrder;
+}
+
 
 function sanitizeProjectLegend(value) {
     if (!value || typeof value !== 'object' || !Array.isArray(value.entries)) return null;
@@ -45,7 +62,7 @@ function makeProjectLegendEntry(symbol, icons = customDeviceIcons) {
     const label = typeof toolbarMenuTypes === 'undefined' ? null : toolbarMenuTypes.find(item => item.type === type)?.title;
     return {type, label: label || (typeof deviceBriefName === 'function' ? deviceBriefName(symbol) : type), shapes};
 }
-function getProjectLegendEntries(floor, symbols = floorLegendSymbols(floor, APP_PRODUCT)) {
+function getProjectLegendEntries(floor, symbols = floorLegendSymbols(floor, APP_PRODUCT), order = getProjectLegendToolbarOrder()) {
     const entries = [];
     const seen = new Set();
     for (const entry of floor.legend.entries) {
@@ -58,7 +75,8 @@ function getProjectLegendEntries(floor, symbols = floorLegendSymbols(floor, APP_
     for (const [key, symbol] of symbols) {
         if (!seen.has(key) && legendDeviceTypes.has(symbol.type)) entries.push(makeProjectLegendEntry(symbol));
     }
-    return entries;
+    const rank = ({type, catalogDeviceId}) => order.get(floorLegendSymbolKey({type, catalogDeviceId})) ?? Number.MAX_SAFE_INTEGER;
+    return entries.sort((a, b) => rank(a) - rank(b));
 }
 function updateProjectLegendsFromMenu(menu) {
     let changed = false;
@@ -81,16 +99,17 @@ function projectLegendLayout(floor) {
     const toolbarReady = typeof toolbarMenuTypes !== 'undefined';
     const symbols = floorLegendSymbols(floor, APP_PRODUCT, window.goomDrawingSymbols);
     const symbolKeys = JSON.stringify([...symbols.keys()]);
+    const order = getProjectLegendToolbarOrder();
     const cached = projectLegendLayouts.get(legend);
-    if (cached?.language === language && cached.snapshot === legend.entries && cached.symbolKeys === symbolKeys
+    if (cached?.language === language && cached.snapshot === legend.entries && cached.symbolKeys === symbolKeys && cached.order === order
         && cached.iconsReady === iconsReady && cached.toolbarReady === toolbarReady && cached.icons === customDeviceIcons) return cached;
-    const entries = getProjectLegendEntries(floor, symbols);
+    const entries = getProjectLegendEntries(floor, symbols, order);
     ctx.save(); ctx.font = '13px sans-serif';
-    const labels = entries.map(entry => `— ${tr(entry.label)}`);
+    const labels = entries.map(entry => tr(entry.label));
     const width = Math.max(170, ...labels.map(label => 56 + ctx.measureText(label).width));
     ctx.restore();
     const shapes = entries.map(entry => iconsReady ? sanitizeIconShapes(entry.shapes) : []);
-    const layout = {language, iconsReady, toolbarReady, icons:customDeviceIcons, snapshot:legend.entries, symbolKeys, entries, labels, shapes, width, height:34 + entries.length * 28};
+    const layout = {language, iconsReady, toolbarReady, icons:customDeviceIcons, snapshot:legend.entries, symbolKeys, order, entries, labels, shapes, width, height:34 + entries.length * 28};
     projectLegendLayouts.set(legend, layout);
     return layout;
 }
@@ -185,10 +204,12 @@ function toggleProjectLegend() {
         floor.legend = legend;
         legend.entries = getProjectLegendEntries(floor);
         const layout = projectLegendLayout(floor), width = planCanvasWidth(), height = planCanvasHeight();
-        const displayScale = Math.min(1, width*.38/layout.width, height*.65/layout.height);
+        const paletteBottom = document.getElementById('devicePalette').getBoundingClientRect().bottom;
+        const topInset = Math.max(0, paletteBottom - container.getBoundingClientRect().top);
+        const displayScale = Math.min(1, width*.38/layout.width, Math.max(1, height-topInset)*.65/layout.height);
         legend.scale = Math.max(.01, Math.min(1000, displayScale / scale));
         legend.x = (width - 28 - layout.width*legend.scale*scale - offsetX)/scale;
-        legend.y = (28-offsetY)/scale;
+        legend.y = (topInset+28-offsetY)/scale;
     }
     selectedProjectLegend = getProjectLegendBounds(floor) ? floor.legend : null;
     activeDeviceIds.clear(); resetPlacementTool();

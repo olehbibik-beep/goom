@@ -514,7 +514,7 @@ function drawFloorData(ctx, floor, skipSelection = false, theme = getPlanTheme(f
         const cablePaint=getCablePaintPlan(floor);
         let animatedRoutes=!isExporting&&!skipSelection&&!planReducedMotion.matches&&activeDeviceIds.size<=maxAnimatedSelection
             ? maxAnimatedRoutes : 0;
-        floor.cables.forEach(c => {
+        const drawCable = c => {
             const d1=devicesById.get(c.fromId),d2=devicesById.get(c.toId);
             if(!d1 || !d2) return;
             
@@ -542,7 +542,14 @@ function drawFloorData(ctx, floor, skipSelection = false, theme = getPlanTheme(f
                     drawHandles(ctx, c, color);
                 }
             }
-        });
+        };
+        const trunkCables = [];
+        for (const cable of floor.cables) {
+            if (cable.kind === 'trunk') trunkCables.push(cable);
+            else drawCable(cable);
+        }
+        // The thick trunk masks the endpoints of its branches at the junctions.
+        trunkCables.forEach(drawCable);
         drawCableCrossings(ctx, cablePaint.dots);
     }
     floor.devices.forEach(dev => {
@@ -644,6 +651,7 @@ function redraw() {
         ctx.fillRect(selStartX, selStartY, w, h); ctx.strokeRect(selStartX, selStartY, w, h);
     }
     drawFloorData(ctx, floor, false, theme);
+    if (!isExporting) drawTrunkSnapPreview(ctx, floor, theme);
     if (!isExporting) drawDetectorSearchHighlight(ctx, floor);
 }
 

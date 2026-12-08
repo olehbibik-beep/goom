@@ -115,7 +115,7 @@ function drawForeignLegends(context, floor) {
         context.font = 'bold 13px sans-serif';
         context.fillText(legend.ownerApplication, 0, 12);
         context.font = '12px sans-serif';
-        entries.forEach((entry, index) => context.fillText('— ' + entry.label, 0, 38 + index * 24));
+        entries.forEach((entry, index) => context.fillText(entry.label, 0, 38 + index * 24));
         context.restore();
     }
 }
