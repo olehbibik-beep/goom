@@ -90,13 +90,14 @@ window.renderGoomAccountBadge = (target, account) => {
         const [inLabel,outLabel,title,provider,closeLabel] = labels();
         signInButton.textContent = inLabel;
         signOutButton.textContent = outLabel;
-        if (dialog.dataset.loginError) return;
-        dialog.querySelector('h2').textContent = title;
+        if (!dialog.dataset.loginError) {
+            dialog.querySelector('h2').textContent = title;
+            close.textContent = closeLabel;
+        }
         const language = document.documentElement.lang;
         GoomAuthProviders.setButton(google, 'google.com', provider);
         GoomAuthProviders.setButton(microsoft, 'microsoft.com', GoomAuthProviders.labels(language).microsoft);
         GoomAuthProviders.setButton(seznam, 'seznam.cz', GoomAuthProviders.labels(language).seznam);
-        close.textContent = closeLabel;
     }
     new MutationObserver(renderLanguage).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
     renderLanguage();
