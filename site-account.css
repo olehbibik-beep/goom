@@ -20,18 +20,13 @@
 .site-account-error:empty, #voteLoginStatus:empty { display:none; }
 .site-account-error:not(:empty) { background:#23292c; color:#ffc0b5; margin-top:5px; padding:6px 9px; font-size:.8rem; white-space:nowrap; }
 #voteLogin {
-    width:min(390px,calc(100% - 28px)); max-width:none; box-sizing:border-box; margin:auto; padding:22px;
-    border:0; border-radius:6px; background:#23292c; color:#e8ebe7;
+    width:min(322px,calc(100% - 28px)); max-width:none; box-sizing:border-box; margin:auto; padding:23px;
+    border:1px solid #3b4246; border-radius:14px; background:#23292c; color:#e8ebe7;
 }
 #voteLogin::backdrop { background:#0b0e12bb; }
-#voteLogin h2 { margin:0 0 12px; font-size:1.45rem; }
-#voteLogin button {
-    box-sizing:border-box; width:100%; border:0; border-radius:5px; padding:9px 10px; font:inherit; color:inherit;
-}
-#voteLogin button { margin:4px 0; background:#373f3b; }
-#voteLogin #voteGoogle { background:#b9ed72; color:#202a16; font-weight:650; }
-#voteLogin button:disabled { opacity:.55; cursor:default; }
-#voteLoginStatus { color:#ffc0b5; font-size:.85rem; }
+#voteLogin h2 { margin:0 0 16px; font-size:1.3rem; text-align:center; }
+#voteLogin .goom-provider-tiles { justify-content:center; }
+#voteLoginStatus { margin:14px 0 0; color:#ffc0b5; font-size:.85rem; }
 .format-details a[data-privacy-copy] { display:inline-block; margin-top:10px; color:#b9ed72; text-decoration:underline; text-underline-offset:3px; }
 @media (max-width:500px) {
     .site-account-name { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }

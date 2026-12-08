@@ -1,37 +1,53 @@
 .goom-provider-mark {
-    display: inline-grid;
-    place-items: center;
+    display: inline-block;
     width: 18px;
     height: 18px;
+    object-fit: contain;
     flex: none;
     vertical-align: middle;
 }
-.goom-provider-mark svg { display: block; width: 100%; height: 100%; }
-.goom-provider-mark[data-provider="microsoft.com"] {
-    grid-template: repeat(2, 1fr) / repeat(2, 1fr);
-    gap: 1.5px;
-}
-.goom-provider-mark[data-provider="microsoft.com"] > i { width: 100%; height: 100%; }
-.goom-provider-mark[data-provider="microsoft.com"] > :nth-child(1) { background: #f35325; }
-.goom-provider-mark[data-provider="microsoft.com"] > :nth-child(2) { background: #81bc06; }
-.goom-provider-mark[data-provider="microsoft.com"] > :nth-child(3) { background: #05a6f0; }
-.goom-provider-mark[data-provider="microsoft.com"] > :nth-child(4) { background: #ffba08; }
-.goom-provider-mark[data-provider="seznam.cz"] {
-    border-radius: 4px;
-    background: #c00;
-    color: #fff;
-    font: 800 13px/1 system-ui, sans-serif;
+
+.goom-provider-tiles {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
 }
 
-.goom-provider-button:not([hidden]) {
-    display: inline-flex;
+:is(#welcomeModal, #voteLogin, #adminLogin) .goom-provider-tiles .goom-provider-button:not([hidden]) {
+    display: flex;
+    flex: 0 1 76px;
+    flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
-    gap: 10px;
+    justify-content: center;
+    gap: 7px;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    aspect-ratio: 1;
+    margin: 0;
+    padding: 5px;
+    border: 1px solid #d6dbe0;
+    border-radius: 12px;
+    background: #fff;
+    color: #24292f;
+    box-shadow: none;
+    font: 650 11px/1.1 system-ui, sans-serif;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
 }
-#welcomeModal #welcomeAuthMethods .goom-provider-button:not([hidden]),
-#voteLogin .goom-provider-button:not([hidden]) { justify-content: flex-start; }
-#welcomeModal #welcomeAuthMethods .goom-provider-button svg { margin: 0; }
+
+:is(#welcomeModal, #voteLogin, #adminLogin) .goom-provider-tiles .goom-provider-button:hover:not(:disabled) {
+    background: #edf2f6;
+    border-color: #9daab6;
+}
+
+.goom-provider-tiles .goom-provider-button:focus-visible {
+    outline: 2px solid #5289d0;
+    outline-offset: 3px;
+}
+
+.goom-provider-tiles .goom-provider-button:disabled { opacity: .6; cursor: default; }
+.goom-provider-tiles .goom-provider-button .goom-provider-mark { width: 26px; height: 26px; }
 
 #userAccountModal .account-identity-line {
     display: flex;
@@ -56,7 +72,6 @@
 #userAccountModal .account-edit > form { margin: 0; padding: 2px 11px 11px; }
 #userAccountModal .account-provider-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #userAccountModal .account-provider-actions .btn-cad { margin: 0; }
-#userAccountModal .account-provider-actions .goom-provider-mark { width: 14px; height: 14px; }
 #userAccountModal #accountGoogleSecurity:not([hidden]),
 #userAccountModal #btnAccountRefresh:not([hidden]) {
     display: inline-grid;

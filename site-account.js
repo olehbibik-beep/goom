@@ -22,11 +22,11 @@ window.renderGoomAccountBadge = (target, account) => {
     const signInButton = document.querySelector('[data-site-sign-in]');
     const signOutButton = document.querySelector('[data-site-sign-out]');
     const copy = {
-        cs:['Přihlásit se','Odhlásit se','Účet GooM','Pokračovat s Google','Zavřít','Přihlášení se nezdařilo.','Odhlášení se nezdařilo.'],
-        en:['Sign in','Sign out','GooM account','Continue with Google','Close','Sign-in failed.','Sign-out failed.'],
-        de:['Anmelden','Abmelden','GooM-Konto','Mit Google fortfahren','Schließen','Anmeldung fehlgeschlagen.','Abmeldung fehlgeschlagen.'],
-        ru:['Войти','Выйти','Аккаунт GooM','Войти через Google','Закрыть','Не удалось войти.','Не удалось выйти.'],
-        pl:['Zaloguj się','Wyloguj się','Konto GooM','Kontynuuj z Google','Zamknij','Logowanie nie powiodło się.','Wylogowanie nie powiodło się.']
+        cs:['Přihlásit se','Odhlásit se','Účet GooM','Pokračovat s Google','Přihlášení se nezdařilo.','Odhlášení se nezdařilo.'],
+        en:['Sign in','Sign out','GooM account','Continue with Google','Sign-in failed.','Sign-out failed.'],
+        de:['Anmelden','Abmelden','GooM-Konto','Mit Google fortfahren','Anmeldung fehlgeschlagen.','Abmeldung fehlgeschlagen.'],
+        ru:['Войти','Выйти','Аккаунт GooM','Войти через Google','Не удалось войти.','Не удалось выйти.'],
+        pl:['Zaloguj się','Wyloguj się','Konto GooM','Kontynuuj z Google','Logowanie nie powiodło się.','Wylogowanie nie powiodło się.']
     };
     let opening;
 
@@ -67,7 +67,7 @@ window.renderGoomAccountBadge = (target, account) => {
         dialog.innerHTML = `
             <h2 id="voteLoginTitle"></h2>
             <button id="voteGoogle" type="button"></button>
-            <p id="voteLoginStatus" role="status"></p><button id="voteClose" type="button"></button>`;
+            <p id="voteLoginStatus" role="status"></p>`;
         document.body.append(dialog);
     }
     const google = dialog.querySelector('#voteGoogle');
@@ -77,9 +77,11 @@ window.renderGoomAccountBadge = (target, account) => {
     const seznam = document.createElement('button');
     seznam.type = 'button';
     seznam.hidden = !GoomAuthProviders.available('seznam.cz');
-    google.after(microsoft, seznam);
+    const tiles = document.createElement('div');
+    tiles.className = 'goom-provider-tiles';
+    google.before(tiles);
+    tiles.append(google, microsoft, seznam);
     const methods = [google, microsoft, seznam];
-    const close = dialog.querySelector('#voteClose');
     const status = dialog.querySelector('#voteLoginStatus');
     const signOutError = document.createElement('span');
     signOutError.className = 'site-account-error';
@@ -87,13 +89,10 @@ window.renderGoomAccountBadge = (target, account) => {
     signOutButton.after(signOutError);
     const labels = () => copy[document.documentElement.lang] || copy.cs;
     function renderLanguage() {
-        const [inLabel,outLabel,title,provider,closeLabel] = labels();
+        const [inLabel,outLabel,title,provider] = labels();
         signInButton.textContent = inLabel;
         signOutButton.textContent = outLabel;
-        if (!dialog.dataset.loginError) {
-            dialog.querySelector('h2').textContent = title;
-            close.textContent = closeLabel;
-        }
+        if (!dialog.dataset.loginError) dialog.querySelector('h2').textContent = title;
         const language = document.documentElement.lang;
         GoomAuthProviders.setButton(google, 'google.com', provider);
         GoomAuthProviders.setButton(microsoft, 'microsoft.com', GoomAuthProviders.labels(language).microsoft);
@@ -133,6 +132,17 @@ window.renderGoomAccountBadge = (target, account) => {
         status.textContent = '';
         dialog.showModal();
     };
+    function isBackdrop(event) {
+        if (event.target !== dialog) return false;
+        const { left, right, top, bottom } = dialog.getBoundingClientRect();
+        return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+    }
+    let pressOnBackdrop = false;
+    dialog.addEventListener('pointerdown', event => { pressOnBackdrop = isBackdrop(event); });
+    dialog.addEventListener('click', event => {
+        if (pressOnBackdrop && isBackdrop(event)) dialog.close();
+        pressOnBackdrop = false;
+    });
     async function signIn(provider) {
         if (dialog.hasAttribute('aria-busy')) return;
         dialog.setAttribute('aria-busy','true');
@@ -144,7 +154,7 @@ window.renderGoomAccountBadge = (target, account) => {
         }
         catch (error) {
             if (!GoomAuthProviders.isCancelled(error)) status.textContent =
-                GoomAuthProviders.errorMessage(error, provider, document.documentElement.lang, labels()[5]);
+                GoomAuthProviders.errorMessage(error, provider, document.documentElement.lang, labels()[4]);
         }
         finally {
             dialog.removeAttribute('aria-busy');
@@ -155,12 +165,11 @@ window.renderGoomAccountBadge = (target, account) => {
     google.addEventListener('click',() => void signIn('google.com'));
     microsoft.addEventListener('click',() => void signIn('microsoft.com'));
     seznam.addEventListener('click',() => void signIn('seznam.cz'));
-    close.addEventListener('click',() => dialog.close());
     signOutButton.addEventListener('click',async () => {
         signOutButton.disabled = true;
         signOutError.textContent = '';
         try { await (await watchAuth()).signOut(); signInButton.focus({preventScroll:true}); }
-        catch { signOutError.textContent = labels()[6]; }
+        catch { signOutError.textContent = labels()[5]; }
         finally { signOutButton.disabled = false; }
     });
     void watchAuth().catch(() => {});
