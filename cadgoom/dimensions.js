@@ -1,5 +1,5 @@
 import {clamp, distance, dot, frame, isOpening, MAX_COORDINATE, point, polylineEdges, projectOntoEdge, vector, wallEdges} from './geometry.js?v=12';
-import {wallParts} from './construction.js?v=12';
+import {wallParts} from './construction.js?v=18';
 
 export function dimensionLink(snap) {
     const source=snap?.source;

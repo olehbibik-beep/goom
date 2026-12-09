@@ -1,4 +1,4 @@
-import {addPath, newDrawing} from './import-geometry.js?v=12';
+import {addPath, newDrawing} from './import-geometry.js?v=18';
 
 function maskInk({pixels,width,height}) {
     const gray=new Uint8Array(width*height), counts=new Uint32Array(256);
@@ -24,7 +24,7 @@ function maskInk({pixels,width,height}) {
             const left=Math.max(0,x-radius),right=Math.min(width,x+radius+1);
             const local=(total[bottom*stride+right]-total[top*stride+right]-total[bottom*stride+left]+total[top*stride+left])
                 /((bottom-top)*(right-left));
-            ink[y*width+x]=gray[y*width+x]+Math.max(14,local*.08)<local?1:0;
+            ink[y*width+x]=gray[y*width+x]+Math.max(10,local*.055)<local?1:0;
         }
     }
     return ink;
@@ -78,6 +78,35 @@ function simplify(points) {
     return points.filter((_,i)=>keep[i]);
 }
 
+function squareOffPaths(paths,width) {
+    const key=p=>p.y*width+p.x;
+    const x=new Map(), y=new Map();
+    function link(groups,first,last,axis) {
+        const a=key(first), b=key(last);
+        const left=groups.get(a), right=groups.get(b);
+        const group=new Map([...(left||[[a,first[axis]]]),...(right||[[b,last[axis]]])]);
+        const values=[...group.values()];
+        if (Math.max(...values)-Math.min(...values)>2) return;
+        for (const id of group.keys()) groups.set(id,group);
+    }
+    for (const {points} of paths) {
+        if (points.length!==2) continue;
+        const [a,b]=points;
+        const dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y);
+        if (dx>=20&&dy<=Math.min(2,dx*.02)) link(y,a,b,'y');
+        if (dy>=20&&dx<=Math.min(2,dy*.02)) link(x,a,b,'x');
+    }
+    for (const groups of [x,y]) {
+        for (const group of new Set(groups.values())) {
+            const average=[...group.values()].reduce((sum,value)=>sum+value,0)/group.size;
+            for (const id of group.keys()) groups.set(id,average);
+        }
+    }
+    for (const path of paths) {
+        path.points=path.points.map(p=>({x:x.get(key(p))??p.x,y:y.get(key(p))??p.y}));
+    }
+}
+
 function pathsFromSkeleton(ink,width,height) {
     const steps=[1,1+width,width,width-1,-1,-1-width,-width,1-width];
     const links=new Uint8Array(ink.length), degree=new Uint8Array(ink.length);
@@ -116,6 +145,7 @@ function pathsFromSkeleton(ink,width,height) {
         }
     }
     if (height<5) return newDrawing();
+    squareOffPaths(drawing.paths,width);
     return drawing;
 }
 

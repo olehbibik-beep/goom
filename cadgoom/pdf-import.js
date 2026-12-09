@@ -1,4 +1,4 @@
-import {addNote, addPath, curvePoints, mapPoint, newDrawing} from './import-geometry.js?v=14';
+import {addNote, addPath, curvePoints, mapPoint, MAX_IMPORTED_VERTICES, newDrawing} from './import-geometry.js?v=18';
 
 const pdfBase=new URL('../pzts/vendor/pdfjs/legacy/build/',import.meta.url);
 export async function openPdf(file) {
@@ -22,8 +22,10 @@ function readPath(code,matrix,emit) {
             finish();
             start=at=next();points.push(at);
         } else if (command===1) {
+            if (!points.length&&at) { start=at; points.push(at); }
             at=next();points.push(at);
         } else if (command===2||command===3) {
+            if (!points.length&&at) { start=at; points.push(at); }
             const controls=[next()];
             if (command===2) controls.push(next());
             const end=next();
@@ -36,37 +38,99 @@ function readPath(code,matrix,emit) {
     finish();
 }
 
+// Keep prominent geometry from the entire page, regardless of the PDF paint order.
+function collectPaths(drawing) {
+    const heap=[];
+    let vertices=0, order=0;
+    return {
+        add(points,closed,weight,ink) {
+            let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+            for (const {x,y} of points) {
+                left=Math.min(left,x); top=Math.min(top,y);
+                right=Math.max(right,x); bottom=Math.max(bottom,y);
+            }
+            const span=Math.hypot(right-left,bottom-top);
+            if (!Number.isFinite(span)||span<.16) return;
+            const score=span*(1+Math.min(weight??0,2)*.35);
+            if (points.length>MAX_IMPORTED_VERTICES) return;
+            if (vertices+points.length>MAX_IMPORTED_VERTICES&&score<=heap[0]?.score) {
+                drawing.warnings.add('drobné čáry v předloze');
+                return;
+            }
+            let index=heap.length;
+            const item={points,closed,weight,ink,score,order:order++};
+            heap.push(item);
+            vertices+=points.length;
+            while (index>0) {
+                const parent=(index-1)>>1;
+                if (heap[parent].score<=item.score) break;
+                heap[index]=heap[parent];
+                index=parent;
+            }
+            heap[index]=item;
+            while (vertices>MAX_IMPORTED_VERTICES) {
+                drawing.warnings.add('drobné čáry v předloze');
+                vertices-=heap[0].points.length;
+                const last=heap.pop();
+                if (!heap.length) break;
+                let at=0;
+                while (at*2+1<heap.length) {
+                    let child=at*2+1;
+                    if (heap[child+1]?.score<heap[child].score) child++;
+                    if (heap[child].score>=last.score) break;
+                    heap[at]=heap[child];
+                    at=child;
+                }
+                heap[at]=last;
+            }
+        },
+        finish() {
+            for (const {points,closed,weight,ink} of heap.sort((a,b)=>a.order-b.order)) {
+                addPath(drawing,points,closed,weight,ink);
+            }
+        }
+    };
+}
+
 function pageDrawing(view,operators,text,OPS) {
     const drawing=newDrawing(), matrix=new DOMMatrix(view.transform);
+    const paths=collectPaths(drawing);
     const stack=[];
     let current=matrix;
     let lineWidth=1;
-    let rasterArea=0;
+    let strokeInk, fillInk, rasterArea=0, largestImage=0;
     const imageOps=new Set([OPS.paintImageXObject,OPS.paintInlineImageXObject,OPS.paintJpegXObject,
         OPS.paintImageXObjectRepeat,OPS.paintInlineImageXObjectGroup].filter(Number.isInteger));
     for (const [i,op] of operators.fnArray.entries()) {
         const args=operators.argsArray[i];
         if (op===OPS.save || op===OPS.paintFormXObjectBegin || op===OPS.beginGroup) {
-            stack.push({current,lineWidth});
+            stack.push({current,lineWidth,strokeInk,fillInk});
             const local=op===OPS.paintFormXObjectBegin?args?.[0]:op===OPS.beginGroup?args?.[0]?.matrix:null;
             if (local?.length===6) current=current.multiply(new DOMMatrix(local));
         } else if (op===OPS.restore || op===OPS.paintFormXObjectEnd || op===OPS.endGroup) {
-            ({current,lineWidth}=stack.pop()||{current:matrix,lineWidth:1});
+            ({current,lineWidth,strokeInk,fillInk}=stack.pop()||{current:matrix,lineWidth:1});
         }
         else if (op===OPS.transform) current=current.multiply(new DOMMatrix(args));
         else if (op===OPS.setLineWidth) lineWidth=args[0];
-        else if (imageOps.has(op)) rasterArea+=Math.abs(current.a*current.d-current.b*current.c);
+        else if (op===OPS.setStrokeRGBColor) strokeInk=typeof args?.[0]==='string'&&/^#[a-f\d]{6}$/i.test(args[0])?args[0]:undefined;
+        else if (op===OPS.setFillRGBColor) fillInk=typeof args?.[0]==='string'&&/^#[a-f\d]{6}$/i.test(args[0])?args[0]:undefined;
+        else if (imageOps.has(op)) {
+            const area=Math.abs(current.a*current.d-current.b*current.c);
+            rasterArea+=area;
+            largestImage=Math.max(largestImage,area);
+        }
         else if (op===OPS.constructPath) {
             const [paint,path]=args;
             const stroked=[OPS.stroke,OPS.closeStroke,OPS.fillStroke,OPS.eoFillStroke,OPS.closeFillStroke,OPS.closeEOFillStroke].includes(paint);
             const filled=stroked||[OPS.fill,OPS.eoFill].includes(paint);
             if (!filled || !path?.[0]) continue;
             readPath(path[0],current,(points,closed)=>{
-                const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
-                const pageFrame=!stroked&&points.length<=5 && xs.some(x=>x<=.02*view.width)&&xs.some(x=>x>=.98*view.width)
-                    && ys.some(y=>y<=.02*view.height)&&ys.some(y=>y>=.98*view.height);
+                const pageFrame=!stroked&&points.length<=5&&points.some(p=>p.x<=.02*view.width)
+                    && points.some(p=>p.x>=.98*view.width)&&points.some(p=>p.y<=.02*view.height)
+                    && points.some(p=>p.y>=.98*view.height);
                 const weight=stroked?Math.abs(lineWidth)*Math.sqrt(Math.abs(current.a*current.d-current.b*current.c)):null;
-                if (!pageFrame) addPath(drawing,points,closed||[OPS.closeStroke,OPS.closeFillStroke,OPS.closeEOFillStroke].includes(paint),weight);
+                if (!pageFrame) paths.add(points,closed||[OPS.closeStroke,OPS.closeFillStroke,OPS.closeEOFillStroke].includes(paint),
+                    weight,stroked?strokeInk:fillInk);
             });
         }
     }
@@ -78,7 +142,9 @@ function pageDrawing(view,operators,text,OPS) {
         const at={x:local.e+local.a/length*mid+local.c*.3,y:local.f+local.b/length*mid+local.d*.3};
         addNote(drawing,item.str,at,height,Math.atan2(local.b,local.a)*180/Math.PI);
     }
-    return {drawing,hasPlanImage:rasterArea>view.width*view.height*.2};
+    paths.finish();
+    const area=view.width*view.height;
+    return {drawing,hasPlanImage:rasterArea>area*.2||largestImage>area*.015};
 }
 
 function pdfCanvas(view) {
@@ -86,6 +152,27 @@ function pdfCanvas(view) {
     canvas.width=Math.max(1,Math.round(view.width));
     canvas.height=Math.max(1,Math.round(view.height));
     return canvas;
+}
+
+function uncoveredInk(canvas,preview,drawing) {
+    const scan=pdfCanvas(preview);
+    const ctx=scan.getContext('2d');
+    ctx.drawImage(canvas,0,0);
+    ctx.scale(preview.scale,preview.scale);
+    ctx.strokeStyle='#fff';
+    ctx.lineJoin=ctx.lineCap='round';
+    const pixel=1/preview.scale;
+    for (const {points,closed,weight} of drawing.paths) {
+        const [first,...rest]=points;
+        if (rest.length===1&&Math.hypot(rest[0].x-first.x,rest[0].y-first.y)<6*pixel) continue;
+        ctx.lineWidth=Math.max(.5*pixel,weight||0)+1.4*pixel;
+        ctx.beginPath();
+        ctx.moveTo(first.x,first.y);
+        for (const at of rest) ctx.lineTo(at.x,at.y);
+        if (closed) ctx.closePath();
+        ctx.stroke();
+    }
+    return scan;
 }
 
 export async function readPdf(file,choosePage) {
@@ -99,13 +186,16 @@ export async function readPdf(file,choosePage) {
         const props={annotationMode:pdf.AnnotationMode.DISABLE};
         const [operators,text]=await Promise.all([page.getOperatorList(props),page.getTextContent()]);
         const {drawing,hasPlanImage}=pageDrawing(view,operators,text,pdf.OPS);
-        const scanLimit=drawing.paths.length&&!hasPlanImage?1800:4200;
+        const pathLimitReached=drawing.warnings.has('drobné čáry v předloze');
+        const scanLimit=drawing.paths.length&&!hasPlanImage&&!pathLimitReached?1800:4200;
         const scale=Math.min(scanLimit/Math.max(view.width,view.height),Math.sqrt(12000000/(view.width*view.height)));
         const preview=page.getViewport({scale});
         const canvas=pdfCanvas(preview);
         await page.render({...props,canvasContext:canvas.getContext('2d'),viewport:preview}).promise;
         let scanCanvas;
-        if (hasPlanImage || !drawing.paths.length && !drawing.notes.length) {
+        if (pathLimitReached) {
+            scanCanvas=uncoveredInk(canvas,preview,drawing);
+        } else if (hasPlanImage || !drawing.paths.length && !drawing.notes.length) {
             scanCanvas=canvas;
             if (drawing.paths.length || drawing.notes.length) {
                 const {OPS}=pdf;

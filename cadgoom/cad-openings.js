@@ -1,14 +1,14 @@
 import {cross, distance, dot, frame, point, vector} from './geometry.js?v=14';
 
-function quarterArc(path) {
-    if (path.closed||path.points.length<5) return null;
+function quarterArc(path,traced) {
+    if (path.closed||path.points.length<(traced?4:5)) return null;
     const points=path.points, a=points[0], b=points.at(-1), middle=points[Math.floor(points.length/2)];
     const u=vector(a,middle),v=vector(a,b), denominator=2*cross(u,v);
     if (Math.abs(denominator)<1e-8) return null;
     const pivot={x:a.x+(dot(u,u)*v.y-dot(v,v)*u.y)/denominator,y:a.y+(u.x*dot(v,v)-v.x*dot(u,u))/denominator};
     const radius=distance(pivot,a), first=vector(pivot,a), second=vector(pivot,b);
-    if (Math.abs(dot(first,second))>radius*radius*.095
-        || points.some(at=>Math.abs(distance(at,pivot)-radius)>radius*.018||dot(vector(pivot,at),first)<-radius*radius*.1
+    if (Math.abs(dot(first,second))>radius*radius*(traced?.24:.12)
+        || points.some(at=>Math.abs(distance(at,pivot)-radius)>radius*(traced?.065:.025)||dot(vector(pivot,at),first)<-radius*radius*.1
             ||dot(vector(pivot,at),second)<-radius*radius*.1)) return null;
     // A spline that doubles back can have the same endpoints and circle radius.
     if (points.some((at,i)=>i>0&&dot(vector(pivot,at),first)>dot(vector(pivot,points[i-1]),first)+radius*radius*.012)) return null;
@@ -50,20 +50,23 @@ function hasJamb(near,at,direction,tolerance,span,excluded) {
         && Math.abs(dot(frame(line.a,line.b).direction,direction))<.2);
 }
 
-function doorCandidate(arc,near) {
+function doorCandidate(arc,near,traced) {
     const {a,b,pivot,radius,path}=arc;
-    const gap=radius*.11;
+    const arcPaths=path.parts||[path];
+    const gap=radius*(traced?.17:.11);
     for (const [jamb,tip] of [[a,b],[b,a]]) {
-        const leaf=near(pivot,gap).filter(line=>line.path!==path&&distance(otherEnd(line,pivot),tip)<gap)
+        const leaf=near(pivot,gap).filter(line=>!arcPaths.includes(line.path)&&distance(otherEnd(line,pivot),tip)<gap)
             .sort((l,r)=>distance(otherEnd(l,pivot),tip)-distance(otherEnd(r,pivot),tip))[0];
-        if (!leaf) continue;
         const direction=frame(pivot,jamb).direction;
-        const ignored=new Set([path,leaf.path]);
-        const wall=near(jamb,gap).some(line=>!ignored.has(line.path)&&line.length>=radius*.55
-            && dot(vector(jamb,otherEnd(line,jamb)),direction)>line.length*.96);
-        if (!wall&&!hasJamb(near,jamb,direction,gap,radius,ignored)) continue;
+        const ignored=new Set(arcPaths);
+        if (leaf) ignored.add(leaf.path);
+        const wallAt=(at,sign)=>near(at,gap).some(line=>!ignored.has(line.path)&&line.length>=radius*.55
+            && sign*dot(vector(at,otherEnd(line,at)),direction)>line.length*.96);
+        const jambAt=at=>hasJamb(near,at,direction,gap,radius,ignored);
+        const supported=wallAt(jamb,1)||jambAt(jamb);
+        if (leaf ? !supported&&!jambAt(pivot) : !supported||!wallAt(pivot,-1)) continue;
         return {kind:'doorSpan',a:pivot,b:jamb,side:Math.sign(cross(direction,vector(pivot,tip)))||1,hinge:1,
-            paths:[path,...(standalone(leaf)?[leaf.path]:[])]};
+            paths:[...arcPaths,...(leaf&&standalone(leaf)?[leaf.path]:[])]};
     }
     return null;
 }
@@ -88,7 +91,50 @@ function windowCandidate(line,near) {
     return {kind:'windowSpan',a,b,side:1,hinge:1,thickness:right.offset/.32,paths};
 }
 
-export function recognizeCadOpenings(drawing,{scale,width,height,limit}) {
+function fragmentedArcs(segments,low,high,accept) {
+    const joints=new Map();
+    const unit=Math.max(.001,low*.018);
+    const key=p=>`${Math.round(p.x/unit)},${Math.round(p.y/unit)}`;
+    const candidates=segments.filter(line=>standalone(line)&&line.length>=low*.1&&line.length<=high*.7);
+    for (const line of candidates) for (const at of [line.a,line.b]) {
+        const id=key(at);
+        if (!joints.has(id)) joints.set(id,[]);
+        joints.get(id).push(line);
+    }
+    const consumed=new Set();
+    for (const line of candidates) {
+        if (consumed.has(line)) continue;
+        const chain=new Set([line]);
+        const extend=(from,start)=>{
+            let current=start, previous=from;
+            const points=[];
+            while (points.length<16) {
+                const turn=frame(previous,current).direction;
+                const options=(joints.get(key(current))||[]).filter(edge=>!chain.has(edge)&&!consumed.has(edge))
+                    .map(edge=>{
+                        const next=otherEnd(edge,current), direction=frame(current,next).direction;
+                        const angle=Math.abs(Math.atan2(cross(turn,direction),dot(turn,direction)));
+                        return {edge,next,angle};
+                    }).filter(({angle})=>angle>.045&&angle<.95);
+                if (options.length!==1) break;
+                const {edge,next}=options[0];
+                chain.add(edge);
+                points.push(next);
+                previous=current;
+                current=next;
+            }
+            return points;
+        };
+        const trailing=extend(line.a,line.b);
+        const leading=extend(line.b,line.a);
+        if (chain.size<3) continue;
+        const path={points:[...leading.reverse(),line.a,line.b,...trailing],parts:[...chain].map(edge=>edge.path)};
+        const arc=quarterArc(path,true);
+        if (arc&&arc.radius>=low&&arc.radius<=high&&accept(arc)) for (const edge of chain) consumed.add(edge);
+    }
+}
+
+export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=false}) {
     const result=[], used=new Set();
     if (limit<=0) return {openings:result,removed:used};
     // A flattened sheet has drawing coordinates much smaller than full-size model space.
@@ -96,15 +142,17 @@ export function recognizeCadOpenings(drawing,{scale,width,height,limit}) {
     const low=(sheet?3:480)/scale, high=(sheet?32:2600)/scale;
     const {segments,near}=segmentIndex(drawing.paths,high/2,low);
     function accept(candidate) {
-        if (!candidate||result.length>=limit||candidate.paths.some(path=>used.has(path))) return;
+        if (!candidate||result.length>=limit||candidate.paths.some(path=>used.has(path))) return false;
         const {paths,...opening}=candidate;
         paths.forEach(path=>used.add(path));
         result.push(opening);
+        return true;
     }
     for (const path of drawing.paths) {
-        const arc=quarterArc(path);
-        if (arc&&arc.radius>=low&&arc.radius<=high) accept(doorCandidate(arc,near));
+        const arc=quarterArc(path,traced);
+        if (arc&&arc.radius>=low&&arc.radius<=high) accept(doorCandidate(arc,near,traced));
     }
+    fragmentedArcs(segments.filter(segment=>!used.has(segment.path)),low,high,arc=>accept(doorCandidate(arc,near,true)));
     for (const line of segments) {
         if (standalone(line)&&line.length>=low&&line.length<=high&&!used.has(line.path)) accept(windowCandidate(line,near));
     }

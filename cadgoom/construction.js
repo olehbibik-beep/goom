@@ -1,4 +1,4 @@
-import {clamp, cross, distance, dot, frame, isOpening, point, vector, wallEdges, wallGaps} from './geometry.js?v=12';
+import {clamp, cross, distance, dot, frame, isOpening, isOpeningSpan, point, vector, wallEdges, wallGaps} from './geometry.js?v=18';
 
 const geometry = new WeakMap();
 const solidGeometry = new WeakMap();
@@ -68,9 +68,18 @@ export function wallParts(shapes, sealOpenings = false) {
             normal:host.normal,half:host.half
         };
     });
+    const imported=sealOpenings?[]:shapes.filter(shape=>shape.sourceId&&isOpeningSpan(shape)).map(shape=>{
+        const {normal,length}=frame(shape.a,shape.b);
+        return {...shape,normal,half:(shape.thickness??Math.min(200,length*.22))/2};
+    });
     const parts=walls.flatMap(wall=>{
         const cuts=wallGaps(wall.shape,wall.index,wall.length);
         for (const opening of openings) {
+            const cut=parallelCut(wall,opening);
+            if (cut) cuts.push(cut);
+        }
+        for (const opening of imported) {
+            if (opening.sourceId!==wall.shape.sourceId) continue;
             const cut=parallelCut(wall,opening);
             if (cut) cuts.push(cut);
         }

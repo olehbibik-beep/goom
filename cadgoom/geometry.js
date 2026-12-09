@@ -194,7 +194,9 @@ export function validatePlan(plan) {
                 || gap.edge<0 || gap.edge>=(shape.kind==='wall'?1:4) || !Number.isFinite(gap.from) || !Number.isFinite(gap.to)
                 || gap.from<0 || gap.to>1 || gap.from>=gap.to))) return false;
         switch (shape.kind) {
-            case 'wall': if (!segment(shape) || !thickness(shape.thickness)) return false; break;
+            case 'wall':
+                if (!segment(shape)||!Number.isFinite(shape.thickness)||shape.thickness<.05||shape.thickness>1200) return false;
+                break;
             case 'room':
                 if (!segment(shape) || shape.b.x - shape.a.x < 100 || shape.b.y - shape.a.y < 100
                     || !thickness(shape.thickness) || !title(shape.title)) return false;

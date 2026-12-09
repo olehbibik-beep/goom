@@ -67,7 +67,8 @@ export function sourceBounds(drawing) {
     return bounds;
 }
 
-export function editableShapes(drawing,{scale=1,origin=sourceBounds(drawing),limit=5000,ranked=false,used=null,defaultWeight=null}={}) {
+export function editableShapes(drawing,{scale=1,origin=sourceBounds(drawing),limit=5000,ranked=false,used=null,defaultWeight=null,
+    minimumLength=1}={}) {
     const convert=p=>({x:(p.x-origin.x)*scale,y:(p.y-origin.y)*scale});
     const within=p=>Math.abs(p.x)<=MAX_COORDINATE&&Math.abs(p.y)<=MAX_COORDINATE;
     const shapes=[];
@@ -78,7 +79,7 @@ export function editableShapes(drawing,{scale=1,origin=sourceBounds(drawing),lim
         if (shapes.length>=available) { drawing.warnings.add('drobné čáry v předloze'); break; }
         const points=path.points.map(convert);
         if (!points.every(within)) { drawing.warnings.add('rozsah souřadnic'); continue; }
-        if (points.length===2 && distance(...points)<1) continue;
+        if (points.length===2 && distance(...points)<minimumLength) continue;
         const split=points.length>1025;
         if (split&&path.closed) points.push(points[0]);
         if (shapes.length+Math.ceil((points.length-1)/1024)>available) continue;
@@ -88,7 +89,7 @@ export function editableShapes(drawing,{scale=1,origin=sourceBounds(drawing),lim
             const weight=Number.isFinite(path.weight)?Math.min(1200,path.weight*scale):defaultWeight;
             const shape={id:crypto.randomUUID(),a,...(weight!=null?{weight}:{}),...(path.ink?{ink:path.ink}:{})};
             if (vertices.length===1 && distance(a,vertices[0])>=1) shapes.push({...shape,kind:'line',b:vertices[0]});
-            else if (vertices.length>1) shapes.push({...shape,kind:'polyline',vertices,closed:path.closed&&!split});
+            else if (vertices.length) shapes.push({...shape,kind:'polyline',vertices,closed:path.closed&&!split});
         }
         if (shapes.length>start) used?.add(path);
     }

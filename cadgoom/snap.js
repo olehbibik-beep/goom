@@ -1,5 +1,5 @@
 import {distance, frame, isOpening, isOpeningSpan, point, polylineEdges, projectOntoEdge, vector} from './geometry.js?v=14';
-import {openingEdge, wallOutline, wallParts} from './construction.js?v=14';
+import {openingEdge, wallOutline, wallParts} from './construction.js?v=18';
 import {dimensionPoints} from './render.js?v=14';
 
 const edgesCache = new WeakMap();

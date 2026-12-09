@@ -1,6 +1,6 @@
 import {fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging, noteFrame, point, polylineEdges} from './geometry.js?v=14';
-import {freeOpening, openingEdge, swingLeaves, wallParts} from './construction.js?v=14';
-import {dimensionPoints} from './render.js?v=12';
+import {freeOpening, openingEdge, swingLeaves, wallParts} from './construction.js?v=18';
+import {dimensionPoints} from './render.js?v=18';
 
 export function selectionRect(a,b) {
     return {left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),top:Math.min(a.y,b.y),bottom:Math.max(a.y,b.y)};

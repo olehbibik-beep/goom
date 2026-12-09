@@ -1,9 +1,10 @@
-import {addPath, editableShapes, sourceBounds} from './import-geometry.js?v=14';
+import {editableShapes, sourceBounds} from './import-geometry.js?v=18';
 import {runImportWorker} from './import-worker-client.js?v=12';
 import {readCad} from './cad-import.js?v=14';
 import {makeCadReference} from './cad-reference.js?v=15';
-import {recognizeCadOpenings} from './cad-openings.js?v=14';
-import {readPdf} from './pdf-import.js?v=17';
+import {recognizeCadOpenings} from './cad-openings.js?v=18';
+import {recognizeCadWalls} from './cad-walls.js?v=18';
+import {readPdf} from './pdf-import.js?v=18';
 import {readSvg} from './svg-import.js?v=12';
 import {MAX_COORDINATE} from './geometry.js?v=14';
 
@@ -28,7 +29,7 @@ async function photoCanvas(file) {
 async function traceCanvas(source) {
     const {width,height}=source;
     const {data:pixels}=source.getContext('2d').getImageData(0,0,width,height);
-    const drawing=await runImportWorker(new URL('./raster-trace-worker.js?v=12',import.meta.url),
+    const drawing=await runImportWorker(new URL('./raster-trace-worker.js?v=18',import.meta.url),
         {width,height,pixels},[pixels.buffer],'Rozpoznání čar',75000);
     return {drawing,width};
 }
@@ -51,25 +52,35 @@ function openingShapes(openings,origin,scale,weight) {
         weight,...(thickness?{thickness:thickness*scale}:{})}));
 }
 
+function buildingElements(drawing,{width,height,scale,origin,limit,weight,traced}) {
+    const {openings,removed}=recognizeCadOpenings(drawing,{width,height,scale,limit:Math.min(500,limit),traced});
+    const outlines=drawing.paths.filter(path=>!removed.has(path));
+    const {walls,removed:wallPaths}=recognizeCadWalls(outlines,{width,height,scale,limit:Math.min(550,limit-openings.length)});
+    const converted=openingShapes(openings,origin,scale,weight*1.25);
+    for (const path of wallPaths) removed.add(path);
+    converted.push(...openingShapes(walls.map(wall=>({...wall,kind:'wall'})),origin,scale,weight));
+    return {converted,removed,walls:walls.length,openings:openings.length};
+}
+
 function importCadDrawing(file,{drawing,scale},limit) {
     const origin=sourceBounds(drawing);
     const width=(origin.right-origin.x)*scale, height=(origin.bottom-origin.y)*scale;
     const boundsOK=width>=1&&height>=1&&width<=MAX_COORDINATE&&height<=MAX_COORDINATE&&width/height<=100;
     const dense=drawing.paths.length>Math.min(4500,limit);
-    const {openings,removed}=boundsOK?recognizeCadOpenings(drawing,{scale,width,height,limit:Math.min(500,Math.max(0,limit))})
-        :{openings:[],removed:new Set()};
+    const weight=Math.max(.08,Math.min(5,Math.max(width,height)/5500));
+    const {converted,removed,walls,openings}=boundsOK?buildingElements(drawing,{scale,width,height,origin,limit,weight})
+        :{converted:[],removed:new Set(),walls:0,openings:0};
     const used=new Set();
     const candidates={...drawing,paths:drawing.paths.filter(path=>!removed.has(path))};
-    const weight=Math.max(.08,Math.min(5,Math.max(width,height)/5500));
-    const shapes=editableShapes(candidates,{scale,origin,limit:limit-openings.length,ranked:dense,used,
-        defaultWeight:boundsOK?weight:null});
-    shapes.push(...openingShapes(openings,origin,scale,weight*1.25));
+    const shapes=editableShapes(candidates,{scale,origin,limit:limit-converted.length,ranked:dense,used,
+        defaultWeight:boundsOK?weight:null,minimumLength:.055});
+    shapes.push(...converted);
     const warnings=[...drawing.warnings];
     if (!boundsOK) return {shapes,warnings};
     const reference=makeCadReference(drawing,origin,scale,used,removed);
     const background={data:'',name:file.name,a:{x:0,y:0},width,ratio:width/height,opacity:.65,mode:'edit',hidden:true};
     const sheetScaleUncertain=Math.max(width,height)<2000&&drawing.paths.length>=100;
-    return {shapes,warnings,background,reference,openings:openings.length,sheetScaleUncertain};
+    return {shapes,warnings,background,reference,walls,openings,sheetScaleUncertain};
 }
 
 export async function importDrawing(file,limit,choosePage) {
@@ -97,7 +108,7 @@ export async function importDrawing(file,limit,choosePage) {
             if (result) {
                 const factor=scale/result.scale;
                 for (const path of trace.drawing.paths) {
-                    addPath(result.drawing,path.points.map(p=>({x:p.x*factor,y:p.y*factor})),path.closed);
+                    result.drawing.paths.push({...path,points:path.points.map(p=>({x:p.x*factor,y:p.y*factor}))});
                 }
                 for (const warning of trace.drawing.warnings) result.drawing.warnings.add(warning);
             } else {
@@ -110,14 +121,16 @@ export async function importDrawing(file,limit,choosePage) {
         }
     }
     const {drawing,scale,origin}=result;
-    const {openings,removed}=canvas&&drawing.paths.length
-        ? recognizeCadOpenings(drawing,{scale,width,height:width*canvas.height/canvas.width,limit:Math.min(500,limit)})
-        : {openings:[],removed:new Set()};
+    const weight=Math.min(5,width/5500);
+    const {converted,removed,walls,openings}=canvas&&drawing.paths.length
+        ? buildingElements(drawing,{scale,origin,width,height:width*canvas.height/canvas.width,limit,weight,traced})
+        : {converted:[],removed:new Set(),walls:0,openings:0};
     const candidates={...drawing,paths:drawing.paths.filter(path=>!removed.has(path))};
-    const shapes=editableShapes(candidates,{scale,origin,limit:limit-openings.length,ranked:drawing.paths.length>4500});
-    shapes.push(...openingShapes(openings,origin,scale,Math.min(5,width/5500)));
+    const shapes=editableShapes(candidates,{scale,origin,limit:limit-converted.length,
+        ranked:candidates.paths.length>limit-converted.length,minimumLength:canvas?.055:1,defaultWeight:traced?weight:null});
+    shapes.push(...converted);
     const mode=shapes.length?'edit':'original';
     const background=canvas?{data:previewData(canvas),ratio:canvas.width/canvas.height,
         name:file.name,a:{x:0,y:0},width,opacity:.65,mode,hidden:mode==='edit'}:null;
-    return {shapes,background,page,traced,openings:openings.length,warnings:[...drawing.warnings]};
+    return {shapes,background,page,traced,walls,openings,warnings:[...drawing.warnings]};
 }

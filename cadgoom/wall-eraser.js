@@ -1,5 +1,5 @@
 import {clamp, distance, dot, isOpening, point, segmentCrossings, vector, wallGaps} from './geometry.js?v=12';
-import {parallelCut, planWalls, wallParts} from './construction.js?v=12';
+import {parallelCut, planWalls, wallParts} from './construction.js?v=18';
 
 export function eraseWallAt(shapes,at,tolerance) {
     const parts=wallParts(shapes);
