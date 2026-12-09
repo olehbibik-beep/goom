@@ -54,6 +54,37 @@
 
 .tutorial-preview:hover span { color: #b9ed72; }
 
+.tutorial-device-media {
+    aspect-ratio: 16 / 9;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.tutorial-device-media img { pointer-events: none; }
+.tutorial-device-media img[hidden] { display: none; }
+
+.tutorial-device-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.tutorial-device-switch button {
+    min-height: 36px;
+    padding: 5px 10px;
+    font: inherit;
+    font-size: .88rem;
+    color: #e2e8eb;
+    background: #343c42;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.tutorial-device-switch button:hover { background: #465158; }
+.tutorial-device-switch button[aria-pressed="true"] { background: #c3ec99; color: #192419; }
+
 .tutorial-content {
     display: flex;
     flex: 1;

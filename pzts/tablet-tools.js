@@ -9,17 +9,19 @@
     function selected() { return floors[currentFloorIndex]?.devices.filter(device => activeDeviceIds.has(device.id)) || []; }
     window.updateTabletTools = () => {
         const items = selected();
+        const trunk = getTrunkDeletionSelection(floors[currentFloorIndex]);
         const modal = [...document.querySelectorAll('.modal')].some(element => element.style.display === 'flex' || element.style.display === 'block');
         const visible = !window.isGoomReadOnly?.() && tabletInput && isSystemReady && !isOverviewMode && !modal;
         updateDeviceRotationHandles(visible,items);
-        const state = `${visible}:${items.map(item => item.id).join(',')}:${selectedTool}:${window.tabletPanMode}:${historyIndex}:${getGoomLanguage()}`;
+        const state = `${visible}:${items.map(item => item.id).join(',')}:${Boolean(trunk)}:${selectedTool}:${window.tabletPanMode}:${historyIndex}:${getGoomLanguage()}`;
         if (previousState === state) return;
         previousState = state; toolbar.hidden = !visible;
         for (const button of toolbar.querySelectorAll('button')) {
             const action = button.dataset.tabletAction;
             button.setAttribute('aria-label', tr(labels[action]));
             button.setAttribute('data-tooltip', tr(labels[action]));
-            button.disabled = ['rotate', 'duplicate', 'delete'].includes(action) ? !items.length
+            button.disabled = action === 'delete' ? !items.length && !trunk
+                : ['rotate', 'duplicate'].includes(action) ? !items.length
                 : action === 'address' ? items.length !== 1 || ['panel', 'textNode', 'deactivated'].includes(items[0]?.type)
                     : action === 'note' ? items.length !== 1
                     : action === 'undo' ? historyIndex <= 0 : false;
@@ -42,6 +44,7 @@
         window.clearGoomTooltips(event);
         if (action === 'select' || action === 'pan') {
             window.tabletPanMode = action === 'pan'; selectedTool = 'select';
+            activeTrunkEdit = null;
             document.querySelectorAll('#deviceSelector .device-btn').forEach(item => item.classList.remove('active'));
         } else if (action === 'undo') await undo();
         else if (action === 'note') openTextModal(items[0]);

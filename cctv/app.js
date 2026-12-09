@@ -576,7 +576,10 @@ window.addEventListener('keydown', (e) => {
     }
 
     if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (activeDeviceIds.size > 0) { e.preventDefault(); if (!e.repeat) void deleteSelectedDevices(); }
+        if (activeDeviceIds.size > 0 || getTrunkDeletionSelection(floor)) {
+            e.preventDefault();
+            if (!e.repeat) void deleteSelectedDevices();
+        }
         return;
     }
 
@@ -781,7 +784,16 @@ container.addEventListener('pointerdown', (e) => {
         }
         if (selectedTool === 'cableTool' && floor.showConnections && !foundHandle) {
             const hitCableId = hitTestCables(canvasX, canvasY, floor, showDeactivatedDevices);
-            if (hitCableId) { floor.cables = floor.cables.filter(c => c.id !== hitCableId); saveStateToHistory(); requestRedraw(); triggerAutoSave(); return; }
+            if (hitCableId) {
+                const deletion = planCableDeletion(floor, new Set(), new Set([hitCableId]));
+                if (deletion.removedCables.size) {
+                    applyPlanDeletion(floor, new Set(), deletion);
+                    saveStateToHistory();
+                    requestRedraw();
+                    triggerAutoSave();
+                }
+                return;
+            }
         }
 
         let foundDevice = null; isClickingText = false;
@@ -931,13 +943,15 @@ window.addEventListener('pointerup', (e) => {
         stopSelectionPan();
         isSelecting = false;
         if (selectedByArea) {
-            let minX = Math.min(selStartX, selEndX); let maxX = Math.max(selStartX, selEndX);
-            let minY = Math.min(selStartY, selEndY); let maxY = Math.max(selStartY, selEndY);
-            if (!e.shiftKey) activeDeviceIds.clear(); 
-            floor.devices.forEach(d => { 
-                if (!showDeactivatedDevices && d.type === 'deactivated') return;
-                if (isOwnPlanEntity(d) && d.type !== "trunkJunction" && d.x >= minX && d.x <= maxX && d.y >= minY && d.y <= maxY) { activeDeviceIds.add(d.id); }
+            const minX = Math.min(selStartX, selEndX), maxX = Math.max(selStartX, selEndX);
+            const minY = Math.min(selStartY, selEndY), maxY = Math.max(selStartY, selEndY);
+            const contains = ({x, y}) => x >= minX && x <= maxX && y >= minY && y <= maxY;
+            if (!e.shiftKey) activeDeviceIds.clear();
+            floor.devices.forEach(device => {
+                if (!showDeactivatedDevices && device.type === 'deactivated') return;
+                if (isOwnPlanEntity(device) && device.type !== 'trunkJunction' && contains(device)) activeDeviceIds.add(device.id);
             });
+            selectTrunksInArea(floor, contains, e.shiftKey);
         } else {
             if (selectedTool !== 'cableTool' && selectedTool !== 'select') {
                 let snap = getSnappedCoords(canvasX, canvasY, floor, scale, null, null, null, showDeactivatedDevices);
@@ -962,7 +976,7 @@ window.addEventListener('pointerup', (e) => {
                 }
                 placePlanDevice(floor, tempDev);
                 saveStateToHistory();
-            } else { activeDeviceIds.clear(); }
+            } else { activeDeviceIds.clear(); activeTrunkEdit = null; }
         }
         snapGuideX = null; snapGuideY = null; requestRedraw(); triggerAutoSave();
     } 
@@ -1007,15 +1021,22 @@ window.addEventListener('pointerup', (e) => {
             }
         } else if (draggedHandle) {
             if (!draggedHandle.changed && draggedHandle.hIndex === 2) {
-                floor.cables = floor.cables.filter(c => c !== draggedHandle.cable);
-                draggedHandle.changed = true;
+                const deletion = planCableDeletion(floor, new Set(), new Set([draggedHandle.cable.id]));
+                if (deletion.removedCables.size) {
+                    applyPlanDeletion(floor, new Set(), deletion);
+                    draggedHandle.changed = true;
+                }
             }
         } else if (clickedCableId) {
             const cId = clickedCableId;
             if (clickTimer && lastClickedDevice === cId) {
                 clearTimeout(clickTimer); clickTimer = null; lastClickedDevice = null;
-                floor.cables = floor.cables.filter(c => c.id !== cId); snapGuideX = null; snapGuideY = null; 
-                saveStateToHistory(); requestRedraw(); triggerAutoSave();
+                const deletion = planCableDeletion(floor, new Set(), new Set([cId]));
+                if (deletion.removedCables.size) {
+                    applyPlanDeletion(floor, new Set(), deletion);
+                    snapGuideX = null; snapGuideY = null;
+                    saveStateToHistory(); requestRedraw(); triggerAutoSave();
+                }
             } else {
                 if (clickTimer) clearTimeout(clickTimer); lastClickedDevice = cId;
                 clickTimer = setTimeout(() => { clickTimer = null; lastClickedDevice = null; }, 250);
@@ -1106,9 +1127,12 @@ async function deleteSelectedDevices() {
     const projectFloors = floors;
     const floor = projectFloors[currentFloorIndex];
     if (!floor || !isSystemReady || isOverviewMode || deviceDeletionPending) return;
-    const deletedIds = new Set(floor.devices.filter(d=>activeDeviceIds.has(d.id)&&isOwnPlanEntity(d)&&!floor.cables.some(c=>!isOwnPlanEntity(c)&&(c.fromId===d.id||c.toId===d.id))).map(d=>d.id));
+    const trunk = getTrunkDeletionSelection(floor);
+    const foreignEndpoints = new Set(floor.cables.filter(cable => !isOwnPlanEntity(cable)).flatMap(cable => [cable.fromId, cable.toId]));
+    const deletedIds = new Set(floor.devices.filter(device => activeDeviceIds.has(device.id) &&
+        device.type !== 'trunkJunction' && isOwnPlanEntity(device) && !foreignEndpoints.has(device.id)).map(device => device.id));
     const devices = floor.devices.filter(device => deletedIds.has(device.id));
-    if (!devices.length) return;
+    if (!devices.length && !trunk) return;
     const uid = window.getFirebaseUser?.()?.uid;
     deviceDeletionPending = true;
     try {
@@ -1126,9 +1150,10 @@ async function deleteSelectedDevices() {
         await window.withGoomBusy(() => {
             if (floors !== projectFloors || floors[currentFloorIndex] !== floor || !isSystemReady
                 || window.getFirebaseUser?.()?.uid !== uid) return;
+            const deletion = planCableDeletion(floor, deletedIds, trunk?.edges, trunk?.nodes);
+            if (!deletedIds.size && !deletion.removedCables.size && !deletion.removedJunctions.size) return;
             if (!shift) reserveDeletedAddresses(projectFloors, floor, deletedIds);
-            floor.devices = floor.devices.filter(device => !deletedIds.has(device.id));
-            floor.cables = floor.cables.filter(cable => !deletedIds.has(cable.fromId) && !deletedIds.has(cable.toId));
+            applyPlanDeletion(floor, deletedIds, deletion);
             activeDeviceIds.clear();
             saveStateToHistory();
             requestRedraw();
@@ -1147,6 +1172,7 @@ function resetPlacementTool() {
     window.tabletPanMode = false;
     document.querySelectorAll('#deviceSelector .device-btn').forEach(button => button.classList.remove('active'));
     activeDeviceIds.clear();
+    activeTrunkEdit = null;
     clearCanvasDrag();
     window.clearGoomTooltips?.();
 }

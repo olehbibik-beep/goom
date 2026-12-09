@@ -27,12 +27,15 @@
   const tutorialCopy = {
     cs: {
       tutorialTitle: 'První výkres krok za krokem',
-      tutorialImportTitle: 'Vložte podklad do projektu',
-      tutorialImportOpen: 'Otevřete nabídku editoru.',
-      tutorialImportChoose: 'Zvolte PDF / CAD.',
-      tutorialImportFile: 'Vyberte PDF, obrázek nebo výkres DWG či DXF.',
-      tutorialImportImage: 'Zvětšit snímek nabídky PDF / CAD',
-      tutorialImportLink: 'Více o podkladech',
+      tutorialDevicesTitle: "Pracujte na různých zařízeních",
+      tutorialDevicesScenes: "Zvolit ilustraci",
+      tutorialDevicesPhotoLabel: "Foto plánu",
+      tutorialDevicesTabletLabel: "Tablet",
+      tutorialDevicesDesktopLabel: "Počítač",
+      tutorialDevicesPhoto: "S tarifem Pro vyfoťte papírový plán přímo z editoru na tabletu.",
+      tutorialDevicesEdit: "Upravte výkres na tabletu nebo počítači.",
+      tutorialDevicesCloud: "Uložte projekt do GooM Cloud a otevřete ho na druhém zařízení pod stejným účtem.",
+      tutorialDevicesLink: "Více o práci na různých zařízeních",
       tutorialRoutesTitle: 'Propojte zařízení a přidejte legendu',
       tutorialRoutesDraw: 'Nástrojem Hlavní trasa nakreslete vedení.',
       tutorialRoutesConnect: 'Vyberte zařízení a klikněte na trasu v místě připojení.',
@@ -42,12 +45,15 @@
     },
     en: {
       tutorialTitle: 'Your first drawing, step by step',
-      tutorialImportTitle: 'Add a floor plan',
-      tutorialImportOpen: 'Open the editor menu.',
-      tutorialImportChoose: 'Choose PDF / CAD.',
-      tutorialImportFile: 'Select a PDF, image, DWG or DXF file.',
-      tutorialImportImage: 'Enlarge the PDF / CAD menu screenshot',
-      tutorialImportLink: 'More about importing plans',
+      tutorialDevicesTitle: "Work across devices",
+      tutorialDevicesScenes: "Choose an illustration",
+      tutorialDevicesPhotoLabel: "Photo of the plan",
+      tutorialDevicesTabletLabel: "Tablet",
+      tutorialDevicesDesktopLabel: "Computer",
+      tutorialDevicesPhoto: "With Pro, photograph a paper plan from the editor on your tablet.",
+      tutorialDevicesEdit: "Edit your drawing on a tablet or computer.",
+      tutorialDevicesCloud: "Save the project to GooM Cloud and open it on another device with the same account.",
+      tutorialDevicesLink: "More about working across devices",
       tutorialRoutesTitle: 'Connect devices and add a legend',
       tutorialRoutesDraw: 'Draw the cable run with the Main route tool.',
       tutorialRoutesConnect: 'Select a device and click the route where you want to connect it.',
@@ -57,12 +63,15 @@
     },
     de: {
       tutorialTitle: 'Ihre erste Zeichnung Schritt für Schritt',
-      tutorialImportTitle: 'Einen Grundriss hinzufügen',
-      tutorialImportOpen: 'Öffnen Sie das Menü des Editors.',
-      tutorialImportChoose: 'Wählen Sie PDF / CAD.',
-      tutorialImportFile: 'Wählen Sie eine PDF-, Bild-, DWG- oder DXF-Datei.',
-      tutorialImportImage: 'Screenshot des PDF-/CAD-Menüs vergrößern',
-      tutorialImportLink: 'Mehr zum Planimport',
+      tutorialDevicesTitle: "Arbeiten Sie auf verschiedenen Geräten",
+      tutorialDevicesScenes: "Illustration auswählen",
+      tutorialDevicesPhotoLabel: "Foto des Plans",
+      tutorialDevicesTabletLabel: "Tablet",
+      tutorialDevicesDesktopLabel: "Computer",
+      tutorialDevicesPhoto: "Mit Pro fotografieren Sie einen Papierplan direkt im Editor auf dem Tablet.",
+      tutorialDevicesEdit: "Bearbeiten Sie die Zeichnung auf dem Tablet oder Computer.",
+      tutorialDevicesCloud: "Speichern Sie das Projekt in der GooM Cloud und öffnen Sie es auf einem anderen Gerät mit demselben Konto.",
+      tutorialDevicesLink: "Mehr zum Arbeiten auf verschiedenen Geräten",
       tutorialRoutesTitle: 'Geräte verbinden und eine Legende hinzufügen',
       tutorialRoutesDraw: 'Zeichnen Sie die Leitung mit dem Werkzeug für die Haupttrasse.',
       tutorialRoutesConnect: 'Wählen Sie ein Gerät und klicken Sie auf die gewünschte Anschlussstelle.',
@@ -72,12 +81,15 @@
     },
     ru: {
       tutorialTitle: 'Первый чертёж шаг за шагом',
-      tutorialImportTitle: 'Добавьте подложку проекта',
-      tutorialImportOpen: 'Откройте меню редактора.',
-      tutorialImportChoose: 'Выберите PDF / CAD.',
-      tutorialImportFile: 'Выберите PDF, изображение или чертёж DWG либо DXF.',
-      tutorialImportImage: 'Увеличить снимок меню PDF / CAD',
-      tutorialImportLink: 'Подробнее об импорте подложки',
+      tutorialDevicesTitle: "Работайте с разных устройств",
+      tutorialDevicesScenes: "Выбрать иллюстрацию",
+      tutorialDevicesPhotoLabel: "Фото плана",
+      tutorialDevicesTabletLabel: "Планшет",
+      tutorialDevicesDesktopLabel: "Компьютер",
+      tutorialDevicesPhoto: "С тарифом Pro сфотографируйте бумажный план прямо в редакторе на планшете.",
+      tutorialDevicesEdit: "Редактируйте чертёж на планшете или компьютере.",
+      tutorialDevicesCloud: "Сохраните проект в GooM Cloud и откройте его на другом устройстве под тем же аккаунтом.",
+      tutorialDevicesLink: "Подробнее о работе с разных устройств",
       tutorialRoutesTitle: 'Соедините устройства и добавьте легенду',
       tutorialRoutesDraw: 'Нарисуйте линию инструментом «Главная трасса».',
       tutorialRoutesConnect: 'Выберите устройство и нажмите на трассу в месте подключения.',
@@ -87,12 +99,15 @@
     },
     pl: {
       tutorialTitle: 'Pierwszy rysunek krok po kroku',
-      tutorialImportTitle: 'Dodaj podkład do projektu',
-      tutorialImportOpen: 'Otwórz menu edytora.',
-      tutorialImportChoose: 'Wybierz PDF / CAD.',
-      tutorialImportFile: 'Wybierz plik PDF, obraz albo rysunek DWG lub DXF.',
-      tutorialImportImage: 'Powiększ zrzut menu PDF / CAD',
-      tutorialImportLink: 'Więcej o podkładach',
+      tutorialDevicesTitle: "Pracuj na różnych urządzeniach",
+      tutorialDevicesScenes: "Wybierz ilustrację",
+      tutorialDevicesPhotoLabel: "Zdjęcie planu",
+      tutorialDevicesTabletLabel: "Tablet",
+      tutorialDevicesDesktopLabel: "Komputer",
+      tutorialDevicesPhoto: "Z planem Pro zrób zdjęcie papierowego planu bezpośrednio w edytorze na tablecie.",
+      tutorialDevicesEdit: "Edytuj rysunek na tablecie lub komputerze.",
+      tutorialDevicesCloud: "Zapisz projekt w GooM Cloud i otwórz go na innym urządzeniu na tym samym koncie.",
+      tutorialDevicesLink: "Więcej o pracy na różnych urządzeniach",
       tutorialRoutesTitle: 'Połącz urządzenia i dodaj legendę',
       tutorialRoutesDraw: 'Narysuj przebieg przewodów narzędziem Trasa główna.',
       tutorialRoutesConnect: 'Wybierz urządzenie i kliknij trasę w miejscu podłączenia.',
@@ -285,6 +300,20 @@
         showSlide((pending?.index ?? active) + direction,true);
       }
     });
+  }
+  const tutorialDeviceImage = document.getElementById('tutorialDeviceImage');
+  if (tutorialDeviceImage) {
+    const buttons = document.querySelectorAll('[data-tutorial-device]');
+    const images = tutorialDeviceImage.querySelectorAll('[data-device-scene]');
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+        for (const image of images) image.hidden = image.dataset.deviceScene !== button.dataset.tutorialDevice;
+      });
+    }
+    for (const event of ['contextmenu', 'dragstart', 'copy']) {
+      tutorialDeviceImage.addEventListener(event, event => event.preventDefault());
+    }
   }
   document.getElementById('language').addEventListener('change',event=>{language=text[event.target.value]?event.target.value:'cs';try{localStorage.setItem('goom.site.language',language);}catch{}render();});
   document.querySelectorAll('[data-preview]').forEach(button=>button.addEventListener('click',()=>{preview=button.dataset.preview;renderPreview();}));

@@ -59,9 +59,9 @@
             const scripts = ['modal-ui', 'compact-scroll', 'busy-ui', 'eps-catalog', 'config', 'editor-polish', 'eps-runtime', 'map-vector-tiles', 'map-buildings', 'shared-symbols', 'shared-project', 'infrastructure-tools', 'state', 'project-legend', 'engine', 'storage', 'dialogs', 'cable-crossings', 'render', 'map-contours', 'plan-renderer', 'plan-geometry', 'render-performance', 'mobile-viewer', 'editor-interactions', 'editor-session', 'building-overview', 'svg-context', 'dxf-context', 'plan-export', 'app', 'drawing-files', 'satellite-map', 'photo-plan', 'experience-i18n', 'guide-steps', 'onboarding', 'help-guide', 'project-readiness', 'idle-break', 'firebase-auth', 'project-activity', 'editor-usage', 'account-experience', 'account-profile', 'pro-billing', 'firebase-sync', 'cloud-capacity', 'cad-symbols', 'icon-editor', 'toolbar-menus', 'detector-catalog', 'select-controls', 'tablet-tools', 'feedback', 'welcome-intro'];
             if (window.goomProduct === 'CCTV') scripts.splice(scripts.indexOf('state'), 0, 'cctv');
             const updatedAuthScripts = new Set(['app', 'modal-ui', 'mobile-viewer', 'firebase-auth', 'account-profile']);
-            const revisedPlanScripts = new Set(['shared-project', 'infrastructure-tools', 'project-legend', 'render']);
+            const revisedPlanScripts = new Set(['shared-project', 'infrastructure-tools', 'project-legend', 'render', 'app', 'tablet-tools']);
             const loadEditorScripts = names => Promise.all(names.map(name => loadScript(
-                `${name}.js?v=${revisedPlanScripts.has(name) ? "20261208-trunk-legend" : (name === "account-profile" || name === "firebase-auth") ? "20261208-single-provider" : updatedAuthScripts.has(name) ? "20261207-account" : version}`, true)));
+                `${name}.js?v=${revisedPlanScripts.has(name) ? "20261209-trunk-delete" : (name === "account-profile" || name === "firebase-auth") ? "20261208-single-provider" : updatedAuthScripts.has(name) ? "20261207-account" : version}`, true)));
             const iconEditor = scripts.indexOf('icon-editor');
             // Ordered classic scripts fetch in parallel without changing dependency order.
             await loadEditorScripts(scripts.slice(0, iconEditor));

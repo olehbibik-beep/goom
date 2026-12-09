@@ -24,12 +24,12 @@
   <link rel="stylesheet" href="launch.css?v=20261204-cadgoom-import-2">
   <link rel="stylesheet" href="community.css?v=20261128-community-23">
   <link rel="stylesheet" href="features.css?v=20261201-showcase-35">
-  <link rel="stylesheet" href="tutorials.css?v=20261208">
+  <link rel="stylesheet" href="tutorials.css?v=20261209-devices">
   <link rel="stylesheet" href="/site-navigation.css?v=20261207">
   <link rel="stylesheet" href="/account-provider-ui.css?v=20261208-auth-tiles">
   <script defer src="/site-navigation.js?v=20261207"></script>
   <script src="site-stats.js?v=20261128-community-23" defer></script>
-  <script src="main.js?v=20261208-tutorials" defer></script>
+  <script src="main.js?v=20261209-devices" defer></script>
   <script src="hero-trails.js?v=20261121-silent-1" defer></script>
 <script src="silent-video.js?v=20261121-silent-1"></script>
 <link rel="stylesheet" href="reviews.css?v=20261202-site-account-reviews">
@@ -120,18 +120,24 @@
       <h2 id="tutorialTitle" data-i18n="tutorialTitle">První výkres krok za krokem</h2>
       <div class="tutorial-grid">
         <article class="tutorial-card">
-          <a class="tutorial-preview" href="/features/tutorials/import-1440.webp" target="_blank" rel="noopener" aria-label="Zvětšit snímek nabídky PDF / CAD" data-i18n-label="tutorialImportImage">
-            <img src="/features/tutorials/import-720.webp" srcset="/features/tutorials/import-720.webp 720w, /features/tutorials/import-1440.webp 1440w" sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1050px) calc((100vw - 80px) / 2), (max-width: 1376px) calc((100vw - 120px) / 2), 628px" width="1440" height="810" loading="lazy" decoding="async" alt="">
-            <span aria-hidden="true">↗</span>
-          </a>
+          <div class="tutorial-preview tutorial-device-media" id="tutorialDeviceImage">
+            <img src="/features/tutorials/device-photo-720.webp" srcset="/features/tutorials/device-photo-720.webp 720w, /features/tutorials/device-photo-1440.webp 1440w" sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1050px) calc((100vw - 80px) / 2), (max-width: 1376px) calc((100vw - 120px) / 2), 628px" width="1440" height="810" loading="lazy" decoding="async" alt="" draggable="false" data-device-scene="photo">
+            <img src="/features/tutorials/device-tablet-720.webp" srcset="/features/tutorials/device-tablet-720.webp 720w, /features/tutorials/device-tablet-1440.webp 1440w" sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1050px) calc((100vw - 80px) / 2), (max-width: 1376px) calc((100vw - 120px) / 2), 628px" width="1440" height="810" loading="lazy" decoding="async" alt="" draggable="false" data-device-scene="tablet" hidden>
+            <img src="/features/tutorials/device-desktop-720.webp" srcset="/features/tutorials/device-desktop-720.webp 720w, /features/tutorials/device-desktop-1440.webp 1440w" sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1050px) calc((100vw - 80px) / 2), (max-width: 1376px) calc((100vw - 120px) / 2), 628px" width="1440" height="810" loading="lazy" decoding="async" alt="" draggable="false" data-device-scene="desktop" hidden>
+          </div>
           <div class="tutorial-content">
-            <h3 data-i18n="tutorialImportTitle">Vložte podklad do projektu</h3>
+            <h3 data-i18n="tutorialDevicesTitle">Pracujte na různých zařízeních</h3>
+            <div class="tutorial-device-switch" role="group" aria-label="Zvolit ilustraci" data-i18n-label="tutorialDevicesScenes">
+              <button type="button" aria-controls="tutorialDeviceImage" aria-pressed="true" data-tutorial-device="photo" data-i18n="tutorialDevicesPhotoLabel">Foto plánu</button>
+              <button type="button" aria-controls="tutorialDeviceImage" aria-pressed="false" data-tutorial-device="tablet" data-i18n="tutorialDevicesTabletLabel">Tablet</button>
+              <button type="button" aria-controls="tutorialDeviceImage" aria-pressed="false" data-tutorial-device="desktop" data-i18n="tutorialDevicesDesktopLabel">Počítač</button>
+            </div>
             <ol>
-              <li data-i18n="tutorialImportOpen">Otevřete nabídku editoru.</li>
-              <li data-i18n="tutorialImportChoose">Zvolte PDF / CAD.</li>
-              <li data-i18n="tutorialImportFile">Vyberte PDF, obrázek nebo výkres DWG či DXF.</li>
+              <li data-i18n="tutorialDevicesPhoto">S tarifem Pro vyfoťte papírový plán přímo z editoru na tabletu.</li>
+              <li data-i18n="tutorialDevicesEdit">Upravte výkres na tabletu nebo počítači.</li>
+              <li data-i18n="tutorialDevicesCloud">Uložte projekt do GooM Cloud a otevřete ho na druhém zařízení pod stejným účtem.</li>
             </ol>
-            <a class="tutorial-details" href="/guide/#pdf" data-guide-link="pdf" data-i18n="tutorialImportLink">Více o podkladech</a>
+            <a class="tutorial-details" href="/guide/#device" data-guide-link="device" data-i18n="tutorialDevicesLink">Více o práci na různých zařízeních</a>
           </div>
         </article>
         <article class="tutorial-card">
