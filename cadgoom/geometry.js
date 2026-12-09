@@ -114,6 +114,36 @@ export function fixtureFrame(shape) {
     return {w:item.width*shape.size,h:item.height*shape.size,cos:Math.cos(angle),sin:Math.sin(angle)};
 }
 
+function fixtureOverlaps(first,second) {
+    const a=fixtureFrame(first), b=fixtureFrame(second);
+    const au={x:a.cos,y:a.sin}, av={x:-a.sin,y:a.cos};
+    const bu={x:b.cos,y:b.sin}, bv={x:-b.sin,y:b.cos};
+    const delta=vector(first.a,second.a);
+    return [au,av,bu,bv].every(axis=>{
+        const extent=(a.w*Math.abs(dot(au,axis))+a.h*Math.abs(dot(av,axis))
+            +b.w*Math.abs(dot(bu,axis))+b.h*Math.abs(dot(bv,axis)))/2;
+        return Math.abs(dot(delta,axis))<extent-.01;
+    });
+}
+
+export function placementConflicts(shapes,item) {
+    if (item.kind==='fixture') {
+        return shapes.some(other=>other.kind==='fixture'&&fixtureOverlaps(item,other));
+    }
+    if (isOpeningSpan(item)) {
+        const tolerance=.01/distance(item.a,item.b);
+        return shapes.some(other=>{
+            if (!isOpeningSpan(other)) return false;
+            const hits=segmentCrossings(item,other);
+            return hits.some(([start])=>Math.abs(start-hits[0][0])>tolerance);
+        });
+    }
+    if (!['line','wall','room','barrier'].includes(item.kind)) return false;
+    return shapes.some(other=>other.kind===item.kind&&(
+        distance(other.a,item.a)<.01&&distance(other.b,item.b)<.01 ||
+        distance(other.a,item.b)<.01&&distance(other.b,item.a)<.01));
+}
+
 export function canPlaceOpening(shapes, opening) {
     const wall = shapes.find(shape => shape.id === opening.host);
     const edge = wall && wallEdges(wall)[opening.edge];

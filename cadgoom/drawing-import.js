@@ -1,9 +1,9 @@
-import {editableShapes, sourceBounds} from './import-geometry.js?v=14';
+import {addPath, editableShapes, sourceBounds} from './import-geometry.js?v=14';
 import {runImportWorker} from './import-worker-client.js?v=12';
 import {readCad} from './cad-import.js?v=14';
 import {makeCadReference} from './cad-reference.js?v=15';
 import {recognizeCadOpenings} from './cad-openings.js?v=14';
-import {readPdf} from './pdf-import.js?v=14';
+import {readPdf} from './pdf-import.js?v=17';
 import {readSvg} from './svg-import.js?v=12';
 import {MAX_COORDINATE} from './geometry.js?v=14';
 
@@ -45,6 +45,12 @@ function previewData(source) {
     return canvas.toDataURL('image/jpeg',.92);
 }
 
+function openingShapes(openings,origin,scale,weight) {
+    const local=at=>({x:(at.x-origin.x)*scale,y:(at.y-origin.y)*scale});
+    return openings.map(({a,b,thickness,...opening})=>({...opening,id:crypto.randomUUID(),a:local(a),b:local(b),
+        weight,...(thickness?{thickness:thickness*scale}:{})}));
+}
+
 function importCadDrawing(file,{drawing,scale},limit) {
     const origin=sourceBounds(drawing);
     const width=(origin.right-origin.x)*scale, height=(origin.bottom-origin.y)*scale;
@@ -57,9 +63,7 @@ function importCadDrawing(file,{drawing,scale},limit) {
     const weight=Math.max(.08,Math.min(5,Math.max(width,height)/5500));
     const shapes=editableShapes(candidates,{scale,origin,limit:limit-openings.length,ranked:dense,used,
         defaultWeight:boundsOK?weight:null});
-    const local=at=>({x:(at.x-origin.x)*scale,y:(at.y-origin.y)*scale});
-    for (const {a,b,thickness,...opening} of openings) shapes.push({...opening,id:crypto.randomUUID(),
-        a:local(a),b:local(b),weight:weight*1.25,...(thickness?{thickness:thickness*scale}:{})});
+    shapes.push(...openingShapes(openings,origin,scale,weight*1.25));
     const warnings=[...drawing.warnings];
     if (!boundsOK) return {shapes,warnings};
     const reference=makeCadReference(drawing,origin,scale,used,removed);
@@ -73,36 +77,47 @@ export async function importDrawing(file,limit,choosePage) {
     if (!drawingTypes.split(',').includes(extension)) throw Error('Vyberte PDF, DWG, DXF, SVG nebo obrázek.');
     const megabytes=extension==='.dwg'||extension==='.dxf'?64:24;
     if (file.size>megabytes*1024*1024) throw Error(`Soubor je příliš velký (max. ${megabytes} MB).`);
-    let result, canvas, width, page, traced=false, hasPlanImage=false;
+    let result, canvas, scanCanvas, width, page, traced=false;
     if (extension==='.svg') result=readSvg(await file.text());
     else if (extension==='.dwg'||extension==='.dxf') return importCadDrawing(file,await readCad(file,extension==='.dwg'),limit);
     else if (extension==='.pdf') {
         const pdf=await readPdf(file,choosePage);
         if (!pdf) return null;
-        ({canvas,width,page,hasPlanImage}=pdf);
+        ({canvas,scanCanvas,width,page}=pdf);
         width=Math.max(1,width);
         result={drawing:pdf.drawing,scale:25.4/72*width/pdf.width,origin:pdf.origin};
     } else {
-        canvas=await photoCanvas(file);
+        scanCanvas=canvas=await photoCanvas(file);
         width=10000;
     }
-    if (canvas && (!result?.drawing.paths.length || (hasPlanImage&&result.drawing.paths.length<40))) {
+    if (scanCanvas) {
         try {
-            const trace=await traceCanvas(canvas);
+            const trace=await traceCanvas(scanCanvas);
             const scale=width/trace.width;
-            if (result) for (const note of result.drawing.notes) {
-                const factor=result.scale/scale;
-                trace.drawing.notes.push({...note,at:{x:note.at.x*factor,y:note.at.y*factor},height:note.height*factor});
+            if (result) {
+                const factor=scale/result.scale;
+                for (const path of trace.drawing.paths) {
+                    addPath(result.drawing,path.points.map(p=>({x:p.x*factor,y:p.y*factor})),path.closed);
+                }
+                for (const warning of trace.drawing.warnings) result.drawing.warnings.add(warning);
+            } else {
+                result={drawing:trace.drawing,scale,origin:{x:0,y:0}};
             }
-            result={drawing:trace.drawing,scale,origin:{x:0,y:0}};
-            traced=true;
+            traced=trace.drawing.paths.length>0;
         } catch {
             if (result) result.drawing.warnings.add('rozpoznání rastru nedokončeno');
             else result={drawing:{paths:[],notes:[],warnings:new Set(['rozpoznání rastru nedokončeno'])},scale:1};
         }
     }
-    const shapes=editableShapes(result.drawing,{scale:result.scale,origin:result.origin,limit});
+    const {drawing,scale,origin}=result;
+    const {openings,removed}=canvas&&drawing.paths.length
+        ? recognizeCadOpenings(drawing,{scale,width,height:width*canvas.height/canvas.width,limit:Math.min(500,limit)})
+        : {openings:[],removed:new Set()};
+    const candidates={...drawing,paths:drawing.paths.filter(path=>!removed.has(path))};
+    const shapes=editableShapes(candidates,{scale,origin,limit:limit-openings.length,ranked:drawing.paths.length>4500});
+    shapes.push(...openingShapes(openings,origin,scale,Math.min(5,width/5500)));
+    const mode=shapes.length?'edit':'original';
     const background=canvas?{data:previewData(canvas),ratio:canvas.width/canvas.height,
-        name:file.name,a:{x:0,y:0},width,opacity:.65,mode:'original',hidden:false}:null;
-    return {shapes,background,page,traced,warnings:[...result.drawing.warnings]};
+        name:file.name,a:{x:0,y:0},width,opacity:.65,mode,hidden:mode==='edit'}:null;
+    return {shapes,background,page,traced,openings:openings.length,warnings:[...drawing.warnings]};
 }

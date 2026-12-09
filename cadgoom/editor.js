@@ -1,5 +1,5 @@
 import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging,
-    MAX_COORDINATE, nearestWall, noteFrame, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=15';
+    MAX_COORDINATE, nearestWall, noteFrame, placementConflicts, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=17';
 import {freeOpening, openingEdge, swingHit} from './construction.js?v=14';
 import {drawDaylight} from './daylight.js?v=12';
 import {dimensionPoints, drawPlan, drawingBounds, pathInView} from './render.js?v=16';
@@ -8,8 +8,8 @@ import {findSnap} from './snap.js?v=14';
 import {renderPrintSheet} from './print.js?v=14';
 import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=12';
 import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=12';
-import {drawingTypes, importDrawing} from './drawing-import.js?v=15';
-import {OriginalPlan} from './original-plan.js?v=16';
+import {drawingTypes, importDrawing} from './drawing-import.js?v=17';
+import {OriginalPlan} from './original-plan.js?v=17';
 import {loadOriginal, originalDataUrl, originalFromDataUrl, SOURCE_FILE_LIMIT, storeOriginal} from './source-storage.js?v=14';
 import {withCadScale} from './drawing-scale.js?v=15';
 
@@ -604,9 +604,21 @@ function hitShape(raw) {
     const threshold = 10 / camera.scale;
     const shapes=displayedShapes();
     const area={left:raw.x,right:raw.x,top:raw.y,bottom:raw.y};
+    let nearestPath=null, nearestDistance=threshold;
     for (let i=shapes.length-1;i>=0;i--) {
         const shape=shapes[i];
         if (!pathInView(shape,area,threshold)) continue;
+        if (shape.sourceId && (shape.kind==='line'||shape.kind==='polyline')) {
+            const edges=shape.kind==='line'?[shape]:polylineEdges(shape);
+            for (const edge of edges) {
+                const gap=projectOntoEdge(raw,edge).distance;
+                if (gap<nearestDistance) {
+                    nearestDistance=gap;
+                    nearestPath=shape;
+                }
+            }
+            continue;
+        }
         if (isOpening(shape)) {
             const wall = plan.shapes.find(item => item.id === shape.host);
             const edge = wallEdges(wall)[shape.edge];
@@ -638,10 +650,14 @@ function hitShape(raw) {
             && Math.abs((shape.a.y + shape.b.y) / 2 - raw.y) < 145) return shape;
     }
     const wall = nearestWall(plan.shapes, raw, threshold);
-    return wall && plan.shapes.find(item => item.id === wall.host);
+    return wall ? plan.shapes.find(item => item.id === wall.host) : nearestPath;
 }
 
 function addShape(shape) {
+    if (placementConflicts(plan.shapes,shape)) {
+        notify('Toto místo už je obsazené. Zvolte jiné umístění.');
+        return null;
+    }
     const item = {...shape, id:crypto.randomUUID()};
     selectedIds = new Set([item.id]);
     if (commit({...plan, shapes:[...plan.shapes,item]})) return item;
@@ -1009,6 +1025,31 @@ function removeSelected() {
     commit({...plan,shapes:plan.shapes.filter(shape=>!selectedIds.has(shape.id)&&!selectedIds.has(shape.host))});
 }
 
+function splitPolyline({id,sourceId,weight,ink,...path}) {
+    const segments=polylineEdges(path).map(({a,b})=>distance(a,b)>=1
+        ? {id:crypto.randomUUID(),kind:'line',a,b,sourceId,weight,ink} : null);
+    const lines=segments.filter(Boolean);
+    if (lines.length<2) return;
+    if (plan.shapes.length+lines.length-1>5000) {
+        notify('Rozdělením by byl překročen limit prvků ve výkresu.');
+        return;
+    }
+    const shapes=plan.shapes.flatMap(item=>{
+        if (item.id===id) return lines;
+        if (item.kind!=='dimension'||!item.links) return [item];
+        const links={...item.links};
+        for (const end of ['a','b']) {
+            const link=links[end];
+            if (link?.host!==id) continue;
+            const segment=segments[link.vertex];
+            if (segment) links[end]={host:segment.id,t:link.t};
+            else delete links[end];
+        }
+        return [{...item,links}];
+    });
+    if (commit({...plan,shapes})) setSelection([],false);
+}
+
 function copySelected() {
     clipboard = plan.shapes.filter(shape=>selectedIds.has(shape.id)||selectedIds.has(shape.host));
     pasteCount = 0;
@@ -1036,10 +1077,26 @@ function pasteOpening(shapes,opening) {
 }
 
 function pasteSelection() {
+    if (plan.shapes.length+clipboard.length>5000) {
+        notify('Vložením by byl překročen limit prvků ve výkresu.');
+        return;
+    }
     const ids = new Map(clipboard.map(shape=>[shape.id,crypto.randomUUID()]));
-    const delta = 24*(pasteCount+1)/camera.scale;
-    const inserted = clipboard.filter(shape=>!isOpening(shape))
-        .map(shape=>({...remapDimensionLinks(translateShape(shape,delta,delta),ids),id:ids.get(shape.id)}));
+    const loose = clipboard.filter(shape=>!isOpening(shape));
+    const offsetStep=24/camera.scale;
+    let slot=pasteCount+1;
+    let inserted;
+    for (let attempt=0;attempt<64;attempt++,slot++) {
+        const delta=offsetStep*slot;
+        inserted=loose.map(({sourceId,...shape})=>
+            ({...remapDimensionLinks(translateShape(shape,delta,delta),ids),id:ids.get(shape.id)}));
+        if (inserted.every(shape=>!placementConflicts(plan.shapes,shape))) break;
+        inserted=null;
+    }
+    if (!inserted) {
+        notify('V blízkosti není místo pro vložení. Přesuňte nebo zmenšete vybrané prvky.');
+        return;
+    }
     const shapes = [...plan.shapes,...inserted];
     for (const shape of clipboard.filter(isOpening)) {
         const id = ids.get(shape.id);
@@ -1052,7 +1109,7 @@ function pasteSelection() {
         shapes.push(opening);
     }
     if (!commit({...plan,shapes})) return;
-    pasteCount++;
+    pasteCount=slot;
     setTool('select');
     setSelection(ids.values(),false);
     notify(`Vložené prvky: ${ids.size}`);
@@ -1183,6 +1240,7 @@ function renderProperties() {
         if (editing.thickness) properties.append(field('Tloušťka (mm)', editing.thickness, {min:isOpeningSpan(editing)?.01:30,max:1200}, value => patch('thickness',value)));
         if (editing.kind === 'dimension') properties.append(field('Odsazení (mm)', editing.extension, {}, value => patch('extension',value)));
     }
+    if (editing.kind==='polyline') properties.append(action('Rozdělit na úsečky',()=>splitPolyline(editing)));
     properties.append(action('Odstranit prvek', removeSelected, 'remove'));
 }
 
@@ -1329,7 +1387,13 @@ async function importBackground(file) {
     setBackgroundLoading(true);
     notify('Importuji výkres…');
     try {
-        const result=await importDrawing(file,5000-plan.shapes.length,choosePdfPage);
+        const replacedSource=/\.svg$/i.test(file.name)?null:plan.background?.source?.id;
+        const retainedShapes=()=>{
+            if (!replacedSource) return plan.shapes;
+            const removedIds=new Set(plan.shapes.filter(shape=>shape.sourceId===replacedSource).map(shape=>shape.id));
+            return plan.shapes.filter(shape=>!removedIds.has(shape.id)&&!removedIds.has(shape.host));
+        };
+        const result=await importDrawing(file,5000-retainedShapes().length,choosePdfPage);
         if (token!==backgroundIO || !result) { if (token===backgroundIO) notify(''); return; }
         const {shapes,background,page,warnings,traced,reference,openings,sheetScaleUncertain}=result;
         if (!shapes.length && !background) throw Error('Soubor neobsahuje podporovanou 2D geometrii.');
@@ -1342,8 +1406,9 @@ async function importBackground(file) {
             background.source=reference?{id,type:'cad'}:page?{id,type:'pdf',page}:{id,type:'image'};
             for (const shape of shapes) shape.sourceId=id;
         }
-        const first=!plan.shapes.length;
-        if (commit({...plan,shapes:[...plan.shapes,...shapes],background:background||plan.background})) {
+        const kept=background?retainedShapes():plan.shapes;
+        const first=!kept.length;
+        if (commit({...plan,shapes:[...shapes,...kept],background:background||plan.background})) {
             if (first) {
                 const bounds=drawingBounds(shapes,background);
                 if (Math.max(bounds.right-bounds.left,bounds.bottom-bounds.top)<1800) byId('grid-step').value='5';
