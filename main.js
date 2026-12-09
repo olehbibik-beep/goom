@@ -31,6 +31,10 @@
       deviceWorkflowPhoto: "Vyfoťte plán",
       deviceWorkflowTablet: "Upravte na tabletu",
       deviceWorkflowDesktop: "Pokračujte na počítači",
+      toolsWorkflowTitle: "Nástroje pro váš projekt",
+      toolsWorkflowMap: "Mapy a podklady",
+      toolsWorkflowCloud: "Cloud a vyhledávání",
+      toolsWorkflowSettings: "Nastavení výkresu",
       tutorialImportTitle: 'Vložte podklad do projektu',
       tutorialImportOpen: 'Otevřete nabídku editoru.',
       tutorialImportChoose: 'Zvolte PDF / CAD.',
@@ -50,6 +54,10 @@
       deviceWorkflowPhoto: "Photograph your plan",
       deviceWorkflowTablet: "Edit on a tablet",
       deviceWorkflowDesktop: "Continue on a computer",
+      toolsWorkflowTitle: "Tools for your project",
+      toolsWorkflowMap: "Maps and drawing backgrounds",
+      toolsWorkflowCloud: "Cloud and search",
+      toolsWorkflowSettings: "Drawing settings",
       tutorialImportTitle: 'Add a floor plan',
       tutorialImportOpen: 'Open the editor menu.',
       tutorialImportChoose: 'Choose PDF / CAD.',
@@ -69,6 +77,10 @@
       deviceWorkflowPhoto: "Plan fotografieren",
       deviceWorkflowTablet: "Am Tablet bearbeiten",
       deviceWorkflowDesktop: "Am Computer weiterarbeiten",
+      toolsWorkflowTitle: "Werkzeuge für Ihr Projekt",
+      toolsWorkflowMap: "Karten und Planunterlagen",
+      toolsWorkflowCloud: "Cloud und Suche",
+      toolsWorkflowSettings: "Zeichnungseinstellungen",
       tutorialImportTitle: 'Einen Grundriss hinzufügen',
       tutorialImportOpen: 'Öffnen Sie das Menü des Editors.',
       tutorialImportChoose: 'Wählen Sie PDF / CAD.',
@@ -88,6 +100,10 @@
       deviceWorkflowPhoto: "Сфотографируйте план",
       deviceWorkflowTablet: "Правьте на планшете",
       deviceWorkflowDesktop: "Продолжайте на компьютере",
+      toolsWorkflowTitle: "Инструменты проекта",
+      toolsWorkflowMap: "Карты и подложки",
+      toolsWorkflowCloud: "Облако и поиск",
+      toolsWorkflowSettings: "Настройки чертежа",
       tutorialImportTitle: 'Добавьте подложку проекта',
       tutorialImportOpen: 'Откройте меню редактора.',
       tutorialImportChoose: 'Выберите PDF / CAD.',
@@ -107,6 +123,10 @@
       deviceWorkflowPhoto: "Zrób zdjęcie planu",
       deviceWorkflowTablet: "Edytuj na tablecie",
       deviceWorkflowDesktop: "Kontynuuj na komputerze",
+      toolsWorkflowTitle: "Narzędzia do Twojego projektu",
+      toolsWorkflowMap: "Mapy i podkłady",
+      toolsWorkflowCloud: "Chmura i wyszukiwanie",
+      toolsWorkflowSettings: "Ustawienia rysunku",
       tutorialImportTitle: 'Dodaj podkład do projektu',
       tutorialImportOpen: 'Otwórz menu edytora.',
       tutorialImportChoose: 'Wybierz PDF / CAD.',
@@ -133,15 +153,15 @@
   };
   for (const [lang, [navGuide, vectorText, importExport]] of Object.entries(formats)) Object.assign(text[lang], { navGuide, vectorText, importExport });
   const showcaseCopy = {
-    cs:['Ukázky funkcí GooM','Zobrazit','Z fotky rovnou do půdorysu','V Pro vyfoťte papírový plán na tabletu. PZTS narovná perspektivu a připraví podklad pro výkres.','Automatické číslování hlásičů','Rozmisťujte hlásiče na výkresu. EPS jim přiřadí čísla podle zvolené smyčky.','Zorné pole kamery na mapě','Umístěte kamery na leteckou či schematickou mapu a zkontrolujte, kam až vidí.'],
-    en:['GooM feature showcases','Show','From a photo to a floor plan','Use Pro to photograph a paper plan on your tablet. PZTS corrects the perspective and prepares a drawing background.','Automatic detector numbering','Place detectors on the drawing. EPS assigns numbers within the selected loop.','Camera coverage on the map','Place cameras on an aerial or schematic map and check how much of the area they cover.'],
-    de:['GooM-Funktionen im Überblick','Anzeigen','Vom Foto zum Grundriss','Fotografieren Sie mit Pro einen Papierplan auf dem Tablet. PZTS korrigiert die Perspektive und erstellt eine Zeichnungsunterlage.','Automatische Nummerierung der Melder','Platzieren Sie Melder im Plan. EPS vergibt Nummern innerhalb der gewählten Melderschleife.','Kamerasichtfeld auf der Karte','Platzieren Sie Kameras auf einem Luftbild oder einer schematischen Karte und prüfen Sie ihre Sichtfelder.'],
-    ru:['Возможности GooM','Показать','Из фото в подложку плана','В Pro сфотографируйте бумажный план на планшете. PZTS выровняет перспективу и подготовит подложку для чертежа.','Автоматическая нумерация извещателей','Расставляйте извещатели на плане. EPS присвоит им номера в выбранном шлейфе.','Обзор камер на карте','Размещайте камеры на спутниковой или схематичной карте и проверяйте зоны обзора.'],
-    pl:['Możliwości GooM','Pokaż','Ze zdjęcia do podkładu rzutu','W wersji Pro zrób tabletem zdjęcie papierowego planu. PZTS skoryguje perspektywę i przygotuje podkład rysunku.','Automatyczna numeracja czujek','Rozmieść czujki na rysunku. EPS nada im numery w wybranej pętli.','Pole widzenia kamer na mapie','Rozmieść kamery na mapie lotniczej lub schematycznej i sprawdź ich zasięg.']
+    cs:['Ukázky funkcí GooM','Zobrazit','Automatické číslování hlásičů','Rozmisťujte hlásiče na výkresu. EPS jim přiřadí čísla podle zvolené smyčky.','Zorné pole kamery na mapě','Umístěte kamery na leteckou či schematickou mapu a zkontrolujte, kam až vidí.'],
+    en:['GooM feature showcases','Show','Automatic detector numbering','Place detectors on the drawing. EPS assigns numbers within the selected loop.','Camera coverage on the map','Place cameras on an aerial or schematic map and check how much of the area they cover.'],
+    de:['GooM-Funktionen im Überblick','Anzeigen','Automatische Nummerierung der Melder','Platzieren Sie Melder im Plan. EPS vergibt Nummern innerhalb der gewählten Melderschleife.','Kamerasichtfeld auf der Karte','Platzieren Sie Kameras auf einem Luftbild oder einer schematischen Karte und prüfen Sie ihre Sichtfelder.'],
+    ru:['Возможности GooM','Показать','Автоматическая нумерация извещателей','Расставляйте извещатели на плане. EPS присвоит им номера в выбранном шлейфе.','Обзор камер на карте','Размещайте камеры на спутниковой или схематичной карте и проверяйте зоны обзора.'],
+    pl:['Możliwości GooM','Pokaż','Automatyczna numeracja czujek','Rozmieść czujki na rysunku. EPS nada im numery w wybranej pętli.','Pole widzenia kamer na mapie','Rozmieść kamery na mapie lotniczej lub schematycznej i sprawdź ich zasięg.']
   };
-  for (const [locale, [showcaseLabel,show,showcasePhotoTitle,showcasePhotoText,showcaseNumberingTitle,showcaseNumberingText,showcaseCameraTitle,showcaseCameraText]] of Object.entries(showcaseCopy)) {
-    Object.assign(text[locale],{showcaseLabel,showcasePhotoTitle,showcasePhotoText,showcaseNumberingTitle,showcaseNumberingText,showcaseCameraTitle,showcaseCameraText,
-      showcasePzts:`${show} PZTS`,showcaseEps:`${show} EPS`,showcaseCctv:`${show} CCTV`});
+  for (const [locale, [showcaseLabel,show,showcaseNumberingTitle,showcaseNumberingText,showcaseCameraTitle,showcaseCameraText]] of Object.entries(showcaseCopy)) {
+    Object.assign(text[locale],{showcaseLabel,showcaseNumberingTitle,showcaseNumberingText,showcaseCameraTitle,showcaseCameraText,
+      showcaseEps:`${show} EPS`,showcaseCctv:`${show} CCTV`});
   }
   let language='cs',period='monthly',preview='pzts',pricingProgram='pzts';
   try{const candidate=new URLSearchParams(location.search).get('lang')||localStorage.getItem('goom.site.language');if(text[candidate])language=candidate;}catch{}
@@ -247,7 +267,7 @@
       if (next === active) { scheduleRotation(); return; }
       viewport.setAttribute('aria-live',manual ? 'polite' : 'off');
       const start = leadingSlides.length + active;
-      const step = next === wrap(active + 1) ? 1 : -1;
+      const step = Math.sign(index - active);
       dots[active].setAttribute('aria-pressed','false');
       slides[active].setAttribute('aria-hidden','true');
       active = next;
@@ -306,7 +326,7 @@
       }
     });
   }
-  for (const image of document.querySelectorAll('[data-device-illustration]')) {
+  for (const image of document.querySelectorAll('[data-workflow-illustration]')) {
     for (const eventType of ['contextmenu', 'dragstart', 'copy']) {
       image.addEventListener(eventType, event => event.preventDefault());
     }

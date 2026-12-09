@@ -72,6 +72,15 @@
     list-style: none;
 }
 
+.tools-overview {
+    --workflow-chevron: #586574;
+    padding-block: clamp(38px, 5vw, 68px);
+    color: #242d37;
+    background: #f0f3f6;
+}
+
+.tools-overview .device-workflow { margin-bottom: 0; }
+
 .device-workflow li { min-width: 0; text-align: center; }
 
 .workflow-image {
@@ -95,8 +104,8 @@
     left: calc(100% + var(--device-gap) / 2);
     width: 9px;
     height: 9px;
-    border-top: 2px solid #b7c1c8;
-    border-right: 2px solid #b7c1c8;
+    border-top: 2px solid var(--workflow-chevron, #b7c1c8);
+    border-right: 2px solid var(--workflow-chevron, #b7c1c8);
     transform: translate(-65%, -50%) rotate(45deg);
     pointer-events: none;
 }
@@ -125,8 +134,8 @@
         left: 50%;
         width: 9px;
         height: 9px;
-        border-bottom: 2px solid #b7c1c8;
-        border-right: 2px solid #b7c1c8;
+        border-bottom: 2px solid var(--workflow-chevron, #b7c1c8);
+        border-right: 2px solid var(--workflow-chevron, #b7c1c8);
         transform: translateX(-50%) rotate(45deg);
         pointer-events: none;
     }
