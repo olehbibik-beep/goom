@@ -54,36 +54,83 @@
 
 .tutorial-preview:hover span { color: #b9ed72; }
 
-.tutorial-device-media {
-    aspect-ratio: 16 / 9;
+.workflow-title {
+    margin: 0 0 24px;
+    font-size: clamp(1.7rem, 3.2vw, 2.75rem);
+    line-height: 1.12;
+    letter-spacing: -.025em;
+    text-align: center;
+}
+
+.device-workflow {
+    --device-gap: clamp(24px, 3vw, 38px);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--device-gap);
+    margin: 0 auto 30px;
+    padding: 0;
+    list-style: none;
+}
+
+.device-workflow li { min-width: 0; text-align: center; }
+
+.workflow-image {
+    position: relative;
     user-select: none;
     -webkit-touch-callout: none;
 }
 
-.tutorial-device-media img { pointer-events: none; }
-.tutorial-device-media img[hidden] { display: none; }
-
-.tutorial-device-switch {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 12px;
+.workflow-image img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    pointer-events: none;
 }
 
-.tutorial-device-switch button {
-    min-height: 36px;
-    padding: 5px 10px;
-    font: inherit;
-    font-size: .88rem;
-    color: #e2e8eb;
-    background: #343c42;
-    border: 0;
-    border-radius: 6px;
-    cursor: pointer;
+.device-workflow li:not(:last-child) .workflow-image::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(100% + var(--device-gap) / 2);
+    width: 9px;
+    height: 9px;
+    border-top: 2px solid #b7c1c8;
+    border-right: 2px solid #b7c1c8;
+    transform: translate(-65%, -50%) rotate(45deg);
+    pointer-events: none;
 }
 
-.tutorial-device-switch button:hover { background: #465158; }
-.tutorial-device-switch button[aria-pressed="true"] { background: #c3ec99; color: #192419; }
+.device-workflow li > span {
+    display: block;
+    margin-top: 10px;
+    font-weight: 650;
+}
+
+@media (max-width: 620px) {
+    .device-workflow {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 36px;
+        max-width: 450px;
+    }
+
+    .device-workflow li { position: relative; }
+
+    .device-workflow li:not(:last-child) .workflow-image::after { content: none; }
+
+    .device-workflow li:not(:last-child)::after {
+        content: "";
+        position: absolute;
+        bottom: -19px;
+        left: 50%;
+        width: 9px;
+        height: 9px;
+        border-bottom: 2px solid #b7c1c8;
+        border-right: 2px solid #b7c1c8;
+        transform: translateX(-50%) rotate(45deg);
+        pointer-events: none;
+    }
+}
 
 .tutorial-content {
     display: flex;

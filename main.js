@@ -7,7 +7,7 @@
     ru:{skip:'Перейти к содержимому',language:'Язык',navEditors:'Редакторы',navWorkflow:'Как это работает',navSupport:'Поддержка',eyebrow:'Системы безопасности. Прямо в браузере.',hero1:'От чертежа',hero2:'к проекту.',heroDescription:'Разместите устройства, соедините трассы и подготовьте понятный план для монтажа. Выберите редактор охранной сигнализации или видеонаблюдения.',openPzts:'Открыть PZTS',openCctv:'Открыть CCTV',heroNote:'Базовая работа бесплатна. Pro добавляет облако и собственные рабочие инструменты.',demoProject:'Пример проекта',demoFloor:'01 / ПЕРВЫЙ ЭТАЖ',demoPzts:'Охранная сигнализация',demoCctv:'Видеонаблюдение',demoPztsKey:'Устройства и соединения',demoCctvKey:'Камеры и зоны обзора',demoIllustration:'Иллюстрация размещения',demoCaption:'Ваша система. Ваш порядок работы.',editorsEyebrow:'ВЫБЕРИТЕ РАБОЧУЮ СРЕДУ',editorsTitle:'Две системы.\nОдин понятный план.',editorsDescription:'У каждого редактора свои устройства и настройки. Начните в подходящей среде.',pztsDescription:'Датчики, модули и устройства доступа. Адресация, кабельные трассы и планы охранной сигнализации.',pztsMeta:'Чертежи · Адресация · Трассы · .TECH',cameraTag:'КАМЕРЫ',cctvDescription:'Камеры, регистраторы и сетевые устройства. Зоны обзора, объективы и понятные планы видеонаблюдения.',cctvMeta:'Камеры · Зоны обзора · Объективы · .TECH',workflowEyebrow:'ОТ ИСХОДНОГО ПЛАНА ДО ГОТОВОГО ФАЙЛА',workflowTitle:'Всё в рабочем порядке.',step1Title:'Добавьте подложку',step1Description:'Начните с PDF, изображения или DXF. В Pro доступны карта A4 и фотография плана с планшета.',step2Title:'Спроектируйте систему',step2Description:'Разместите устройства по этажам, соедините трассы и проверьте адреса. В CCTV настройте камеры и зоны обзора.',step3Title:'Подготовьте результат',step3Description:'Сохраните проект для следующих изменений. Экспортируйте PDF, изображение или SVG либо подготовьте печать отдельных этажей.',pricingEyebrow:'ДЛЯ ВАШЕЙ РАБОТЫ',pricingTitle:'Начните бесплатно.\nПродолжите с Pro.',pricingDescription:'Базовый редактор для локальной работы. Pro — для собственных инструментов и проектов на разных устройствах.',monthly:'В месяц',annual:'В год',localLabel:'ЛОКАЛЬНАЯ РАБОТА',free:'Бесплатно',basicDescription:'Всё необходимое для первого плана и работы на своём устройстве.',basic1:'Импорт и редактирование чертежей',basic2:'Локальные файлы проектов',basic3:'Экспорт и печать с водяным знаком',chooseEditor:'Выбрать редактор',individualLabel:'ДЛЯ ОДНОГО ПОЛЬЗОВАТЕЛЯ',perMonth:'/ месяц',perYear:'/ год',projectDescription:'Свои инструменты, облако и результат без водяных знаков.',pro1:'До 5 проектов в облаке',pro2:'Редактор меню и собственных значков',pro3:'Карты A4, фото плана с планшета',pro4:'Поиск устройств и вывод без водяного знака',projectCta:'Pro в PZTS',teamLabel:'Pro ДЛЯ КОМАНДЫ',companyDescription:'Pro для небольшой команды с управлением в аккаунте компании.',company1:'Все возможности Pro',company2:'До 3 дополнительных аккаунтов Pro',company3:'Управление коллегами в аккаунте компании',companyCta:'Аккаунт компании в PZTS',pricingNote:'Цены в EUR. Актуальное предложение и покупка — в аккаунте PZTS. Публичная покупка подписки CCTV пока недоступна.',supportEyebrow:'НА СВЯЗИ',supportTitle:'Есть вопросы\nпо вашему проекту?',faq1q:'Нужно что-нибудь устанавливать?',faq1a:'Редакторы работают в браузере компьютера или планшета. На телефоне доступен просмотр облачных проектов с Pro.',faq2q:'Можно продолжить на другом устройстве?',faq2a:'В Pro сохраните копию в облако и откройте её под тем же аккаунтом. В базовой версии можно перенести локальный файл проекта.',faq3q:'Как добавить фотографию плана?',faq3a:'На планшете с Pro выберите Фото, сделайте или загрузите снимок и поправьте четыре угла листа. Редактор исправит перспективу и сможет очистить фон.',footerLine:'Меньше шагов от идеи до плана.',pageTitle:'GooM — от чертежа к проекту'}
   };
   for(const [lang,label] of Object.entries({cs:'Příručka',en:'Manual',de:'Anleitung',ru:'Руководство'}))text[lang].manualLink=label;
-  const communityCopy={"cs":{"statsProjects":"Vytvořených projektů","statsSince":"Nové projekty od 20. 11. 2026","statsHours":"Hodin společné práce","statsActive":"Aktivní čas ve všech programech","timelineTitle":"CO V GOOM NAJDETE","timelineProject":"Projekt","timelineProjectText":"Vlastní plán a společný účet","timelineDrawing":"Podklad","timelineDrawingText":"PDF, obrázek, DXF nebo mapa","timelineTools":"Nástroje","timelineToolsText":"Značky, vedení a legenda","timelineSearch":"Vyhledávání","timelineSearchText":"Prvky podle adresy","timelineFloors":"Podlaží","timelineFloorsText":"Přehledný řez budovou","timelineOutput":"Výstup","timelineOutputText":"Projekt, PDF, SVG, DXF a tisk"},"en":{"statsProjects":"Projects created","statsSince":"New projects since 20 Nov 2026","statsHours":"Hours working together","statsActive":"Active time across all apps","timelineTitle":"WHAT YOU GET IN GOOM","timelineProject":"Project","timelineProjectText":"Your plan and one shared account","timelineDrawing":"Background","timelineDrawingText":"PDF, image, DXF or map","timelineTools":"Tools","timelineToolsText":"Symbols, cables and legend","timelineSearch":"Search","timelineSearchText":"Find devices by address","timelineFloors":"Floors","timelineFloorsText":"A clear building section","timelineOutput":"Output","timelineOutputText":"Project, PDF, SVG, DXF and print"},"de":{"statsProjects":"Erstellte Projekte","statsSince":"Neue Projekte seit 20.11.2026","statsHours":"Gemeinsame Arbeitsstunden","statsActive":"Aktive Zeit in allen Programmen","timelineTitle":"DAS BIETET GOOM","timelineProject":"Projekt","timelineProjectText":"Ihr Plan und ein gemeinsames Konto","timelineDrawing":"Unterlage","timelineDrawingText":"PDF, Bild, DXF oder Karte","timelineTools":"Werkzeuge","timelineToolsText":"Symbole, Leitungen und Legende","timelineSearch":"Suche","timelineSearchText":"Geräte nach Adresse","timelineFloors":"Etagen","timelineFloorsText":"Übersichtlicher Gebäudeschnitt","timelineOutput":"Ausgabe","timelineOutputText":"Projekt, PDF, SVG, DXF und Druck"},"ru":{"statsProjects":"Создано проектов","statsSince":"Новые проекты с 20.11.2026","statsHours":"Часов общей работы","statsActive":"Активное время во всех программах","timelineTitle":"ЧТО ЕСТЬ В GOOM","timelineProject":"Проект","timelineProjectText":"Свой план и единый аккаунт","timelineDrawing":"Подложка","timelineDrawingText":"PDF, изображение, DXF или карта","timelineTools":"Инструменты","timelineToolsText":"Обозначения, кабели и легенда","timelineSearch":"Поиск","timelineSearchText":"Устройства по адресу","timelineFloors":"Этажи","timelineFloorsText":"Наглядный срез здания","timelineOutput":"Вывод","timelineOutputText":"Проект, PDF, SVG, DXF и печать"}};Object.keys(communityCopy).forEach(lang=>Object.assign(text[lang],communityCopy[lang]));
+  const communityCopy={"cs":{"statsProjects":"Vytvořených projektů","statsSince":"Nové projekty od 20. 11. 2026","statsHours":"Hodin společné práce","statsActive":"Aktivní čas ve všech programech","timelineProject":"Projekt","timelineProjectText":"Vlastní plán a společný účet","timelineDrawing":"Podklad","timelineDrawingText":"PDF, obrázek, DXF nebo mapa","timelineTools":"Nástroje","timelineToolsText":"Značky, vedení a legenda","timelineSearch":"Vyhledávání","timelineSearchText":"Prvky podle adresy","timelineFloors":"Podlaží","timelineFloorsText":"Přehledný řez budovou","timelineOutput":"Výstup","timelineOutputText":"Projekt, PDF, SVG, DXF a tisk"},"en":{"statsProjects":"Projects created","statsSince":"New projects since 20 Nov 2026","statsHours":"Hours working together","statsActive":"Active time across all apps","timelineProject":"Project","timelineProjectText":"Your plan and one shared account","timelineDrawing":"Background","timelineDrawingText":"PDF, image, DXF or map","timelineTools":"Tools","timelineToolsText":"Symbols, cables and legend","timelineSearch":"Search","timelineSearchText":"Find devices by address","timelineFloors":"Floors","timelineFloorsText":"A clear building section","timelineOutput":"Output","timelineOutputText":"Project, PDF, SVG, DXF and print"},"de":{"statsProjects":"Erstellte Projekte","statsSince":"Neue Projekte seit 20.11.2026","statsHours":"Gemeinsame Arbeitsstunden","statsActive":"Aktive Zeit in allen Programmen","timelineProject":"Projekt","timelineProjectText":"Ihr Plan und ein gemeinsames Konto","timelineDrawing":"Unterlage","timelineDrawingText":"PDF, Bild, DXF oder Karte","timelineTools":"Werkzeuge","timelineToolsText":"Symbole, Leitungen und Legende","timelineSearch":"Suche","timelineSearchText":"Geräte nach Adresse","timelineFloors":"Etagen","timelineFloorsText":"Übersichtlicher Gebäudeschnitt","timelineOutput":"Ausgabe","timelineOutputText":"Projekt, PDF, SVG, DXF und Druck"},"ru":{"statsProjects":"Создано проектов","statsSince":"Новые проекты с 20.11.2026","statsHours":"Часов общей работы","statsActive":"Активное время во всех программах","timelineProject":"Проект","timelineProjectText":"Свой план и единый аккаунт","timelineDrawing":"Подложка","timelineDrawingText":"PDF, изображение, DXF или карта","timelineTools":"Инструменты","timelineToolsText":"Обозначения, кабели и легенда","timelineSearch":"Поиск","timelineSearchText":"Устройства по адресу","timelineFloors":"Этажи","timelineFloorsText":"Наглядный срез здания","timelineOutput":"Вывод","timelineOutputText":"Проект, PDF, SVG, DXF и печать"}};Object.keys(communityCopy).forEach(lang=>Object.assign(text[lang],communityCopy[lang]));
   const pricingCopy={
     cs:{recommended:'Doporučujeme',forTeams:'Pro týmy',basic4:'Světlý a tmavý režim výkresu',basic5:'Průvodce prvním projektem',everythingBasic:'Vše ze základního tarifu',currencyNote:'Účtováno v EUR. Částky v CZK jsou orientační (kurz 24,425 CZK/EUR, 13. 11. 2026).'},
     en:{recommended:'Recommended',forTeams:'For teams',basic4:'Light and dark drawing modes',basic5:'First project guide',everythingBasic:'Everything in Basic',currencyNote:'Billed in EUR. CZK amounts are estimates (24.425 CZK/EUR, 13 Nov 2026).'},
@@ -27,15 +27,16 @@
   const tutorialCopy = {
     cs: {
       tutorialTitle: 'První výkres krok za krokem',
-      tutorialDevicesTitle: "Pracujte na různých zařízeních",
-      tutorialDevicesScenes: "Zvolit ilustraci",
-      tutorialDevicesPhotoLabel: "Foto plánu",
-      tutorialDevicesTabletLabel: "Tablet",
-      tutorialDevicesDesktopLabel: "Počítač",
-      tutorialDevicesPhoto: "S tarifem Pro vyfoťte papírový plán přímo z editoru na tabletu.",
-      tutorialDevicesEdit: "Upravte výkres na tabletu nebo počítači.",
-      tutorialDevicesCloud: "Uložte projekt do GooM Cloud a otevřete ho na druhém zařízení pod stejným účtem.",
-      tutorialDevicesLink: "Více o práci na různých zařízeních",
+      deviceWorkflowTitle: "Co GooM umí",
+      deviceWorkflowPhoto: "Vyfoťte plán",
+      deviceWorkflowTablet: "Upravte na tabletu",
+      deviceWorkflowDesktop: "Pokračujte na počítači",
+      tutorialImportTitle: 'Vložte podklad do projektu',
+      tutorialImportOpen: 'Otevřete nabídku editoru.',
+      tutorialImportChoose: 'Zvolte PDF / CAD.',
+      tutorialImportFile: 'Vyberte PDF, obrázek nebo výkres DWG či DXF.',
+      tutorialImportImage: 'Zvětšit snímek nabídky PDF / CAD',
+      tutorialImportLink: 'Více o podkladech',
       tutorialRoutesTitle: 'Propojte zařízení a přidejte legendu',
       tutorialRoutesDraw: 'Nástrojem Hlavní trasa nakreslete vedení.',
       tutorialRoutesConnect: 'Vyberte zařízení a klikněte na trasu v místě připojení.',
@@ -45,15 +46,16 @@
     },
     en: {
       tutorialTitle: 'Your first drawing, step by step',
-      tutorialDevicesTitle: "Work across devices",
-      tutorialDevicesScenes: "Choose an illustration",
-      tutorialDevicesPhotoLabel: "Photo of the plan",
-      tutorialDevicesTabletLabel: "Tablet",
-      tutorialDevicesDesktopLabel: "Computer",
-      tutorialDevicesPhoto: "With Pro, photograph a paper plan from the editor on your tablet.",
-      tutorialDevicesEdit: "Edit your drawing on a tablet or computer.",
-      tutorialDevicesCloud: "Save the project to GooM Cloud and open it on another device with the same account.",
-      tutorialDevicesLink: "More about working across devices",
+      deviceWorkflowTitle: "What GooM can do",
+      deviceWorkflowPhoto: "Photograph your plan",
+      deviceWorkflowTablet: "Edit on a tablet",
+      deviceWorkflowDesktop: "Continue on a computer",
+      tutorialImportTitle: 'Add a floor plan',
+      tutorialImportOpen: 'Open the editor menu.',
+      tutorialImportChoose: 'Choose PDF / CAD.',
+      tutorialImportFile: 'Select a PDF, image, DWG or DXF file.',
+      tutorialImportImage: 'Enlarge the PDF / CAD menu screenshot',
+      tutorialImportLink: 'More about importing plans',
       tutorialRoutesTitle: 'Connect devices and add a legend',
       tutorialRoutesDraw: 'Draw the cable run with the Main route tool.',
       tutorialRoutesConnect: 'Select a device and click the route where you want to connect it.',
@@ -63,15 +65,16 @@
     },
     de: {
       tutorialTitle: 'Ihre erste Zeichnung Schritt für Schritt',
-      tutorialDevicesTitle: "Arbeiten Sie auf verschiedenen Geräten",
-      tutorialDevicesScenes: "Illustration auswählen",
-      tutorialDevicesPhotoLabel: "Foto des Plans",
-      tutorialDevicesTabletLabel: "Tablet",
-      tutorialDevicesDesktopLabel: "Computer",
-      tutorialDevicesPhoto: "Mit Pro fotografieren Sie einen Papierplan direkt im Editor auf dem Tablet.",
-      tutorialDevicesEdit: "Bearbeiten Sie die Zeichnung auf dem Tablet oder Computer.",
-      tutorialDevicesCloud: "Speichern Sie das Projekt in der GooM Cloud und öffnen Sie es auf einem anderen Gerät mit demselben Konto.",
-      tutorialDevicesLink: "Mehr zum Arbeiten auf verschiedenen Geräten",
+      deviceWorkflowTitle: "Was GooM kann",
+      deviceWorkflowPhoto: "Plan fotografieren",
+      deviceWorkflowTablet: "Am Tablet bearbeiten",
+      deviceWorkflowDesktop: "Am Computer weiterarbeiten",
+      tutorialImportTitle: 'Einen Grundriss hinzufügen',
+      tutorialImportOpen: 'Öffnen Sie das Menü des Editors.',
+      tutorialImportChoose: 'Wählen Sie PDF / CAD.',
+      tutorialImportFile: 'Wählen Sie eine PDF-, Bild-, DWG- oder DXF-Datei.',
+      tutorialImportImage: 'Screenshot des PDF-/CAD-Menüs vergrößern',
+      tutorialImportLink: 'Mehr zum Planimport',
       tutorialRoutesTitle: 'Geräte verbinden und eine Legende hinzufügen',
       tutorialRoutesDraw: 'Zeichnen Sie die Leitung mit dem Werkzeug für die Haupttrasse.',
       tutorialRoutesConnect: 'Wählen Sie ein Gerät und klicken Sie auf die gewünschte Anschlussstelle.',
@@ -81,15 +84,16 @@
     },
     ru: {
       tutorialTitle: 'Первый чертёж шаг за шагом',
-      tutorialDevicesTitle: "Работайте с разных устройств",
-      tutorialDevicesScenes: "Выбрать иллюстрацию",
-      tutorialDevicesPhotoLabel: "Фото плана",
-      tutorialDevicesTabletLabel: "Планшет",
-      tutorialDevicesDesktopLabel: "Компьютер",
-      tutorialDevicesPhoto: "С тарифом Pro сфотографируйте бумажный план прямо в редакторе на планшете.",
-      tutorialDevicesEdit: "Редактируйте чертёж на планшете или компьютере.",
-      tutorialDevicesCloud: "Сохраните проект в GooM Cloud и откройте его на другом устройстве под тем же аккаунтом.",
-      tutorialDevicesLink: "Подробнее о работе с разных устройств",
+      deviceWorkflowTitle: "Что умеет GooM",
+      deviceWorkflowPhoto: "Сфотографируйте план",
+      deviceWorkflowTablet: "Правьте на планшете",
+      deviceWorkflowDesktop: "Продолжайте на компьютере",
+      tutorialImportTitle: 'Добавьте подложку проекта',
+      tutorialImportOpen: 'Откройте меню редактора.',
+      tutorialImportChoose: 'Выберите PDF / CAD.',
+      tutorialImportFile: 'Выберите PDF, изображение или чертёж DWG либо DXF.',
+      tutorialImportImage: 'Увеличить снимок меню PDF / CAD',
+      tutorialImportLink: 'Подробнее об импорте подложки',
       tutorialRoutesTitle: 'Соедините устройства и добавьте легенду',
       tutorialRoutesDraw: 'Нарисуйте линию инструментом «Главная трасса».',
       tutorialRoutesConnect: 'Выберите устройство и нажмите на трассу в месте подключения.',
@@ -99,15 +103,16 @@
     },
     pl: {
       tutorialTitle: 'Pierwszy rysunek krok po kroku',
-      tutorialDevicesTitle: "Pracuj na różnych urządzeniach",
-      tutorialDevicesScenes: "Wybierz ilustrację",
-      tutorialDevicesPhotoLabel: "Zdjęcie planu",
-      tutorialDevicesTabletLabel: "Tablet",
-      tutorialDevicesDesktopLabel: "Komputer",
-      tutorialDevicesPhoto: "Z planem Pro zrób zdjęcie papierowego planu bezpośrednio w edytorze na tablecie.",
-      tutorialDevicesEdit: "Edytuj rysunek na tablecie lub komputerze.",
-      tutorialDevicesCloud: "Zapisz projekt w GooM Cloud i otwórz go na innym urządzeniu na tym samym koncie.",
-      tutorialDevicesLink: "Więcej o pracy na różnych urządzeniach",
+      deviceWorkflowTitle: "Co potrafi GooM",
+      deviceWorkflowPhoto: "Zrób zdjęcie planu",
+      deviceWorkflowTablet: "Edytuj na tablecie",
+      deviceWorkflowDesktop: "Kontynuuj na komputerze",
+      tutorialImportTitle: 'Dodaj podkład do projektu',
+      tutorialImportOpen: 'Otwórz menu edytora.',
+      tutorialImportChoose: 'Wybierz PDF / CAD.',
+      tutorialImportFile: 'Wybierz plik PDF, obraz albo rysunek DWG lub DXF.',
+      tutorialImportImage: 'Powiększ zrzut menu PDF / CAD',
+      tutorialImportLink: 'Więcej o podkładach',
       tutorialRoutesTitle: 'Połącz urządzenia i dodaj legendę',
       tutorialRoutesDraw: 'Narysuj przebieg przewodów narzędziem Trasa główna.',
       tutorialRoutesConnect: 'Wybierz urządzenie i kliknij trasę w miejscu podłączenia.',
@@ -301,18 +306,9 @@
       }
     });
   }
-  const tutorialDeviceImage = document.getElementById('tutorialDeviceImage');
-  if (tutorialDeviceImage) {
-    const buttons = document.querySelectorAll('[data-tutorial-device]');
-    const images = tutorialDeviceImage.querySelectorAll('[data-device-scene]');
-    for (const button of buttons) {
-      button.addEventListener('click', () => {
-        for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
-        for (const image of images) image.hidden = image.dataset.deviceScene !== button.dataset.tutorialDevice;
-      });
-    }
-    for (const event of ['contextmenu', 'dragstart', 'copy']) {
-      tutorialDeviceImage.addEventListener(event, event => event.preventDefault());
+  for (const image of document.querySelectorAll('[data-device-illustration]')) {
+    for (const eventType of ['contextmenu', 'dragstart', 'copy']) {
+      image.addEventListener(eventType, event => event.preventDefault());
     }
   }
   document.getElementById('language').addEventListener('change',event=>{language=text[event.target.value]?event.target.value:'cs';try{localStorage.setItem('goom.site.language',language);}catch{}render();});

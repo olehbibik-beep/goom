@@ -24,12 +24,12 @@
   <link rel="stylesheet" href="launch.css?v=20261204-cadgoom-import-2">
   <link rel="stylesheet" href="community.css?v=20261128-community-23">
   <link rel="stylesheet" href="features.css?v=20261201-showcase-35">
-  <link rel="stylesheet" href="tutorials.css?v=20261209-devices">
+  <link rel="stylesheet" href="tutorials.css?v=20261209-workflow">
   <link rel="stylesheet" href="/site-navigation.css?v=20261207">
   <link rel="stylesheet" href="/account-provider-ui.css?v=20261208-auth-tiles">
   <script defer src="/site-navigation.js?v=20261207"></script>
   <script src="site-stats.js?v=20261128-community-23" defer></script>
-  <script src="main.js?v=20261209-devices" defer></script>
+  <script src="main.js?v=20261209-workflow" defer></script>
   <script src="hero-trails.js?v=20261121-silent-1" defer></script>
 <script src="silent-video.js?v=20261121-silent-1"></script>
 <link rel="stylesheet" href="reviews.css?v=20261202-site-account-reviews">
@@ -115,29 +115,55 @@
       <div class="editor-rows"><article class="editor-row"><span class="row-index">01</span><div><h3>PZTS<span class="product-tag">I&amp;HAS</span></h3><p data-i18n="pztsDescription">Detektory, moduly a přístupové prvky. Adresace, kabelové trasy a podklady pro zabezpečovací systém.</p><span class="row-meta" data-i18n="pztsMeta">Výkresy · Adresace · Trasy · .TECH</span></div></article>
       <article class="editor-row cctv-row"><span class="row-index">02</span><div><h3>CCTV<span class="product-tag" data-i18n="cameraTag">KAMERY</span></h3><p data-i18n="cctvDescription">Kamery, záznamová zařízení a síťové prvky. Zorná pole, objektivy a přehledné kamerové plány.</p><span class="row-meta" data-i18n="cctvMeta">Kamery · Zorná pole · Objektivy · .TECH</span></div></article><article class="editor-row eps-row"><span class="row-index">03</span><div><h3>EPS<span class="product-tag" data-i18n="fireTag">POŽÁRNÍ SIGNALIZACE</span></h3><p data-i18n="epsDescription"></p><span class="row-meta" data-i18n="epsMeta"></span></div></article><article class="editor-row sk-row"><span class="row-index">04</span><div><h3>SK<span class="product-tag" data-i18n="networkTag">DATOVÉ SÍTĚ</span></h3><p data-i18n="skDescription"></p><span class="row-meta" data-i18n="skMeta"></span></div></article></div>
     </section>
-    <section class="workflow-section feature-overview" id="workflow"><div class="wrap"><p class="eyebrow" data-i18n="timelineTitle">CO V GOOM NAJDETE</p><ol class="feature-timeline"><li><strong data-i18n="timelineProject"></strong><span data-i18n="timelineProjectText"></span></li><li><strong data-i18n="timelineDrawing"></strong><span data-i18n="timelineDrawingText"></span></li><li><strong data-i18n="timelineTools"></strong><span data-i18n="timelineToolsText"></span></li><li><strong data-i18n="timelineSearch"></strong><span data-i18n="timelineSearchText"></span></li><li><strong data-i18n="timelineFloors"></strong><span data-i18n="timelineFloorsText"></span></li><li><strong data-i18n="timelineOutput"></strong><span data-i18n="timelineOutputText"></span></li></ol></div></section>
+    <section class="workflow-section feature-overview" id="workflow" aria-labelledby="workflowTitle">
+      <div class="wrap">
+        <h2 class="workflow-title" id="workflowTitle" data-i18n="deviceWorkflowTitle">Co GooM umí</h2>
+        <ol class="device-workflow">
+          <li>
+            <div class="workflow-image" data-device-illustration>
+              <img src="/features/tutorials/device-photo-720.webp" srcset="/features/tutorials/device-photo-720.webp 720w, /features/tutorials/device-photo-1440.webp 1440w" sizes="(max-width: 620px) calc(100vw - 36px), (max-width: 1376px) 30vw, 406px" width="1440" height="810" loading="lazy" decoding="async" alt="" draggable="false">
+            </div>
+            <span data-i18n="deviceWorkflowPhoto">Vyfoťte plán</span>
+          </li>
+          <li>
+            <div class="workflow-image" data-device-illustration>
+              <img src="/features/tutorials/device-tablet-720.webp" srcset="/features/tutorials/device-tablet-720.webp 720w, /features/tutorials/device-tablet-1440.webp 1440w" sizes="(max-width: 620px) calc(100vw - 36px), (max-width: 1376px) 30vw, 406px" width="1440" height="810" loading="lazy" decoding="async" alt="" draggable="false">
+            </div>
+            <span data-i18n="deviceWorkflowTablet">Upravte na tabletu</span>
+          </li>
+          <li>
+            <div class="workflow-image" data-device-illustration>
+              <img src="/features/tutorials/device-desktop-720.webp" srcset="/features/tutorials/device-desktop-720.webp 720w, /features/tutorials/device-desktop-1440.webp 1440w" sizes="(max-width: 620px) calc(100vw - 36px), (max-width: 1376px) 30vw, 406px" width="1440" height="810" loading="lazy" decoding="async" alt="" draggable="false">
+            </div>
+            <span data-i18n="deviceWorkflowDesktop">Pokračujte na počítači</span>
+          </li>
+        </ol>
+        <ol class="feature-timeline">
+          <li><strong data-i18n="timelineProject"></strong><span data-i18n="timelineProjectText"></span></li>
+          <li><strong data-i18n="timelineDrawing"></strong><span data-i18n="timelineDrawingText"></span></li>
+          <li><strong data-i18n="timelineTools"></strong><span data-i18n="timelineToolsText"></span></li>
+          <li><strong data-i18n="timelineSearch"></strong><span data-i18n="timelineSearchText"></span></li>
+          <li><strong data-i18n="timelineFloors"></strong><span data-i18n="timelineFloorsText"></span></li>
+          <li><strong data-i18n="timelineOutput"></strong><span data-i18n="timelineOutputText"></span></li>
+        </ol>
+      </div>
+    </section>
     <section class="home-tutorials wrap" id="tutorials" aria-labelledby="tutorialTitle">
       <h2 id="tutorialTitle" data-i18n="tutorialTitle">První výkres krok za krokem</h2>
       <div class="tutorial-grid">
         <article class="tutorial-card">
-          <div class="tutorial-preview tutorial-device-media" id="tutorialDeviceImage">
-            <img src="/features/tutorials/device-photo-720.webp" srcset="/features/tutorials/device-photo-720.webp 720w, /features/tutorials/device-photo-1440.webp 1440w" sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1050px) calc((100vw - 80px) / 2), (max-width: 1376px) calc((100vw - 120px) / 2), 628px" width="1440" height="810" loading="lazy" decoding="async" alt="" draggable="false" data-device-scene="photo">
-            <img src="/features/tutorials/device-tablet-720.webp" srcset="/features/tutorials/device-tablet-720.webp 720w, /features/tutorials/device-tablet-1440.webp 1440w" sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1050px) calc((100vw - 80px) / 2), (max-width: 1376px) calc((100vw - 120px) / 2), 628px" width="1440" height="810" loading="lazy" decoding="async" alt="" draggable="false" data-device-scene="tablet" hidden>
-            <img src="/features/tutorials/device-desktop-720.webp" srcset="/features/tutorials/device-desktop-720.webp 720w, /features/tutorials/device-desktop-1440.webp 1440w" sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1050px) calc((100vw - 80px) / 2), (max-width: 1376px) calc((100vw - 120px) / 2), 628px" width="1440" height="810" loading="lazy" decoding="async" alt="" draggable="false" data-device-scene="desktop" hidden>
-          </div>
+          <a class="tutorial-preview" href="/features/tutorials/import-1440.webp" target="_blank" rel="noopener" aria-label="Zvětšit snímek nabídky PDF / CAD" data-i18n-label="tutorialImportImage">
+            <img src="/features/tutorials/import-720.webp" srcset="/features/tutorials/import-720.webp 720w, /features/tutorials/import-1440.webp 1440w" sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1050px) calc((100vw - 80px) / 2), (max-width: 1376px) calc((100vw - 120px) / 2), 628px" width="1440" height="810" loading="lazy" decoding="async" alt="">
+            <span aria-hidden="true">↗</span>
+          </a>
           <div class="tutorial-content">
-            <h3 data-i18n="tutorialDevicesTitle">Pracujte na různých zařízeních</h3>
-            <div class="tutorial-device-switch" role="group" aria-label="Zvolit ilustraci" data-i18n-label="tutorialDevicesScenes">
-              <button type="button" aria-controls="tutorialDeviceImage" aria-pressed="true" data-tutorial-device="photo" data-i18n="tutorialDevicesPhotoLabel">Foto plánu</button>
-              <button type="button" aria-controls="tutorialDeviceImage" aria-pressed="false" data-tutorial-device="tablet" data-i18n="tutorialDevicesTabletLabel">Tablet</button>
-              <button type="button" aria-controls="tutorialDeviceImage" aria-pressed="false" data-tutorial-device="desktop" data-i18n="tutorialDevicesDesktopLabel">Počítač</button>
-            </div>
+            <h3 data-i18n="tutorialImportTitle">Vložte podklad do projektu</h3>
             <ol>
-              <li data-i18n="tutorialDevicesPhoto">S tarifem Pro vyfoťte papírový plán přímo z editoru na tabletu.</li>
-              <li data-i18n="tutorialDevicesEdit">Upravte výkres na tabletu nebo počítači.</li>
-              <li data-i18n="tutorialDevicesCloud">Uložte projekt do GooM Cloud a otevřete ho na druhém zařízení pod stejným účtem.</li>
+              <li data-i18n="tutorialImportOpen">Otevřete nabídku editoru.</li>
+              <li data-i18n="tutorialImportChoose">Zvolte PDF / CAD.</li>
+              <li data-i18n="tutorialImportFile">Vyberte PDF, obrázek nebo výkres DWG či DXF.</li>
             </ol>
-            <a class="tutorial-details" href="/guide/#device" data-guide-link="device" data-i18n="tutorialDevicesLink">Více o práci na různých zařízeních</a>
+            <a class="tutorial-details" href="/guide/#pdf" data-guide-link="pdf" data-i18n="tutorialImportLink">Více o podkladech</a>
           </div>
         </article>
         <article class="tutorial-card">
