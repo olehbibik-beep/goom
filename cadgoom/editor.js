@@ -8,8 +8,8 @@ import {findSnap} from './snap.js?v=18';
 import {renderPrintSheet} from './print.js?v=18';
 import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=18';
 import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=18';
-import {drawingTypes, importDrawing} from './drawing-import.js?v=18';
-import {OriginalPlan} from './original-plan.js?v=18';
+import {drawingTypes, importDrawing} from './drawing-import.js?v=19';
+import {OriginalPlan} from './original-plan.js?v=19';
 import {loadOriginal, originalDataUrl, originalFromDataUrl, SOURCE_FILE_LIMIT, storeOriginal} from './source-storage.js?v=14';
 import {withCadScale} from './drawing-scale.js?v=15';
 
@@ -1438,7 +1438,7 @@ async function importBackground(file) {
         };
         const result=await importDrawing(file,5000-retainedShapes().length,choosePdfPage);
         if (token!==backgroundIO || !result) { if (token===backgroundIO) notify(''); return; }
-        const {shapes,background,page,warnings,traced,reference,walls,openings,sheetScaleUncertain}=result;
+        const {shapes,background,page,warnings,traced,reference,walls,openings,repaired,sheetScaleUncertain}=result;
         if (!shapes.length && !background) throw Error('Soubor neobsahuje podporovanou 2D geometrii.');
         if (background) {
             const id=crypto.randomUUID();
@@ -1464,7 +1464,8 @@ async function importBackground(file) {
             const openingSummary=openings?` Dveře a okna: ${number.format(openings)}.`:'';
             const scaleSummary=sheetScaleUncertain?' Ověřte skutečné rozměry v nabídce Měřítko.':'';
             const wallSummary=walls?` Stěny: ${number.format(walls)}.`:'';
-            const summary=parts+wallSummary+openingSummary+scaleSummary;
+            const repairSummary=repaired?` Navázané čáry: ${number.format(repaired)}.`:'';
+            const summary=parts+wallSummary+openingSummary+repairSummary+scaleSummary;
             notify(warnings.length?`${summary} ${warnings.slice(0,5).join(', ')}.`:summary);
         }
     } catch (error) { if (token===backgroundIO) notify(`Výkres nelze otevřít. ${error.message}`.slice(0,300)); }

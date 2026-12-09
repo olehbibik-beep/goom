@@ -1,11 +1,19 @@
 import {addPath, newDrawing} from './import-geometry.js?v=18';
+import {isChromatic} from './import-ink.js?v=19';
 
-function maskInk({pixels,width,height}) {
+function maskInk({pixels,width,height,separateColor,coverage}) {
     const gray=new Uint8Array(width*height), counts=new Uint32Array(256);
+    const chroma=separateColor?new Uint8Array(gray.length):null;
     for (let i=0;i<gray.length;i++) {
-        let value=(pixels[i*4]*77+pixels[i*4+1]*150+pixels[i*4+2]*29)/256;
-        value=255+(value-255)*pixels[i*4+3]/255;
-        gray[i]=value;
+        const offset=i*4;
+        const red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2];
+        const opacity=pixels[offset+3]/255;
+        const value=(red*77+green*150+blue*29)/256;
+        gray[i]=255+(value-255)*opacity;
+        if (chroma) {
+            const spread=(Math.max(red,green,blue)-Math.min(red,green,blue))*opacity;
+            chroma[i]=spread>=12?Math.round(spread):0;
+        }
         counts[gray[i]]++;
     }
     let middle=0,sum=0;
@@ -17,6 +25,7 @@ function maskInk({pixels,width,height}) {
         for (let x=0;x<width;x++) total[(y+1)*stride+x+1]=total[y*stride+x+1]+(row+=gray[y*width+x]);
     }
     const ink=new Uint8Array(gray.length);
+    let colors;
     const radius=Math.max(7,Math.round(Math.max(width,height)/65));
     for (let y=2;y<height-2;y++) {
         const top=Math.max(0,y-radius),bottom=Math.min(height,y+radius+1);
@@ -24,8 +33,33 @@ function maskInk({pixels,width,height}) {
             const left=Math.max(0,x-radius),right=Math.min(width,x+radius+1);
             const local=(total[bottom*stride+right]-total[top*stride+right]-total[bottom*stride+left]+total[top*stride+left])
                 /((bottom-top)*(right-left));
-            ink[y*width+x]=gray[y*width+x]+Math.max(10,local*.055)<local?1:0;
+            const index=y*width+x;
+            const dark=gray[index]+Math.max(10,local*.055)<local;
+            const saturation=chroma?.[index]||0;
+            if (saturation>=28 || saturation>=12 && (chroma[index-1]>=28||chroma[index+1]>=28||
+                chroma[index-width]>=28||chroma[index+width]>=28)) {
+                if ((dark||saturation>=45&&gray[index]+3<local)&&!(coverage?.[index]&2)) {
+                    colors??=new Uint8Array(gray.length);
+                    colors[index]=1;
+                }
+            } else if (dark && !(coverage?.[index]&1)) ink[index]=1;
         }
+    }
+    return {ink,colors};
+}
+
+function measuredInk(points,pixels,width) {
+    let ink='#808080', strongest=0;
+    const step=Math.max(1,Math.floor(points.length/40));
+    for (let i=0;i<points.length;i+=step) {
+        const {x,y}=points[i], offset=(y*width+x)*4;
+        const opacity=pixels[offset+3]/255;
+        const rgb=[0,1,2].map(channel=>Math.round(255+(pixels[offset+channel]-255)*opacity));
+        if (!isChromatic(...rgb)) continue;
+        const strength=Math.max(...rgb)-Math.min(...rgb);
+        if (strength<=strongest) continue;
+        strongest=strength;
+        ink='#'+rgb.map(channel=>channel.toString(16).padStart(2,'0')).join('');
     }
     return ink;
 }
@@ -107,7 +141,7 @@ function squareOffPaths(paths,width) {
     }
 }
 
-function pathsFromSkeleton(ink,width,height) {
+function pathsFromSkeleton(ink,width,height,pixels=null) {
     const steps=[1,1+width,width,width-1,-1,-1-width,-width,1-width];
     const links=new Uint8Array(ink.length), degree=new Uint8Array(ink.length);
     const visited=new Uint8Array(ink.length), drawing=newDrawing();
@@ -136,7 +170,7 @@ function pathsFromSkeleton(ink,width,height) {
             if (!pending) break;
             dir=31-Math.clz32(pending&-pending);
         }
-        if (points.length>=minLength) addPath(drawing,simplify(points),at===first);
+        if (points.length>=minLength) addPath(drawing,simplify(points),at===first,null,pixels?measuredInk(points,pixels,width):null);
     }
     for (const junctions of [true,false]) {
         for (let p=0;p<ink.length;p++) {
@@ -145,14 +179,21 @@ function pathsFromSkeleton(ink,width,height) {
         }
     }
     if (height<5) return newDrawing();
-    squareOffPaths(drawing.paths,width);
+    if (!pixels) squareOffPaths(drawing.paths,width);
     return drawing;
 }
 
 self.onmessage=({data})=>{
     try {
-        const ink=maskInk(data);
+        const {ink,colors}=maskInk(data);
         thin(ink,data.width,data.height);
-        self.postMessage(pathsFromSkeleton(ink,data.width,data.height));
+        const drawing=pathsFromSkeleton(ink,data.width,data.height);
+        if (colors) {
+            thin(colors,data.width,data.height);
+            const layer=pathsFromSkeleton(colors,data.width,data.height,data.pixels);
+            for (const warning of layer.warnings) drawing.warnings.add(warning);
+            drawing.paths.push(...layer.paths.map(path=>({...path,colorLayer:true})));
+        }
+        self.postMessage(drawing);
     } catch { self.postMessage({error:'Rozpoznání čar se nepodařilo.'}); }
 };

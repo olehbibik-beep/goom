@@ -1,4 +1,5 @@
 import {addNote, addPath, curvePoints, mapPoint, MAX_IMPORTED_VERTICES, newDrawing} from './import-geometry.js?v=18';
+import {isColorInk} from './import-ink.js?v=19';
 
 const pdfBase=new URL('../pzts/vendor/pdfjs/legacy/build/',import.meta.url);
 export async function openPdf(file) {
@@ -154,17 +155,17 @@ function pdfCanvas(view) {
     return canvas;
 }
 
-function uncoveredInk(canvas,preview,drawing) {
-    const scan=pdfCanvas(preview);
-    const ctx=scan.getContext('2d');
-    ctx.drawImage(canvas,0,0);
+function vectorCoverage(preview,drawing) {
+    const coverage=pdfCanvas(preview);
+    const ctx=coverage.getContext('2d');
     ctx.scale(preview.scale,preview.scale);
-    ctx.strokeStyle='#fff';
+    ctx.globalCompositeOperation='lighter';
     ctx.lineJoin=ctx.lineCap='round';
     const pixel=1/preview.scale;
-    for (const {points,closed,weight} of drawing.paths) {
+    for (const {points,closed,weight,ink} of drawing.paths) {
         const [first,...rest]=points;
         if (rest.length===1&&Math.hypot(rest[0].x-first.x,rest[0].y-first.y)<6*pixel) continue;
+        ctx.strokeStyle=isColorInk(ink)?'#00ff00':'#ff0000';
         ctx.lineWidth=Math.max(.5*pixel,weight||0)+1.4*pixel;
         ctx.beginPath();
         ctx.moveTo(first.x,first.y);
@@ -172,7 +173,13 @@ function uncoveredInk(canvas,preview,drawing) {
         if (closed) ctx.closePath();
         ctx.stroke();
     }
-    return scan;
+    const {width,height}=coverage;
+    const {data}=ctx.getImageData(0,0,width,height);
+    const mask=new Uint8Array(width*height);
+    for (let i=0;i<mask.length;i++) {
+        mask[i]=(data[i*4]>127?1:0)|(data[i*4+1]>127?2:0);
+    }
+    return mask;
 }
 
 export async function readPdf(file,choosePage) {
@@ -192,9 +199,10 @@ export async function readPdf(file,choosePage) {
         const preview=page.getViewport({scale});
         const canvas=pdfCanvas(preview);
         await page.render({...props,canvasContext:canvas.getContext('2d'),viewport:preview}).promise;
-        let scanCanvas;
+        let scanCanvas, coverage;
         if (pathLimitReached) {
-            scanCanvas=uncoveredInk(canvas,preview,drawing);
+            scanCanvas=canvas;
+            coverage=vectorCoverage(preview,drawing);
         } else if (hasPlanImage || !drawing.paths.length && !drawing.notes.length) {
             scanCanvas=canvas;
             if (drawing.paths.length || drawing.notes.length) {
@@ -215,6 +223,6 @@ export async function readPdf(file,choosePage) {
                 }
             }
         }
-        return {canvas,scanCanvas,drawing,width:view.width*25.4/72,origin:{x:0,y:0},page:index};
+        return {canvas,scanCanvas,coverage,drawing,width:view.width*25.4/72,origin:{x:0,y:0},page:index};
     } finally { await task.destroy(); }
 }
