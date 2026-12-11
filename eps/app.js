@@ -127,6 +127,19 @@ loopSelect.addEventListener('change', (e) => {
 
 const deviceSizeSlider = document.getElementById('deviceSizeSlider');
 if (deviceSizeSlider) deviceSizeSlider.addEventListener('input', requestRedraw);
+function updateRouteWidthButton() {
+    const button=document.getElementById('btnRouteWidth');
+    const value=getRouteWidthScale(floors[currentFloorIndex]);
+    button.textContent=value+'×';
+    button.title=tr('Tloušťka tras')+': '+value+'×';
+    button.setAttribute('aria-label',button.title);
+}
+document.getElementById('btnRouteWidth').onclick=()=>{
+    const floor=floors[currentFloorIndex];
+    if (!isSystemReady||!floor||window.isGoomReadOnly?.()) return;
+    floor.routeWidthScale=getRouteWidthScale(floor)%3+1;
+    updateRouteWidthButton();saveStateToHistory();triggerAutoSave();requestRedraw();
+};
 
 const pirToggle = document.getElementById('togglePirCoverage');
 function isPirCoverageVisible() {
@@ -881,11 +894,11 @@ container.addEventListener('pointermove', (e) => {
             snapGuideX = snap.guideX;
             snapGuideY = snap.guideY;
             if (cable[`h${hIndex}x`] !== snap.x || cable[`h${hIndex}y`] !== snap.y) {
-                cable.fixedEnds = fixedCableEnds(cable) | (hIndex === 1 ? 1 : hIndex === 3 ? 2 : 0);
+                cable.fixedEnds = fixedCableEnds(cable) | (hIndex === 1 ? 1 : hIndex === 3 ? 2 : 3);
                 cable[`h${hIndex}x`] = snap.x;
                 cable[`h${hIndex}y`] = snap.y;
                 cable.isCustom = true;
-                if (hIndex === 2) refreshAutomaticCableEnds(cable, from, to);
+                // Moving one handle leaves every other bend at its existing position.
                 draggedHandle.changed = true;
             }
             requestRedraw();
@@ -1339,7 +1352,7 @@ function changeFloor() {
     window.refreshMobileViewer?.();
     
     updateConnectionButton();
-
+    updateRouteWidthButton();
     centerCurrentFloor(); activeDeviceIds.clear(); requestRedraw(); triggerAutoSave();
 }
 

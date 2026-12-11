@@ -95,7 +95,7 @@ function nearestTrunkPoint(floor, point, allowed = null, magnet = false) {
         const t = Math.max(0, Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / (dx * dx + dy * dy || 1)));
         const x = from.x + dx * t, y = from.y + dy * t;
         const distance = Math.hypot(x - point.x, y - point.y);
-        if (magnet && distance > getTrunkRouteStyle(cable).width / 2 + 11 / scale) continue;
+        if (magnet && distance > getTrunkRouteStyle(cable).width * getRouteWidthScale(floor) / 2 + 11 / scale) continue;
         if (!best || distance < best.distance) best = { cable, from, to, t, x, y, distance };
     }
     return best;
@@ -238,7 +238,8 @@ function drawTrunkMarker(context, {x, y}, theme) {
             else{hit.x=Math.round((original.x+p.x-press.p.x)/10)*10;hit.y=Math.round((original.y+p.y-press.p.y)/10)*10;}
         }else if(line&&isOwnPlanEntity(line.cable)&&!press.drawing){const dx=Math.round((p.x-press.p.x)/10)*10,dy=Math.round((p.y-press.p.y)/10)*10;for(const row of snapshot.nodes)if(component.nodes.has(row.d.id)&&!row.d.attachedCableId){row.d.x=row.x+dx;row.d.y=row.y+dy;}}
         else return;
-        updateTrunkJunctions(floor);for(const c of floor.cables)if(isOwnPlanEntity(c)&&c.kind!=='trunk'&&!c.isCustom){const a=floor.devices.find(d=>d.id===c.fromId),b=floor.devices.find(d=>d.id===c.toId);if(a&&b)recalcCableHandles(c,a,b);}
+        // Cable endpoints follow junctions; their existing bends must not be reset.
+        updateTrunkJunctions(floor);
         press.changed=snapshot.nodes.some(row=>row.d.x!==row.x||row.d.y!==row.y||row.d.attachedCableId!==row.attachedCableId||row.d.attachedT!==row.attachedT);isDragging=press.changed;requestRedraw();
     },true);
     host.addEventListener('pointerup',e=>{

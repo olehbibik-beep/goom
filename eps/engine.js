@@ -2,6 +2,9 @@
 // 3. ENGINE: MATEMATIKA A JÁDRO
 // ==========================================
 function genId() { return Math.random().toString(36).substr(2, 9); }
+function getRouteWidthScale(floor) {
+    return [1,2,3].includes(Number(floor?.routeWidthScale))?Number(floor.routeWidthScale):1;
+}
 
 function getSnappedCoords(x, y, floor, scale, skipDeviceId = null, connectedD1 = null, connectedD2 = null, showDeac, movingIds) {
     let resX = x, resY = y; let snapDist = 15 / scale;
