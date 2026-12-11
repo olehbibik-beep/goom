@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
-    <link rel="stylesheet" href="editor.css?v=23">
+    <link rel="stylesheet" href="editor.css?v=24">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -65,9 +65,10 @@
                 <img class="workspace-whale" src="../Logo.png" alt="">
                 <canvas id="plan" tabindex="0" aria-label="Kreslicí plocha"></canvas>
                 <div id="source-view" role="group" aria-label="Zobrazení importovaného výkresu" hidden>
-                    <button type="button" data-source-mode="original">Originál</button>
-                    <button type="button" data-source-mode="edit">Úpravy</button>
-                    <button type="button" data-source-mode="overlay">Překrytí</button>
+                    <button type="button" data-source-mode="original" data-view-icon="image" title="Originál" aria-label="Originál"></button>
+                    <button type="button" data-source-mode="overlay" data-view-icon="line" title="Podklad pro kreslení" aria-label="Podklad pro kreslení"></button>
+                    <button type="button" data-source-mode="edit" data-view-icon="wall" title="Upravit rozpoznaný plán" aria-label="Upravit rozpoznaný plán"></button>
+                    <button type="button" id="pdf-colors" data-view-icon="colors" title="Barevné značky" aria-label="Barevné značky" aria-pressed="false" hidden></button>
                     <button type="button" id="cad-scale" title="Nastavit skutečné rozměry výkresu" hidden>Měřítko</button>
                     <button type="button" id="pdf-rooms" title="Zvýraznit uzavřené místnosti" aria-pressed="false" hidden>Místnosti</button>
                     <select id="pdf-layer" aria-label="Pracovní vrstva PDF" title="Pracovní vrstva PDF" hidden>
@@ -138,7 +139,7 @@
         </div>
         <strong class="floor-name">1NP</strong>
     </footer>
-    <input type="file" id="project-file" accept=".cadgoom,application/json" hidden>
+    <input type="file" id="project-file" accept=".cg,.cadgoom,application/json" hidden>
     <input type="file" id="background-file" accept=".pdf,.dwg,.dxf,.svg,.png,.jpg,.jpeg,.webp,.bmp,.gif" hidden>
     <dialog id="project-menu" aria-label="Nabídka projektu">
         <div class="main-menu-layout">
@@ -187,6 +188,6 @@
     <article id="print-sheet"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=23"></script>
+    <script type="module" src="editor.js?v=24"></script>
 </body>
 </html>

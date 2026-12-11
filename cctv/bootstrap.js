@@ -62,7 +62,7 @@
             const updatedAuthScripts = new Set(['app', 'modal-ui', 'mobile-viewer', 'firebase-auth', 'account-profile']);
             const revisedPlanScripts = new Set(['shared-project', 'infrastructure-tools', 'project-legend', 'render', 'app', 'tablet-tools']);
             const loadEditorScripts = names => Promise.all(names.map(name => loadScript(
-                `${name}.js?v=${revisedPlanScripts.has(name) ? "20261209-trunk-delete" : (name === "account-profile" || name === "firebase-auth") ? "20261208-single-provider" : updatedAuthScripts.has(name) ? "20261207-account" : version}`, true)));
+                `${name}.js?v=${['plan-renderer','drawing-files','app'].includes(name) ? "20261211-cg" : revisedPlanScripts.has(name) ? "20261209-trunk-delete" : (name === "account-profile" || name === "firebase-auth") ? "20261208-single-provider" : updatedAuthScripts.has(name) ? "20261207-account" : version}`, true)));
             const iconEditor = scripts.indexOf('icon-editor');
             // Ordered classic scripts fetch in parallel without changing dependency order.
             await loadEditorScripts(scripts.slice(0, iconEditor));

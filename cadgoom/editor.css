@@ -90,6 +90,8 @@ main:is([data-theme=light],[data-theme=mono]) .workspace-whale { opacity: .12; f
 #source-view button { padding:5px 9px; font-size:12px; color:#e4e6ed; background:transparent; }
 #source-view button:hover { background:#383d45; }
 #source-view select { max-width:9rem; padding:4px 7px; color:#e4e6ed; font-size:12px; background:#383d45; border:0; border-radius:4px; }
+#source-view [data-view-icon] { width:32px; height:32px; padding:6px; }
+#source-view #pdf-colors svg { color:#bfdb85; }
 #source-view [aria-pressed=true] { background:#424952; color:#fff; }
 #source-view { flex-wrap:wrap; max-width:calc(100% - 20px); }
 #render-loading { position:absolute; inset:0; z-index:2; display:grid; place-items:center; background:#14171ac9; pointer-events:none; }

@@ -8,7 +8,7 @@ import {findSnap} from './snap.js?v=23';
 import {renderPrintSheet} from './print.js?v=23';
 import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=23';
 import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=23';
-import {drawingTypes, importDrawing} from './drawing-import.js?v=23';
+import {drawingTypes, importDrawing} from './drawing-import.js?v=24';
 import {OriginalPlan} from './original-plan.js?v=20';
 import {loadOriginal, originalDataUrl, originalFromDataUrl, SOURCE_FILE_LIMIT, storeOriginal} from './source-storage.js?v=14';
 import {withCadScale} from './drawing-scale.js?v=23';
@@ -81,6 +81,7 @@ const iconPaths = {
     arrow:'M4 20 20 4m-8 0h8v8',
     fixture:'M4 7h16v13H4zM8 3v4m8-4v4M4 12h16M8 16h2m4 0h2',
     landscape:'M12 17v4M8 17h8a4 4 0 0 0 2-7 6 6 0 1 0-12 0 4 4 0 0 0 2 7z',
+    colors:'M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 1-3.7 1.5 1.5 0 0 1 .8-2.8H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3ZM7 10h.1M10 6h.1M15 7h.1M18 11h.1',
     door:'M4 19h4m8 0h4M8 19V9m0 0a10 10 0 0 1 10 10',
     doorSingle:'M2 19h20M3 19V2a17 17 0 0 1 17 17',
     doorFixed:'M2 19h20M3 19V7a12 12 0 0 1 12 12m6 0-5.8-1.6',
@@ -232,7 +233,7 @@ function editableShapes() {
 
 function displayedShapes(shapes=plan.shapes) {
     const bg=plan.background;
-    const id=bg?.mode==='original'&&bg.source?.id;
+    const id=['original','overlay'].includes(bg?.mode)&&bg.source?.id;
     const hidden=plan.colorLayerHidden;
     const layer=workLayer();
     if (!id&&!hidden&&!layer) return shapes;
@@ -253,12 +254,14 @@ function updateBackground() {
     const hasColors=plan.shapes.some(isColorShape);
     sourceView.hidden=!bg?.source&&!hasColors;
     for (const button of sourceView.querySelectorAll('[data-source-mode]')) button.hidden=!bg?.source;
-    byId('cad-scale').hidden=!bg?.source;
+    byId('cad-scale').hidden=true;
     byId('cad-scale').title=bg?.estimatedScale?'Přibližné měřítko PDF · nastavte skutečnou délku':'Nastavit skutečné rozměry výkresu';
-    roomToggle.hidden=bg?.source?.type!=='pdf'||bg.mode==='original';
-    layerSelect.hidden=roomToggle.hidden;
+    roomToggle.hidden=true;
+    layerSelect.hidden=true;
     layerSelect.value=workLayer()??'building';
-    byId('remove-pdf-colors').hidden=!hasColors||layerSelect.hidden||workLayer()!=='color';
+    byId('remove-pdf-colors').hidden=true;
+    byId('pdf-colors').hidden=!hasColors||bg?.mode!=='edit';
+    byId('pdf-colors').setAttribute('aria-pressed',String(workLayer()==='color'));
     for (const button of sourceView.querySelectorAll('[data-source-mode]')) {
         button.setAttribute('aria-pressed',String(bg?.mode===button.dataset.sourceMode));
     }
@@ -1394,6 +1397,17 @@ function renderBackgroundProperties() {
     check.onchange=()=>edit({hidden:!check.checked});
     visibility.append('Zobrazit předlohu',check);
     properties.append(name);
+    if (bg.source) properties.append(action('Nastavit měřítko',()=>byId('cad-scale').click()));
+    if (bg.source?.type==='pdf') {
+        const layers=document.createElement('label');
+        layers.className='setting';
+        layers.append('Pracovní vrstva');
+        const select=layerSelect.cloneNode(true);
+        select.removeAttribute('id');select.hidden=false;select.value=workLayer();
+        select.onchange=()=>{layerSelect.value=select.value;layerSelect.dispatchEvent(new Event('change'));};
+        layers.append(select);
+        properties.append(layers,action('Zvýraznit místnosti',()=>{showPdfRooms=!showPdfRooms;queueDraw();}));
+    }
     if (bg.source?.type==='cad') {
         if (bg.mode==='overlay') properties.append(field('Krytí (%)',Math.round(bg.opacity*100),{min:5,max:100},opacity=>edit({opacity:opacity/100})));
         return;
@@ -1444,7 +1458,7 @@ async function saveProject() {
         } catch { /* Keep the editable project and preview downloadable. */ }
         finally { renderBusy('save',false); }
     }
-    download(JSON.stringify({...snapshot,...(originalFile?{originalFile}:{})}),'cadgoom','application/json');
+    download(JSON.stringify({...snapshot,...(originalFile?{originalFile}:{})}),'cg','application/json');
     if (plan===snapshot) cleanPlan=plan;
     notify(id&&!originalFile?'Výkres byl stažen s uloženým náhledem předlohy.':'Výkres byl stažen.');
 }
@@ -1465,7 +1479,7 @@ async function openProject(file) {
         }
         replacePlan(restorePdfRooms(next));
         notify('Výkres byl otevřen.');
-    } catch { notify('Soubor se nepodařilo otevřít. Vyberte platný výkres .cadgoom.'); }
+    } catch { notify('Soubor se nepodařilo otevřít. Vyberte platný výkres .cg.'); }
 }
 
 function choosePdfPage(count) {
@@ -1766,6 +1780,11 @@ for (const button of sourceView.querySelectorAll('[data-source-mode]')) {
         canvas.focus({preventScroll:true});
     };
 }
+for (const button of sourceView.querySelectorAll('[data-view-icon]')) icon(button,button.dataset.viewIcon);
+byId('pdf-colors').onclick=()=>{
+    layerSelect.value=workLayer()==='color'?'building':'color';
+    layerSelect.dispatchEvent(new Event('change'));
+};
 function editableBackground() {
     const bg=plan.background;
     return bg?.source?.type==='pdf'&&bg.mode!=='edit'?{...bg,mode:'edit',hidden:true}:bg;

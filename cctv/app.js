@@ -332,7 +332,7 @@ if(btnMenuOpenBIPS) {
         document.getElementById('mainMenuModal').style.display = 'none'; 
         if (window.showOpenFilePicker) {
             try {
-                const [handle] = await window.showOpenFilePicker({ types: [{ description: tr('Projekt CCTV'), accept: { 'application/json': PROJECT_FILE_EXTENSIONS } }] });
+                const [handle] = await window.showOpenFilePicker({ types: [{ description: tr('Projekt CCTV'), accept: { 'application/json': [...PROJECT_FILE_EXTENSIONS,'.cg','.cadgoom'] } }] });
                 const file = await handle.getFile(); if(await window.openGoomFile(file))currentFileHandle = /\.(tech|cctv|bips)$/i.test(file.name)?handle:null;
             } catch (e) {} 
         } else { document.getElementById('bipsLoader').click(); }
@@ -1237,7 +1237,7 @@ async function initProject() {
                 if (!window.getFirebaseUser?.()) { showWelcomeScreen(); return; }
                 if (window.showOpenFilePicker) {
                     try {
-                        const [handle] = await window.showOpenFilePicker({ types: [{ description: tr('Projekt CCTV'), accept: { 'application/json': PROJECT_FILE_EXTENSIONS } }] });
+                        const [handle] = await window.showOpenFilePicker({ types: [{ description: tr('Projekt CCTV'), accept: { 'application/json': [...PROJECT_FILE_EXTENSIONS,'.cg','.cadgoom'] } }] });
                         const file = await handle.getFile();
                         if (await window.openGoomFile(file)) currentFileHandle = /\.(tech|cctv|bips)$/i.test(file.name)?handle:null;
                     } catch (error) {

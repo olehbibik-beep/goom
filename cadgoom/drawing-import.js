@@ -2,7 +2,7 @@ import {editableShapes, sourceBounds} from './import-geometry.js?v=23';
 import {runImportWorker} from './import-worker-client.js?v=12';
 import {readCad} from './cad-import.js?v=14';
 import {makeCadReference} from './cad-reference.js?v=15';
-import {recognizeCadOpenings} from './cad-openings.js?v=23';
+import {recognizeCadOpenings} from './cad-openings.js?v=24';
 import {recognizeCadWalls} from './cad-walls.js?v=21';
 import {readPdf} from './pdf-import.js?v=23';
 import {readSvg} from './svg-import.js?v=12';
@@ -83,11 +83,12 @@ function standardizeWindows(openings,scale,capacity) {
 
 function buildingElements(drawing,{width,height,scale,origin,limit,weight,traced,splitColors}) {
     const paths=splitColors?drawing.paths.filter(path=>!isMark(path)&&!path.dash):drawing.paths;
-    const {openings,removed}=recognizeCadOpenings({...drawing,paths},{width,height,scale,limit:Math.min(500,limit),traced,suggest:splitColors});
+    const columns=splitColors?recognizePdfStructure(paths,[],[],scale,180).columns:[];
+    const {openings,removed}=recognizeCadOpenings({...drawing,paths},{width,height,scale,limit:Math.min(500,limit),traced,suggest:splitColors,columns});
     if (splitColors&&drawing.overview) {
         const preview=drawing.overview;
         const measure=recognizeCadOpenings({...preview,paths:preview.paths.filter(path=>!isMark(path)&&!path.dash)},
-            {width,height,scale,limit:Math.min(500,limit),traced:true,suggest:true});
+            {width,height,scale,limit:Math.min(500,limit),traced:true,suggest:true,columns});
         for (const opening of measure.openings) {
             const axis=frame(opening.a,opening.b);
             const center=point(opening.a,axis.direction,axis.length/2);

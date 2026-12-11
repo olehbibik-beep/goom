@@ -362,7 +362,13 @@ function makeVectorPlan(dxf) {
 }
 async function importPlanSource(file, floor) {
     let image, imgData, vectorPlan=null, pdfSource=null, rasterSource=null, pdfPage=1, pdfState,originalImage;
-    if (/\.pdf$/i.test(file.name) || file.type==='application/pdf') {
+    if (/\.(cg|cadgoom)$/i.test(file.name)) {
+        const {readCg}=await import('../cadgoom/cg-file.js?v=24');
+        const imported=await readCg(file,SVGPlanContext);
+        vectorPlan=imported.vectorPlan;
+        imgData='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(imported.svg)));
+        image=await loadPlanImage(imgData);
+    } else if (/\.pdf$/i.test(file.name) || file.type==='application/pdf') {
         pdfSource = (await fileDataURL(file)).replace(/^data:[^,]*,/, 'data:application/pdf;base64,');
         const candidate = { pdfSource, pdfPage };
         await getPlanPdfPage(candidate);

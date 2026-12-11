@@ -17,7 +17,7 @@
    file=new File([file],file.name.replace(/\.xcx$/i,'.'+extension),{type:file.type});
   }
   if(['tech','bips','cctv'].includes(extension))return window.withGoomBusy(() => importFileContent(file));
-  if(['pdf','dxf','dwg','png','jpg','jpeg','webp','bmp','gif','svg'].includes(extension))return window.importGoomDrawing(file);
+  if(['cg','cadgoom','pdf','dxf','dwg','png','jpg','jpeg','webp','bmp','gif','svg'].includes(extension))return window.importGoomDrawing(file);
   await showAppAlert(words('Tento formát není podporován.','This file format is not supported.','Dieses Dateiformat wird nicht unterstützt.','Этот формат файла не поддерживается.','Ten format pliku nie jest obsługiwany.'));return false;
  };
  const overlay=document.createElement('div');overlay.id='fileDropOverlay';overlay.hidden=true;document.body.append(overlay);let depth=0;

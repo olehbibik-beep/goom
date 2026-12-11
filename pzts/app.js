@@ -327,7 +327,7 @@ if(btnMenuOpenBIPS) {
         document.getElementById('mainMenuModal').style.display = 'none'; 
         if (window.showOpenFilePicker) {
             try {
-                const [handle] = await window.showOpenFilePicker({ types: [{ description: 'TECH Projekt', accept: {'application/json': ['.tech', '.cctv', '.bips', '.dxf', '.dwg', '.xcx']} }] });
+                const [handle] = await window.showOpenFilePicker({ types: [{ description: 'TECH Projekt', accept: {'application/json': ['.cg', '.cadgoom', '.tech', '.cctv', '.bips', '.dxf', '.dwg', '.xcx']} }] });
                 const file = await handle.getFile(); if(await window.openGoomFile(file))currentFileHandle = /\.(tech|cctv|bips)$/i.test(file.name)?handle:null;
             } catch (e) {} 
         } else { document.getElementById('bipsLoader').click(); }
@@ -1229,7 +1229,7 @@ async function initProject() {
                 if (!window.getFirebaseUser?.()) { showWelcomeScreen(); return; }
                 if (window.showOpenFilePicker) {
                     try {
-                        const [handle] = await window.showOpenFilePicker({ types: [{ description: 'TECH Projekt', accept: {'application/json': ['.tech', '.cctv', '.bips']} }] });
+                        const [handle] = await window.showOpenFilePicker({ types: [{ description: 'TECH Projekt', accept: {'application/json': ['.cg', '.cadgoom', '.tech', '.cctv', '.bips']} }] });
                         const file = await handle.getFile();
                         if (await window.openGoomFile(file)) currentFileHandle = /\.(tech|cctv|bips)$/i.test(file.name)?handle:null;
                     } catch (error) {

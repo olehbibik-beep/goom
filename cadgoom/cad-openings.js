@@ -362,7 +362,21 @@ function fragmentedArcs(segments,low,high,accept,pdf=false) {
     }
 }
 
-export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=false,suggest=false}) {
+export function columnBlocksOpening(opening,columns,lines,scale) {
+    if (opening.kind!=='doorSpan') return false;
+    const axis=frame(opening.a,opening.b);
+    const nearby=columns.some(column=>projectOntoEdge(column.a,opening).distance<column.columnWidth*.8+.3/scale);
+    if (!nearby) return false;
+    return lines.some(line=>{
+        const edge=frame(line.a,line.b);
+        if (edge.length<axis.length*1.35||Math.abs(dot(edge.direction,axis.direction))<.995) return false;
+        if ([opening.a,opening.b].some(at=>projectOntoEdge(at,line).distance>.18/scale)) return false;
+        const along=[line.a,line.b].map(at=>dot(vector(opening.a,at),axis.direction)).sort((a,b)=>a-b);
+        return along[0]<-axis.length*.15&&along[1]>axis.length*1.15;
+    });
+}
+
+export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=false,suggest=false,columns=[]}) {
     const result=[], possible=[], used=new Set(), removed=new Set();
     if (limit<=0) return {openings:result,removed};
     // A flattened sheet has drawing coordinates much smaller than full-size model space.
@@ -370,8 +384,10 @@ export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=fa
     const low=(sheet?3:480)/scale, high=(sheet?32:2600)/scale;
     const detectionLow=sheet&&suggest ? .95/scale : low;
     const {segments,near}=segmentIndex(drawing.paths,high/2,detectionLow);
+    const wallLines=[...segments.filter(standalone),...(drawing.straight??[]).map(({points:[a,b]})=>({a,b}))];
     function accept(candidate) {
         if (!candidate||result.length>=limit||candidate.paths.some(path=>used.has(path))) return false;
+        if (columnBlocksOpening(candidate,columns,wallLines,scale)) return false;
         const {paths,score,...opening}=candidate;
         if (suggest&&result.some(other=>sameDoor(opening,other,.38/scale))) {
             if (!opening.suggested) paths.forEach(path=>removed.add(path));
