@@ -1,4 +1,4 @@
-import {cross, distance, dot, frame, point, vector} from './geometry.js?v=14';
+import {cross, distance, dot, frame, point, projectOntoEdge, vector} from './geometry.js?v=14';
 
 function quarterArc(path,traced,loose=false) {
     if (path.closed||path.points.length<(loose?3:traced?4:5)) return null;
@@ -45,6 +45,23 @@ function segmentIndex(paths,cellSize,min) {
 const otherEnd=(line,at)=>distance(line.a,at)<distance(line.b,at)?line.b:line.a;
 const standalone=line=>!line.path.closed&&line.path.points.length===2;
 
+function thresholdEdges(pivot,jamb,near,tolerance) {
+    return near(pivot,tolerance).filter(edge=>standalone(edge)&&distance(otherEnd(edge,pivot),jamb)<=tolerance);
+}
+
+function wallEnds(pivot,jamb,near,tolerance,ignored) {
+    const {direction,length}=frame(pivot,jamb);
+    const continues=(at,sign)=>near(at,tolerance).some(edge=>!ignored.has(edge.path)&&edge.length>=length*.42&&
+        sign*dot(direction,frame(at,otherEnd(edge,at)).direction)>.87);
+    return Number(continues(pivot,-1))+Number(continues(jamb,1));
+}
+
+function parallelThresholds(edges,pivot,jamb,separation) {
+    const {normal}=frame(pivot,jamb);
+    const offsets=edges.map(edge=>dot(normal,vector(pivot,distance(pivot,edge.a)<distance(pivot,edge.b)?edge.a:edge.b)));
+    return Math.max(...offsets)-Math.min(...offsets)>separation;
+}
+
 function hasJamb(near,at,direction,tolerance,span,excluded) {
     return near(at,tolerance).some(line=>!excluded.has(line.path)&&line.length<span*.55
         && Math.abs(dot(frame(line.a,line.b).direction,direction))<.2);
@@ -54,7 +71,7 @@ function doorCandidate(arc,near,traced,suggest) {
     const {a,b,pivot,radius,path}=arc;
     const arcPaths=path.parts||[path];
     const gap=radius*(traced?.17:.11);
-    let proposal;
+    let proposal, measured;
     for (const [jamb,tip] of [[a,b],[b,a]]) {
         const leaf=near(pivot,gap).filter(line=>!arcPaths.includes(line.path)&&distance(otherEnd(line,pivot),tip)<gap)
             .sort((l,r)=>distance(otherEnd(l,pivot),tip)-distance(otherEnd(r,pivot),tip))[0];
@@ -66,12 +83,152 @@ function doorCandidate(arc,near,traced,suggest) {
         const jambAt=at=>hasJamb(near,at,direction,gap,radius,ignored);
         const supported=wallAt(jamb,1)||jambAt(jamb);
         const opening={kind:'doorSpan',a:pivot,b:jamb,side:Math.sign(cross(direction,vector(pivot,tip)))||1,hinge:1};
+        const thresholds=suggest?thresholdEdges(pivot,jamb,near,radius*.19).filter(edge=>!ignored.has(edge.path)):[];
+        const beyond=new Set([...ignored,...thresholds.map(edge=>edge.path)]);
+        if (thresholds.length&&(leaf||parallelThresholds(thresholds,pivot,jamb,radius*.014)||
+            wallEnds(pivot,jamb,near,gap,beyond)||hasJamb(near,pivot,direction,gap,radius,beyond)||
+            hasJamb(near,jamb,direction,gap,radius,beyond))) {
+            const score=2+5*Number(Boolean(leaf))+.25*(Number(supported)+Number(wallAt(pivot,-1))+Number(jambAt(pivot)));
+            const threshold=thresholds.reduce((best,edge)=>distance(otherEnd(edge,pivot),jamb)<distance(otherEnd(best,pivot),jamb)?edge:best);
+            const b=otherEnd(threshold,pivot), a=b===threshold.a?threshold.b:threshold.a;
+            const candidate={...opening,a,b,side:Math.sign(cross(vector(a,b),vector(a,tip)))||opening.side,
+                paths:[...arcPaths,...thresholds.map(edge=>edge.path),
+                ...(leaf&&standalone(leaf)?[leaf.path]:[])]};
+            if (!measured||score>measured.score) measured={score,candidate};
+            continue;
+        }
         if (leaf ? supported||jambAt(pivot) : supported&&wallAt(pivot,-1)) {
-            return {...opening,paths:[...arcPaths,...(leaf&&standalone(leaf)?[leaf.path]:[])]};
+            const candidate={...opening,paths:[...arcPaths,...(leaf&&standalone(leaf)?[leaf.path]:[])]};
+            const score=leaf?6:1;
+            if (!measured||score>measured.score) measured={score,candidate};
         }
         if (suggest&&(leaf||supported||wallAt(pivot,-1))) proposal??={...opening,suggested:true,paths:arcPaths};
     }
-    return proposal;
+    return measured?.candidate??proposal;
+}
+
+function tracedDoor(path,near,low,high,tolerance) {
+    const points=path.points;
+    if (path.closed||points.length<3||points.length>40) return null;
+    let best;
+    function check(pivot,tip,arc,leaf) {
+        const {direction,length:radius}=frame(pivot,tip);
+        if (radius<low||radius>high) return;
+        const end=arc.at(-1), sweep=cross(direction,vector(pivot,end));
+        const circleError=Math.max(...arc.map(at=>Math.abs(distance(at,pivot)-radius)));
+        if (circleError>Math.max(tolerance,radius*.14)||Math.abs(sweep)<radius*.82||
+            Math.abs(dot(direction,vector(pivot,end)))>radius*.32) return;
+        const sign=Math.sign(sweep);
+        let last=0;
+        for (const at of arc) {
+            const delta=vector(pivot,at);
+            const angle=Math.atan2(sign*cross(direction,delta),dot(direction,delta));
+            if (angle<last-.12||angle>1.92) return;
+            last=angle;
+        }
+        const along={x:-direction.y*sign,y:direction.x*sign};
+        const jamb=point(pivot,along,radius);
+        const search=Math.max(tolerance*2,radius*.21);
+        const thresholds=thresholdEdges(pivot,jamb,near,search*.7);
+        const wallAt=(at,side)=>near(at,search).some(edge=>edge.path!==path&&edge.path!==leaf?.path&&
+            edge.length>=radius*.42&&side*dot(along,frame(at,otherEnd(edge,at)).direction)>.87);
+        const walls=Number(wallAt(pivot,-1))+Number(wallAt(jamb,1));
+        if (!walls&&!thresholds.length) return;
+        const score=walls+Number(Boolean(thresholds.length))-circleError/radius;
+        if (!best||score>best.score) best={score,kind:'doorSpan',a:pivot,b:jamb,side:-sign,hinge:1,
+            paths:[path,...new Set([...thresholds,...(leaf&&standalone(leaf)?[leaf]:[])].map(edge=>edge.path))]};
+    }
+    for (const ordered of [points,[...points].reverse()]) {
+        const [start,second]=ordered;
+        if (ordered.length>=4) check(start,second,ordered.slice(2));
+        for (const leaf of near(start,tolerance)) {
+            if (leaf.path===path||leaf.length<low||leaf.length>high) continue;
+            check(otherEnd(leaf,start),start,ordered.slice(1),leaf);
+        }
+    }
+    if (!best) return null;
+    const {score,...door}=best;
+    return door;
+}
+
+function segmentedDoor(leaf,near,scale) {
+    const radius=leaf.length;
+    const contact=Math.min(.18/scale,radius*.11);
+    const tolerance=Math.max(.14/scale,radius*.065);
+    let bestDoor;
+    for (const [pivot,tip] of [[leaf.a,leaf.b],[leaf.b,leaf.a]]) {
+        const {direction}=frame(pivot,tip);
+        for (const side of [-1,1]) {
+            const jamb=point(pivot,{x:direction.y*side,y:-direction.x*side},radius);
+            const thresholds=thresholdEdges(pivot,jamb,near,Math.max(.16/scale,radius*.09));
+            if (!thresholds.length) continue;
+            const double=parallelThresholds(thresholds,pivot,jamb,.025/scale);
+            const evidence=wallEnds(pivot,jamb,near,Math.max(.48/scale,radius*.18),new Set([leaf.path]));
+            if (!double&&!evidence) continue;
+            const paths=new Set([leaf.path]);
+            let at=tip, turn=0;
+            while (turn<1.38&&paths.size<25) {
+                let best;
+                for (const edge of near(at,contact)) {
+                    if (!standalone(edge)||paths.has(edge.path)||edge.length>radius*.48) continue;
+                    const next=otherEnd(edge,at), delta=vector(pivot,next);
+                    const angle=Math.atan2(-side*cross(direction,delta),dot(direction,delta));
+                    const error=Math.abs(distance(pivot,next)-radius);
+                    if (angle<turn+.015||angle>Math.min(1.82,turn+.48)||error>tolerance) continue;
+                    const score=error+distance(at,next)*.06;
+                    if (!best||score<best.score) best={edge,next,angle,score};
+                }
+                if (!best) break;
+                paths.add(best.edge.path);
+                at=best.next;
+                turn=best.angle;
+            }
+            if (turn<1.38||paths.size<5) continue;
+            for (const threshold of thresholds) paths.add(threshold.path);
+            const score=Number(double)*3+evidence+turn/2;
+            if (!bestDoor||score>bestDoor.score) bestDoor={score,kind:'doorSpan',a:pivot,b:jamb,hinge:1,side,paths:[...paths]};
+        }
+    }
+    return bestDoor;
+}
+
+function sameDoor(first,second,tolerance) {
+    if (first.kind!=='doorSpan'||second.kind!=='doorSpan') return false;
+    const gap=Math.min(distance(first.a,second.a)+distance(first.b,second.b),
+        distance(first.a,second.b)+distance(first.b,second.a));
+    if (gap<tolerance*2) return true;
+    if (distance(first.a,second.a)>tolerance) return false;
+    const tip=door=>{
+        const {normal,length}=frame(door.a,door.b);
+        return point(door.a,normal,length*door.side);
+    };
+    return distance(first.b,tip(second))+distance(second.b,tip(first))<tolerance*2;
+}
+
+function orientPdfDoors(openings,straight,scale) {
+    const walls=straight.map(({points:[a,b]})=>({a,b,...frame(a,b)}));
+    const tolerance=.49/scale;
+    function support(door) {
+        const {direction,normal,length}=frame(door.a,door.b);
+        let score=0;
+        for (const wall of walls) {
+            if (wall.length<length*1.2||Math.abs(dot(wall.direction,direction))<.995) continue;
+            const offsets=[wall.a,wall.b].map(at=>vector(door.a,at));
+            const lateral=Math.max(...offsets.map(offset=>Math.abs(dot(offset,normal))));
+            if (lateral>tolerance) continue;
+            const [a,b]=offsets.map(offset=>dot(offset,direction)).sort((a,b)=>a-b);
+            if (b< -tolerance||a>length+tolerance) continue;
+            const beyond=Math.min(length,Math.max(0,-a,b-length));
+            score=Math.max(score,beyond/length*(1-lateral/tolerance*.45));
+        }
+        return score;
+    }
+    for (const door of openings) {
+        if (door.kind!=='doorSpan'||door.suggested) continue;
+        const {normal,length}=frame(door.a,door.b);
+        const alternative={...door,b:point(door.a,normal,length*door.side),side:-door.side};
+        if (support(alternative)>Math.max(.5,support(door)+.35)) Object.assign(door,alternative);
+    }
 }
 
 function windowCandidate(line,near) {
@@ -94,7 +251,7 @@ function windowCandidate(line,near) {
     return {kind:'windowSpan',a,b,side:1,hinge:1,thickness:right.offset/.32,paths};
 }
 
-function fragmentedArcs(segments,low,high,accept) {
+function fragmentedArcs(segments,low,high,accept,pdf=false) {
     const joints=new Map();
     const unit=Math.max(.001,low*.018);
     const key=p=>`${Math.round(p.x/unit)},${Math.round(p.y/unit)}`;
@@ -118,7 +275,7 @@ function fragmentedArcs(segments,low,high,accept) {
                         const next=otherEnd(edge,current), direction=frame(current,next).direction;
                         const angle=Math.abs(Math.atan2(cross(turn,direction),dot(turn,direction)));
                         return {edge,next,angle};
-                    }).filter(({angle})=>angle>.045&&angle<.95);
+                    }).filter(({angle})=>angle>(pdf?-.01:.045)&&angle<.95);
                 if (options.length!==1) break;
                 const {edge,next}=options[0];
                 chain.add(edge);
@@ -147,7 +304,11 @@ export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=fa
     const {segments,near}=segmentIndex(drawing.paths,high/2,detectionLow);
     function accept(candidate) {
         if (!candidate||result.length>=limit||candidate.paths.some(path=>used.has(path))) return false;
-        const {paths,...opening}=candidate;
+        const {paths,score,...opening}=candidate;
+        if (suggest&&result.some(other=>sameDoor(opening,other,.38/scale))) {
+            if (!opening.suggested) paths.forEach(path=>removed.add(path));
+            return false;
+        }
         paths.forEach(path=>used.add(path));
         if (!opening.suggested) paths.forEach(path=>removed.add(path));
         result.push(opening);
@@ -155,13 +316,23 @@ export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=fa
     }
     function consider(arc,traced,approximate=false) {
         const candidate=doorCandidate(arc,near,traced,suggest);
-        if (candidate&&(candidate.suggested||approximate||arc.radius<low)) {
+        if (candidate&&(candidate.suggested||approximate||(!suggest&&arc.radius<low))) {
             if (possible.length<150) possible.push({...candidate,suggested:true});
             return false;
         }
         return accept(candidate);
     }
+    if (suggest) {
+        const candidates=[];
+        for (const leaf of segments) {
+            if (!standalone(leaf)||leaf.length<1.35/scale||leaf.length>12/scale||used.has(leaf.path)) continue;
+            const door=segmentedDoor(leaf,near,scale);
+            if (door) candidates.push(door);
+        }
+        for (const door of candidates.sort((a,b)=>b.score-a.score)) accept(door);
+    }
     for (const path of drawing.paths) {
+        if (used.has(path)) continue;
         const arc=quarterArc(path,traced);
         if (arc&&arc.radius>=detectionLow&&arc.radius<=high) consider(arc,traced);
         else if (suggest) {
@@ -169,12 +340,38 @@ export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=fa
             if (rough&&rough.radius>=detectionLow&&rough.radius<=high) consider(rough,true,true);
         }
     }
-    fragmentedArcs(segments.filter(segment=>!used.has(segment.path)),detectionLow,high,arc=>consider(arc,true));
+    fragmentedArcs(segments.filter(segment=>!used.has(segment.path)),detectionLow,high,arc=>consider(arc,true),suggest);
+    if (suggest) for (const path of drawing.paths) {
+        if (!used.has(path)) accept(tracedDoor(path,near,1.35/scale,12/scale,.21/scale));
+    }
     for (const line of segments) {
         if (standalone(line)&&line.length>=low&&line.length<=high&&!used.has(line.path)) accept(windowCandidate(line,near));
     }
     for (const candidate of possible) {
         if (!result.some(other=>distance(other.a,candidate.a)<low*.18&&distance(other.b,candidate.b)<low*.18)) accept(candidate);
+    }
+    if (suggest) {
+        if (drawing.straight?.length) orientPdfDoors(result,drawing.straight,scale);
+        const doors=result.filter(door=>door.kind==='doorSpan'&&!door.suggested).map(door=>{
+            const axis=frame(door.a,door.b);
+            return {...door,...axis,leaf:{a:door.a,b:point(door.a,axis.normal,axis.length*door.side)}};
+        });
+        for (const path of drawing.paths) {
+            if (!path.raster||path.closed||removed.has(path)) continue;
+            const ends=distance(path.points[0],path.points.at(-1));
+            if (ends<.65/scale) continue;
+            const matches=doors.some(door=>{
+                const tolerance=Math.min(.38/scale,door.length*.17);
+                if (ends<door.length*.36||distance(path.points[0],door.a)>door.length+tolerance) return false;
+                return path.points.every(at=>{
+                    const relative=vector(door.a,at);
+                    return projectOntoEdge(at,door.leaf).distance<=tolerance||projectOntoEdge(at,door).distance<=tolerance||
+                        (Math.abs(distance(door.a,at)-door.length)<=tolerance&&dot(relative,door.direction)>=-tolerance&&
+                        dot(relative,door.normal)*door.side>=-tolerance);
+                });
+            });
+            if (matches) removed.add(path);
+        }
     }
     return {openings:result,removed};
 }

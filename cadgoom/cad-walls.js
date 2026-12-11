@@ -48,7 +48,7 @@ function closeWallJunctions(walls) {
     });
 }
 
-export function recognizeCadWalls(paths,{scale,width,height,limit}) {
+export function recognizeCadWalls(paths,{scale,width,height,limit,join=true}) {
     const walls=[], removed=new Set();
     if (limit<=0) return {walls,removed};
     const sheet=Math.max(width,height)<2000;
@@ -99,5 +99,5 @@ export function recognizeCadWalls(paths,{scale,width,height,limit}) {
             removed.add(other.path);
         }
     }
-    return {walls:closeWallJunctions(walls),removed};
+    return {walls:join?closeWallJunctions(walls):walls,removed};
 }

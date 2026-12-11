@@ -8,7 +8,7 @@ import {findSnap} from './snap.js?v=20';
 import {renderPrintSheet} from './print.js?v=20';
 import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=20';
 import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=20';
-import {drawingTypes, importDrawing} from './drawing-import.js?v=20';
+import {drawingTypes, importDrawing} from './drawing-import.js?v=21';
 import {OriginalPlan} from './original-plan.js?v=20';
 import {loadOriginal, originalDataUrl, originalFromDataUrl, SOURCE_FILE_LIMIT, storeOriginal} from './source-storage.js?v=14';
 import {withCadScale} from './drawing-scale.js?v=20';
@@ -1454,7 +1454,7 @@ async function importBackground(file) {
         };
         const result=await importDrawing(file,5000-retainedShapes().length,choosePdfPage);
         if (token!==backgroundIO || !result) { if (token===backgroundIO) notify(''); return; }
-        const {shapes,background,page,warnings,traced,reference,walls,openings,columns,suggested,repaired,sheetScaleUncertain}=result;
+        const {shapes,background,page,warnings,traced,reference,walls,openings,columns,suggested,repaired,junctions,sheetScaleUncertain}=result;
         if (!shapes.length && !background) throw Error('Soubor neobsahuje podporovanou 2D geometrii.');
         if (background) {
             const id=crypto.randomUUID();
@@ -1483,7 +1483,8 @@ async function importBackground(file) {
             const scaleSummary=background?.estimatedScale?' Přibližné měřítko PDF · upřesněte v nabídce Měřítko.'
                 :sheetScaleUncertain?' Ověřte skutečné rozměry v nabídce Měřítko.':'';
             const wallSummary=walls?` Stěny: ${number.format(walls)}.`:'';
-            const repairSummary=repaired?` Navázané čáry: ${number.format(repaired)}.`:'';
+            const repairSummary=(junctions?` Napojené stěny: ${number.format(junctions)}.`:'')+
+                (repaired?` Navázané čáry: ${number.format(repaired)}.`:'');
             const summary=parts+wallSummary+columnSummary+openingSummary+suggestionSummary+repairSummary+scaleSummary;
             notify(warnings.length?`${summary} ${warnings.slice(0,5).join(', ')}.`:summary);
         }

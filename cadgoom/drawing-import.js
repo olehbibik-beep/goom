@@ -2,13 +2,14 @@ import {editableShapes, sourceBounds} from './import-geometry.js?v=20';
 import {runImportWorker} from './import-worker-client.js?v=12';
 import {readCad} from './cad-import.js?v=14';
 import {makeCadReference} from './cad-reference.js?v=15';
-import {recognizeCadOpenings} from './cad-openings.js?v=20';
-import {recognizeCadWalls} from './cad-walls.js?v=18';
+import {recognizeCadOpenings} from './cad-openings.js?v=21';
+import {recognizeCadWalls} from './cad-walls.js?v=21';
 import {readPdf} from './pdf-import.js?v=20';
 import {readSvg} from './svg-import.js?v=12';
 import {isColorInk} from './import-ink.js?v=19';
 import {bridgePdfGaps} from './pdf-continuity.js?v=19';
 import {recognizePdfStructure,suggestPdfDoorGaps} from './pdf-structure.js?v=20';
+import {recoverPdfRooms} from './pdf-rooms.js?v=21';
 import {scaleDrawingShapes} from './drawing-scale.js?v=20';
 import {distance,frame,MAX_COORDINATE,point} from './geometry.js?v=20';
 
@@ -35,7 +36,7 @@ async function traceCanvas(source,separateColor,coverage) {
     const {data:pixels}=source.getContext('2d').getImageData(0,0,width,height);
     const buffers=[pixels.buffer];
     if (coverage) buffers.push(coverage.buffer);
-    const drawing=await runImportWorker(new URL('./raster-trace-worker.js?v=19',import.meta.url),
+    const drawing=await runImportWorker(new URL('./raster-trace-worker.js?v=21',import.meta.url),
         {width,height,pixels,separateColor,coverage},buffers,'Rozpoznání čar',75000);
     return {drawing,width};
 }
@@ -83,21 +84,27 @@ function buildingElements(drawing,{width,height,scale,origin,limit,weight,traced
     const {openings,removed}=recognizeCadOpenings({...drawing,paths},{width,height,scale,limit:Math.min(500,limit),traced,suggest:splitColors});
     const outlines=paths.filter(path=>!removed.has(path));
     const bridges=splitColors?bridgePdfGaps(outlines,drawing.paths.filter(isMark),openings,scale):[];
-    const {walls,removed:wallPaths}=recognizeCadWalls(outlines,{width,height,scale,limit:Math.min(550,limit-openings.length)});
+    const {walls,removed:wallPaths}=recognizeCadWalls(outlines,{width,height,scale,limit:Math.min(550,limit-openings.length),join:!splitColors});
     const extra=splitColors?recognizePdfStructure(outlines.filter(path=>!wallPaths.has(path)),bridges,walls,scale,
         Math.min(550,limit-walls.length-openings.length)):{columns:[],thinWalls:[],removed:new Set()};
     walls.push(...extra.thinWalls);
     if (splitColors) walls.push(...standardizeWindows(openings,scale,limit-walls.length-openings.length-extra.columns.length));
     if (splitColors) openings.push(...suggestPdfDoorGaps(walls,outlines,openings,scale,
         Math.min(80,limit-walls.length-openings.length-extra.columns.length)));
+    const structure=splitColors?recoverPdfRooms([...outlines.filter(path=>!wallPaths.has(path)&&!extra.removed.has(path)),
+        ...(drawing.straight||[])],
+        walls,extra.columns,openings,bridges,scale,Math.min(450,limit-walls.length-openings.length-extra.columns.length)):
+        {walls,removed:[],bridges,junctions:0};
     const converted=openingShapes(openings,origin,scale,weight*1.25);
     for (const path of wallPaths) removed.add(path);
     for (const path of extra.removed) removed.add(path);
-    converted.push(...openingShapes(walls.map(wall=>({...wall,kind:'wall'})),origin,scale,weight));
+    for (const path of structure.removed) removed.add(path);
+    converted.push(...openingShapes(structure.walls.map(wall=>({...wall,kind:'wall'})),origin,scale,weight));
     converted.push(...extra.columns.map(column=>({id:crypto.randomUUID(),kind:'fixture',symbol:'squareColumn',
         a:{x:(column.a.x-origin.x)*scale,y:(column.a.y-origin.y)*scale},rotation:column.rotation,size:1,
         columnWidth:column.columnWidth*scale})));
-    return {converted,removed,bridges,walls:walls.length,openings:openings.length,columns:extra.columns.length};
+    return {converted,removed,bridges:structure.bridges,walls:structure.walls.length,openings:openings.length,
+        columns:extra.columns.length,junctions:structure.junctions};
 }
 
 function importCadDrawing(file,{drawing,scale},limit) {
@@ -145,8 +152,10 @@ export async function importDrawing(file,limit,choosePage) {
             const scale=width/trace.width;
             if (result) {
                 const factor=scale/result.scale;
+                result.drawing.straight=trace.drawing.straight?.map(path=>({...path,
+                    points:path.points.map(p=>({x:p.x*factor,y:p.y*factor}))}));
                 for (const path of trace.drawing.paths) {
-                    result.drawing.paths.push({...path,points:path.points.map(p=>({x:p.x*factor,y:p.y*factor}))});
+                    result.drawing.paths.push({...path,points:path.points.map(p=>({x:p.x*factor,y:p.y*factor})),raster:true});
                 }
                 for (const warning of trace.drawing.warnings) result.drawing.warnings.add(warning);
             } else {
@@ -160,7 +169,7 @@ export async function importDrawing(file,limit,choosePage) {
     }
     const {drawing,scale,origin}=result;
     const weight=Math.min(5,width/5500);
-    const {converted,removed,bridges,walls,openings,columns}=canvas&&drawing.paths.length
+    const {converted,removed,bridges,walls,openings,columns,junctions}=canvas&&drawing.paths.length
         ? buildingElements(drawing,{scale,origin,width,height:width*canvas.height/canvas.width,limit,weight,traced,splitColors:Boolean(page)})
         : {converted:[],removed:new Set(),bridges:[],walls:0,openings:0};
     let paths=drawing.paths.filter(path=>!removed.has(path));
@@ -189,6 +198,6 @@ export async function importDrawing(file,limit,choosePage) {
         if (shape.thickness>1200) shape.thickness=1200;
         if (shape.weight>1200) shape.weight=1200;
     }
-    return {shapes:scaled,background,page,traced,walls,openings,columns,suggested:converted.filter(shape=>shape.suggested).length,
+    return {shapes:scaled,background,page,traced,walls,openings,columns,junctions,suggested:converted.filter(shape=>shape.suggested).length,
         repaired:repairs.length,warnings:[...drawing.warnings]};
 }
