@@ -4,7 +4,7 @@ import {freeOpening, openingEdge, swingLeaves, wallOutline, wallParts} from './c
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
     dark: {ink:'#c3d3de', wall:'#424c55', glass:'#58bdf6', selection:'#76d6ff', selectedWall:'#2a516c'},
-    mono: {ink:'#141414',wall:'#dfdfdf',glass:'#141414',selection:'#555555',selectedWall:'#bfbfbf'},
+    mono: {ink:'#000000',wall:'#000000',glass:'#000000',selection:'#087b74',selectedWall:'#a4d6ce'},
     blueprint: {ink:'#eff6ff',wall:'#2f5985',glass:'#a3ddff',selection:'#85faff',selectedWall:'#337394'}
 };
 const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 2});
@@ -240,7 +240,7 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumL
             const opening=freeOpening(shape);
             ctx.save();
             if (shape.suggested) ctx.setLineDash([ctx.lineWidth*3,ctx.lineWidth*2]);
-            const palette=shape.suggested?{...colors,ink:['dark','blueprint'].includes(theme)?'#f2b85c':'#8c4f00'}:colors;
+            const palette=shape.suggested&&theme!=='mono'?{...colors,ink:['dark','blueprint'].includes(theme)?'#f2b85c':'#8c4f00'}:colors;
             renderOpening(ctx,shape,opening,shape.thickness??Math.min(200,opening.width*.22),highlighted,palette);
             ctx.restore();
             continue;

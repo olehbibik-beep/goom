@@ -1,11 +1,11 @@
 import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isBoundRoom, isOpening, isOpeningSpan, isSwinging,
-    MAX_COORDINATE, MAX_SHAPES, nearestWall, noteFrame, placementConflicts, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=23';
+    MAX_COORDINATE, MAX_SHAPES, nearestWall, noteFrame, placementConflicts, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=26';
 import {freeOpening, openingEdge, swingHit} from './construction.js?v=23';
 import {drawDaylight} from './daylight.js?v=23';
-import {dimensionPoints, drawPlan, drawingBounds, pathInView,roomArea} from './render.js?v=25';
+import {dimensionPoints, drawPlan, drawingBounds, pathInView,roomArea} from './render.js?v=26';
 import {selectionRect, selectShapes} from './selection.js?v=23';
 import {findSnap} from './snap.js?v=23';
-import {renderPrintSheet} from './print.js?v=25';
+import {renderPrintSheet} from './print.js?v=26';
 import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=23';
 import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=23';
 import {drawingTypes, importDrawing} from './drawing-import.js?v=25';
@@ -50,6 +50,7 @@ const defaults = {thickness: 200, door: 900, gate: 3000, wicket: 1000};
 let fixedDoorLeaf = false;
 let showPdfRooms = false;
 const themes = {dark:'Tmavý',light:'Světlý',mono:'Černobílý',blueprint:'Modrotisk'};
+let chosenTheme='dark';
 const gridModes = ['coarse','fine','off'];
 const gridLabels = {coarse:'Hrubá mřížka',fine:'Jemná mřížka',off:'Mřížka vypnuta'};
 const shortcuts = {v:'select',h:'hand',w:'wall',r:'room',l:'line',a:'arrow',d:'door',o:'window',k:'dimension',t:'note',e:'erase'};
@@ -82,6 +83,7 @@ const iconPaths = {
     fixture:'M4 7h16v13H4zM8 3v4m8-4v4M4 12h16M8 16h2m4 0h2',
     landscape:'M12 17v4M8 17h8a4 4 0 0 0 2-7 6 6 0 1 0-12 0 4 4 0 0 0 2 7z',
     colors:'M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 1-3.7 1.5 1.5 0 0 1 .8-2.8H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3ZM7 10h.1M10 6h.1M15 7h.1M18 11h.1',
+    monochrome:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 3v18M8 5v14M5 8v8',
     door:'M4 19h4m8 0h4M8 19V9m0 0a10 10 0 0 1 10 10',
     doorSingle:'M2 19h20M3 19V2a17 17 0 0 1 17 17',
     doorFixed:'M2 19h20M3 19V7a12 12 0 0 1 12 12m6 0-5.8-1.6',
@@ -115,6 +117,8 @@ function showProperties(visible) {
     byId('toggle-properties').setAttribute('aria-expanded',String(visible));
 }
 function setTheme(theme) {
+    chosenTheme=theme;
+    theme=plan.monochrome?'mono':theme;
     main.dataset.theme = theme;
     byId('toggle-theme').setAttribute('aria-pressed',String(theme === 'dark'));
     byId('theme-label').textContent = themes[theme];
@@ -226,12 +230,14 @@ function layerOf(shape) {
 const workLayer=()=>plan.background?.source?.type==='pdf'?(plan.pdfLayer??'building'):null;
 
 function editableShapes() {
+    if (plan.monochrome) return plan.shapes;
     const layer=workLayer();
     const visible=displayedShapes();
     return layer?visible.filter(shape=>layerOf(shape)===layer||(layer==='building'&&layerOf(shape)==='detail')):visible;
 }
 
 function displayedShapes(shapes=plan.shapes) {
+    if (plan.monochrome) return shapes;
     const bg=plan.background;
     const id=['original','overlay'].includes(bg?.mode)&&bg.source?.id;
     const hidden=plan.colorLayerHidden;
@@ -252,7 +258,9 @@ function updateBackground() {
     const bg=plan.background, data=bg?.data;
     byId('drawing').toggleAttribute('data-underlay',Boolean(bg?.source?.type==='cad'||data&&!bg.hidden));
     const hasColors=plan.shapes.some(isColorShape);
-    sourceView.hidden=!bg?.source&&!hasColors;
+    sourceView.hidden=!bg?.source&&!hasColors&&!plan.shapes.length;
+    byId('monochrome-plan').hidden=!plan.shapes.length;
+    byId('monochrome-plan').setAttribute('aria-pressed',String(Boolean(plan.monochrome)));
     for (const button of sourceView.querySelectorAll('[data-source-mode]')) button.hidden=!bg?.source;
     byId('cad-scale').hidden=true;
     byId('cad-scale').title=bg?.estimatedScale?'Přibližné měřítko PDF · nastavte skutečnou délku':'Nastavit skutečné rozměry výkresu';
@@ -260,10 +268,10 @@ function updateBackground() {
     layerSelect.hidden=true;
     layerSelect.value=workLayer()??'building';
     byId('remove-pdf-colors').hidden=true;
-    byId('pdf-colors').hidden=!hasColors||bg?.mode!=='edit';
+    byId('pdf-colors').hidden=plan.monochrome||!hasColors||bg?.mode!=='edit';
     byId('pdf-colors').setAttribute('aria-pressed',String(workLayer()==='color'));
     for (const button of sourceView.querySelectorAll('[data-source-mode]')) {
-        button.setAttribute('aria-pressed',String(bg?.mode===button.dataset.sourceMode));
+        button.setAttribute('aria-pressed',String(!plan.monochrome&&bg?.mode===button.dataset.sourceMode));
     }
     if (originalPlan?.source.id!==bg?.source?.id) {
         originalPlan?.close();
@@ -283,6 +291,7 @@ function updateBackground() {
 }
 
 function refreshPlan() {
+    setTheme(chosenTheme);
     projectName.value = plan.name;
     byId('undo').disabled = !past.length;
     byId('redo').disabled = !future.length;
@@ -428,7 +437,7 @@ function fit() {
     viewFitted=true;
     const sourceOnly=plan.background?.mode==='original'&&plan.background.source;
     const building=workLayer()==='building'&&plan.background?.mode==='edit'?displayedShapes():[];
-    const bounds=building.length?drawingBounds(building):drawingBounds(sourceOnly?[]:plan.shapes,plan.background);
+    const bounds=plan.monochrome?drawingBounds(plan.shapes):building.length?drawingBounds(building):drawingBounds(sourceOnly?[]:plan.shapes,plan.background);
     if (!bounds) {
         camera.scale = baseScale;
         camera.x = drawingWidth / 2;
@@ -482,6 +491,7 @@ function drawGrid() {
 }
 
 function renderUnderlay(target,theme,screen=null,output=null) {
+    if (plan.monochrome) return;
     const bg=plan.background;
     if (bg?.source?.type==='cad') {
         originalPlan?.paintCad(target,bg,theme,screen);
@@ -559,7 +569,7 @@ function redraw() {
     ctx.scale(camera.scale, camera.scale);
     if (gridMode!=='off') drawGrid();
     const bg=plan.background;
-    const theme=bg?.source&&!bg.hidden&&(bg.source.type!=='cad'||bg.mode==='original')?'light':main.dataset.theme;
+    const theme=plan.monochrome?'mono':bg?.source&&!bg.hidden&&(bg.source.type!=='cad'||bg.mode==='original')?'light':main.dataset.theme;
     const first=worldAt({x:0,y:0}), last=worldAt({x:drawingWidth,y:drawingHeight});
     const view={left:first.x,top:first.y,right:last.x,bottom:last.y,scale:camera.scale*pixelRatio};
     renderUnderlay(ctx,theme,view);
@@ -581,13 +591,13 @@ function redraw() {
         roomToggle.disabled=!rooms.length;
         roomToggle.setAttribute('aria-pressed',String(showPdfRooms&&rooms.length>0));
     }
-    if (showPdfRooms) {
+    if (showPdfRooms&&!plan.monochrome) {
         ctx.save();
         ctx.fillStyle=theme==='light'||theme==='mono'?'#178bb220':'#65d9ff22';
         for (const room of rooms) {traceRoom(ctx,{points:room.vertices});ctx.fill('evenodd');}
         ctx.restore();
     }
-    drawDaylight(ctx,visible,daylight.valueAsNumber/100,theme,structure,bg);
+    if (!plan.monochrome) drawDaylight(ctx,visible,daylight.valueAsNumber/100,theme,structure,bg);
     drawPlan(ctx, visible, {selected:preview?.id || selectedIds,lineWidth:1.8/camera.scale,minimumLine:.55/camera.scale,theme,
         outlineOnly:!wallFill,view});
     if (pendingErase) drawErasePreview(cursor?.raw);
@@ -1614,6 +1624,7 @@ function setBackgroundLoading(loading) {
 }
 
 async function outputOriginal() {
+    if (plan.monochrome) return null;
     if (plan.background?.source?.type==='cad') {
         await originalPlan?.ready;
         return null;
@@ -1642,7 +1653,7 @@ async function exportDrawing(format) {
     target.translate(-bounds.left, -bounds.top);
     try {
         if (includeBackground) renderUnderlay(target,undefined,null,picture);
-        drawPlan(target,shapes,{outlineOnly:format==='dxf'});
+        drawPlan(target,shapes,{outlineOnly:format==='dxf',...(plan.monochrome?{theme:'mono'}:{})});
         const contents=format==='dxf'?target.toDXF():target.toSVG()
             .replace(`width="${width}" height="${height}"`,`width="${width}mm" height="${height}mm"`);
         download(contents,format,format==='svg'?'image/svg+xml':'application/dxf');
@@ -1657,7 +1668,7 @@ async function printDrawing(filled,format='a4') {
     if (snapshot!==plan) return;
     const floor = document.querySelector('.floor-name').textContent.trim();
     const visible={...plan,shapes:displayedShapes(),
-        background:plan.background?.hidden&&plan.background.source?.type!=='cad'?null:plan.background};
+        background:plan.monochrome||plan.background?.hidden&&plan.background.source?.type!=='cad'?null:plan.background};
     if (!renderPrintSheet(printSheet,visible,floor,daylight.valueAsNumber/100,target=>renderUnderlay(target,undefined,null,picture),filled,plan.background)) {
         notify('Výkres je prázdný.');
         return;
@@ -1792,9 +1803,9 @@ for (const button of sourceView.querySelectorAll('[data-source-mode]')) {
     button.onclick=()=>{
         const mode=button.dataset.sourceMode;
         const bg=plan.background;
-        if (!bg?.source||bg.mode===mode) return;
+        if (!bg?.source||bg.mode===mode&&!plan.monochrome) return;
         const unchanged=cleanPlan===plan;
-        plan={...plan,background:{...bg,mode,hidden:mode==='edit'}};
+        plan={...plan,monochrome:false,background:{...bg,mode,hidden:mode==='edit'}};
         if (unchanged) cleanPlan=plan;
         setTool('select');
         refreshPlan();
@@ -1802,6 +1813,15 @@ for (const button of sourceView.querySelectorAll('[data-source-mode]')) {
     };
 }
 for (const button of sourceView.querySelectorAll('[data-view-icon]')) icon(button,button.dataset.viewIcon);
+byId('monochrome-plan').onclick=()=>{
+    const monochrome=!plan.monochrome;
+    const background=monochrome&&plan.background?{...plan.background,mode:'edit',hidden:true}:plan.background;
+    if (commit({...plan,monochrome,background})) {
+        setTool('select');
+        canvas.focus({preventScroll:true});
+        if (monochrome) notify('Vyberte prvek nebo oblast tažením. Delete odstraní výběr, Ctrl+Z vrátí změnu.');
+    }
+};
 byId('pdf-colors').onclick=()=>{
     layerSelect.value=workLayer()==='color'?'building':'color';
     layerSelect.dispatchEvent(new Event('change'));

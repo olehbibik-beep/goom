@@ -186,6 +186,7 @@ const validBackground = value => typeof value.name === 'string' && validPoint(va
 export function validatePlan(plan) {
     if (plan?.format !== 'CADGOOM' || plan.version !== 1 || !title(plan.name)
         || (plan.colorLayerHidden!=null&&typeof plan.colorLayerHidden!=='boolean')
+        || (plan.monochrome!=null&&typeof plan.monochrome!=='boolean')
         || (plan.pdfLayer!=null&&!['building','detail','color'].includes(plan.pdfLayer))
         || !Array.isArray(plan.shapes) || plan.shapes.length > MAX_SHAPES
         || (plan.background != null && !validBackground(plan.background))) return false;
