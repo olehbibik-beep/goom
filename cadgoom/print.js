@@ -1,5 +1,5 @@
-import {drawDaylight} from './daylight.js?v=22';
-import {drawPlan, drawingBounds, roomArea} from './render.js?v=22';
+import {drawDaylight} from './daylight.js?v=23';
+import {drawPlan, drawingBounds, roomArea} from './render.js?v=23';
 
 const areaFormat = new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:2});
 

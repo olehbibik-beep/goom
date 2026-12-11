@@ -1,17 +1,18 @@
-import {editableShapes, sourceBounds} from './import-geometry.js?v=20';
+import {editableShapes, sourceBounds} from './import-geometry.js?v=23';
 import {runImportWorker} from './import-worker-client.js?v=12';
 import {readCad} from './cad-import.js?v=14';
 import {makeCadReference} from './cad-reference.js?v=15';
-import {recognizeCadOpenings} from './cad-openings.js?v=22';
+import {recognizeCadOpenings} from './cad-openings.js?v=23';
 import {recognizeCadWalls} from './cad-walls.js?v=21';
-import {readPdf} from './pdf-import.js?v=20';
+import {readPdf} from './pdf-import.js?v=23';
 import {readSvg} from './svg-import.js?v=12';
 import {isColorInk} from './import-ink.js?v=19';
 import {bridgePdfGaps} from './pdf-continuity.js?v=19';
 import {recognizePdfStructure,suggestPdfDoorGaps} from './pdf-structure.js?v=20';
-import {recoverPdfRooms} from './pdf-rooms.js?v=22';
-import {scaleDrawingShapes} from './drawing-scale.js?v=22';
-import {distance,frame,MAX_COORDINATE,point} from './geometry.js?v=20';
+import {recoverPdfRooms} from './pdf-rooms.js?v=23';
+import {scaleDrawingShapes} from './drawing-scale.js?v=23';
+import {distance,dot,frame,MAX_COORDINATE,point,projectOntoEdge} from './geometry.js?v=23';
+import {pdfWallRuns} from './pdf-wall-runs.js?v=23';
 
 export const drawingTypes='.pdf,.dwg,.dxf,.svg,.png,.jpg,.jpeg,.webp,.bmp,.gif';
 
@@ -36,7 +37,7 @@ async function traceCanvas(source,separateColor,coverage) {
     const {data:pixels}=source.getContext('2d').getImageData(0,0,width,height);
     const buffers=[pixels.buffer];
     if (coverage) buffers.push(coverage.buffer);
-    const drawing=await runImportWorker(new URL('./raster-trace-worker.js?v=22',import.meta.url),
+    const drawing=await runImportWorker(new URL('./raster-trace-worker.js?v=23',import.meta.url),
         {width,height,pixels,separateColor,coverage},buffers,'Rozpoznání čar',75000);
     return {drawing,width};
 }
@@ -83,17 +84,39 @@ function standardizeWindows(openings,scale,capacity) {
 function buildingElements(drawing,{width,height,scale,origin,limit,weight,traced,splitColors}) {
     const paths=splitColors?drawing.paths.filter(path=>!isMark(path)&&!path.dash):drawing.paths;
     const {openings,removed}=recognizeCadOpenings({...drawing,paths},{width,height,scale,limit:Math.min(500,limit),traced,suggest:splitColors});
+    if (splitColors&&drawing.overview) {
+        const preview=drawing.overview;
+        const measure=recognizeCadOpenings({...preview,paths:preview.paths.filter(path=>!isMark(path)&&!path.dash)},
+            {width,height,scale,limit:Math.min(500,limit),traced:true,suggest:true});
+        for (const opening of measure.openings) {
+            const axis=frame(opening.a,opening.b);
+            const center=point(opening.a,axis.direction,axis.length/2);
+            const duplicated=openings.some(other=>{
+                if (other.kind!==opening.kind) return false;
+                const span=frame(other.a,other.b);
+                const parallel=Math.abs(dot(axis.direction,span.direction))>.91;
+                if (parallel) return projectOntoEdge(center,other).distance<.53/scale&&
+                    projectOntoEdge(point(other.a,span.direction,span.length/2),opening).distance<.53/scale;
+                return opening.kind==='doorSpan'&&distance(other.a,opening.a)<.46/scale&&Math.abs(span.length/axis.length-1)<.25;
+            });
+            if (!duplicated&&openings.length<Math.min(500,limit)) openings.push(opening);
+        }
+    }
     const outlines=paths.filter(path=>!removed.has(path));
     const bridges=splitColors?bridgePdfGaps(outlines,drawing.paths.filter(isMark),openings,scale):[];
     const {walls,removed:wallPaths}=recognizeCadWalls(outlines,{width,height,scale,limit:Math.min(550,limit-openings.length),join:!splitColors});
+    const straight=[...(drawing.straight??[]),...(drawing.overview?.straight??[])];
+    const tinted=[...(drawing.tinted??[]),...(drawing.overview?.tinted??[])];
+    const rebuilt=splitColors?pdfWallRuns(straight,tinted,walls,openings,scale,Math.min(220,limit-walls.length-openings.length)):{walls:[],runs:[]};
+    walls.push(...rebuilt.walls);
     const extra=splitColors?recognizePdfStructure(outlines.filter(path=>!wallPaths.has(path)),bridges,walls,scale,
         Math.min(550,limit-walls.length-openings.length)):{columns:[],thinWalls:[],removed:new Set()};
     walls.push(...extra.thinWalls);
     if (splitColors) walls.push(...standardizeWindows(openings,scale,limit-walls.length-openings.length-extra.columns.length));
     if (splitColors) openings.push(...suggestPdfDoorGaps(walls,outlines,openings,scale,
-        Math.min(80,limit-walls.length-openings.length-extra.columns.length)));
+        Math.min(80,limit-walls.length-openings.length-extra.columns.length)).map(({suggested,...opening})=>opening));
     const structure=splitColors?recoverPdfRooms([...outlines.filter(path=>!wallPaths.has(path)&&!extra.removed.has(path)),
-        ...(drawing.straight||[])],
+        ...rebuilt.runs,...straight],
         walls,extra.columns,openings,bridges,scale,Math.min(450,limit-walls.length-openings.length-extra.columns.length)):
         {walls,removed:[],bridges,junctions:0};
     const converted=openingShapes(openings,origin,scale,weight*1.25,splitColors);
@@ -134,13 +157,13 @@ export async function importDrawing(file,limit,choosePage) {
     if (!drawingTypes.split(',').includes(extension)) throw Error('Vyberte PDF, DWG, DXF, SVG nebo obrázek.');
     const megabytes=extension==='.dwg'||extension==='.dxf'?64:24;
     if (file.size>megabytes*1024*1024) throw Error(`Soubor je příliš velký (max. ${megabytes} MB).`);
-    let result, canvas, scanCanvas, coverage, width, page, traced=false;
+    let result, canvas, scanCanvas, coverage, overview, overviewCoverage, width, page, traced=false;
     if (extension==='.svg') result=readSvg(await file.text());
     else if (extension==='.dwg'||extension==='.dxf') return importCadDrawing(file,await readCad(file,extension==='.dwg'),limit);
     else if (extension==='.pdf') {
         const pdf=await readPdf(file,choosePage);
         if (!pdf) return null;
-        ({canvas,scanCanvas,coverage,width,page}=pdf);
+        ({canvas,scanCanvas,coverage,overview,overviewCoverage,width,page}=pdf);
         width=Math.max(1,width);
         result={drawing:pdf.drawing,scale:25.4/72*width/pdf.width,origin:pdf.origin};
     } else {
@@ -155,6 +178,8 @@ export async function importDrawing(file,limit,choosePage) {
                 const factor=scale/result.scale;
                 result.drawing.straight=trace.drawing.straight?.map(path=>({...path,
                     points:path.points.map(p=>({x:p.x*factor,y:p.y*factor}))}));
+                result.drawing.tinted=trace.drawing.tinted?.map(path=>({...path,
+                    points:path.points.map(p=>({x:p.x*factor,y:p.y*factor}))}));
                 for (const path of trace.drawing.paths) {
                     result.drawing.paths.push({...path,points:path.points.map(p=>({x:p.x*factor,y:p.y*factor})),raster:true});
                 }
@@ -168,6 +193,13 @@ export async function importDrawing(file,limit,choosePage) {
             else result={drawing:{paths:[],notes:[],warnings:new Set(['rozpoznání rastru nedokončeno'])},scale:1};
         }
     }
+    if (overview) try {
+        const trace=await traceCanvas(overview,true,overviewCoverage);
+        const factor=width/trace.width/result.scale;
+        const mapped=paths=>paths?.map(path=>({...path,raster:true,
+            points:path.points.map(p=>({x:p.x*factor,y:p.y*factor}))}));
+        result.drawing.overview={paths:mapped(trace.drawing.paths),straight:mapped(trace.drawing.straight),tinted:mapped(trace.drawing.tinted)};
+    } catch { result.drawing.warnings.add('druhý průchod rozpoznání nebyl dokončen'); }
     const {drawing,scale,origin}=result;
     const weight=Math.min(5,width/5500);
     const {converted,removed,bridges,walls,openings,columns,junctions}=canvas&&drawing.paths.length
@@ -175,7 +207,7 @@ export async function importDrawing(file,limit,choosePage) {
         : {converted:[],removed:new Set(),bridges:[],walls:0,openings:0};
     let paths=drawing.paths.filter(path=>!removed.has(path));
     const options={scale,origin,minimumLength:canvas?.055:1,defaultWeight:traced?weight:null,
-        layerFor:page?path=>isMark(path)?'pdf-color':undefined:null};
+        layerFor:page?path=>isMark(path)?'pdf-color':'pdf-detail':null};
     let budget=limit-converted.length;
     const repairs=editableShapes({...drawing,paths:bridges,notes:[]},{...options,limit:Math.min(350,budget)});
     budget-=repairs.length;
@@ -192,7 +224,10 @@ export async function importDrawing(file,limit,choosePage) {
     const mode=shapes.length?'edit':'original';
     const background=canvas?{data:previewData(canvas),ratio:canvas.width/canvas.height,
         name:file.name,a:{x:0,y:0},width,opacity:.65,mode,hidden:mode==='edit'}:null;
-    const factor=page?Math.min(100,MAX_COORDINATE/Math.max(width,width/background.ratio)):1;
+    const doorWidths=converted.filter(shape=>shape.kind==='doorSpan').map(shape=>distance(shape.a,shape.b)).sort((a,b)=>a-b);
+    const typical=doorWidths[Math.floor(doorWidths.length/2)];
+    const modelScale=doorWidths.length>=5&&typical>=.65&&typical<4?Math.round(850/typical/25)*25:100;
+    const factor=page?Math.min(modelScale,MAX_COORDINATE/Math.max(width,width/background.ratio)):1;
     if (page) Object.assign(background,{width:width*factor,modelScale:factor,estimatedScale:true});
     const scaled=page?scaleDrawingShapes(shapes,factor,background.a):shapes;
     if (page) for (const shape of scaled) {

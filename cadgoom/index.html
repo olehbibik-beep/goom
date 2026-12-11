@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
-    <link rel="stylesheet" href="editor.css?v=20">
+    <link rel="stylesheet" href="editor.css?v=23">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -70,7 +70,11 @@
                     <button type="button" data-source-mode="overlay">Překrytí</button>
                     <button type="button" id="cad-scale" title="Nastavit skutečné rozměry výkresu" hidden>Měřítko</button>
                     <button type="button" id="pdf-rooms" title="Zvýraznit uzavřené místnosti" aria-pressed="false" hidden>Místnosti</button>
-                    <button type="button" id="pdf-colors" title="Zobrazit nebo skrýt barevnou vrstvu PDF" aria-pressed="true" hidden>Barvy</button>
+                    <select id="pdf-layer" aria-label="Pracovní vrstva PDF" title="Pracovní vrstva PDF" hidden>
+                        <option value="building">Stavba</option>
+                        <option value="detail">Detaily</option>
+                        <option value="color">Barevné značky</option>
+                    </select>
                     <button type="button" id="remove-pdf-colors" title="Odstranit barevnou vrstvu PDF" hidden>Odebrat barvy</button>
                 </div>
                 <div id="render-loading" role="status" aria-label="Zpracovávám výkres" hidden><span></span></div>
@@ -183,6 +187,6 @@
     <article id="print-sheet"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=22"></script>
+    <script type="module" src="editor.js?v=23"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 export const MAX_COORDINATE = 1_000_000;
+export const MAX_SHAPES = 8000;
 export const FILE_SIZE_LIMIT = 12 * 1024 * 1024;
 export const FIXTURES = {
     basin:{name:'Umyvadlo',width:550,height:450},
@@ -46,11 +47,13 @@ export function noteFrame(shape) {
 
 export function wallEdges(shape) {
     if (shape.kind === 'wall') return [{a: shape.a, b: shape.b}];
-    if (shape.kind !== 'room') return [];
+    if (shape.kind !== 'room'||isBoundRoom(shape)) return [];
     const far = {x: shape.b.x, y: shape.a.y};
     const near = {x: shape.a.x, y: shape.b.y};
     return [{a: shape.a, b: far}, {a: far, b: shape.b}, {a: shape.b, b: near}, {a: near, b: shape.a}];
 }
+
+export const isBoundRoom=shape=>shape?.kind==='room'&&Array.isArray(shape.vertices);
 
 export function frame(a, b) {
     const length = distance(a, b);
@@ -183,14 +186,15 @@ const validBackground = value => typeof value.name === 'string' && validPoint(va
 export function validatePlan(plan) {
     if (plan?.format !== 'CADGOOM' || plan.version !== 1 || !title(plan.name)
         || (plan.colorLayerHidden!=null&&typeof plan.colorLayerHidden!=='boolean')
-        || !Array.isArray(plan.shapes) || plan.shapes.length > 5000
+        || (plan.pdfLayer!=null&&!['building','detail','color'].includes(plan.pdfLayer))
+        || !Array.isArray(plan.shapes) || plan.shapes.length > MAX_SHAPES
         || (plan.background != null && !validBackground(plan.background))) return false;
     const ids = new Set();
     for (const shape of plan.shapes) {
         if (!shape || typeof shape.id !== 'string' || !shape.id || ids.has(shape.id)) return false;
         if (shape.weight!=null && (!Number.isFinite(shape.weight)||shape.weight<0||shape.weight>1200)) return false;
         if (shape.ink!=null&&(typeof shape.ink!=='string'||!/^#[0-9a-f]{6}$/i.test(shape.ink))) return false;
-        if (shape.layer!=null&&shape.layer!=='pdf-color') return false;
+        if (shape.layer!=null&&!['pdf-color','pdf-detail'].includes(shape.layer)) return false;
         if (shape.dash!=null&&(!Array.isArray(shape.dash)||shape.dash.length>16||
             !shape.dash.some(length=>length>0)||shape.dash.some(length=>!Number.isFinite(length)||length<0))) return false;
         ids.add(shape.id);
@@ -203,6 +207,11 @@ export function validatePlan(plan) {
                 if (!segment(shape)||!Number.isFinite(shape.thickness)||shape.thickness<0||shape.thickness>1200) return false;
                 break;
             case 'room':
+                if (isBoundRoom(shape)) {
+                    if (!segment(shape)||!title(shape.title)||!validPoint(shape.roomPoint)||shape.vertices.length<3||
+                        shape.vertices.length>2048||!shape.vertices.every(validPoint)||shape.gaps!=null) return false;
+                    break;
+                }
                 if (!segment(shape) || shape.b.x - shape.a.x < 100 || shape.b.y - shape.a.y < 100
                     || !thickness(shape.thickness) || !title(shape.title)) return false;
                 break;

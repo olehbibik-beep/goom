@@ -26,6 +26,7 @@ function maskInk({pixels,width,height,separateColor,coverage}) {
     }
     const ink=new Uint8Array(gray.length);
     const structure=separateColor&&new Uint8Array(gray.length);
+    const tinted=separateColor&&new Uint8Array(gray.length);
     let colors;
     const radius=Math.max(7,Math.round(Math.max(width,height)/65));
     for (let y=2;y<height-2;y++) {
@@ -37,6 +38,7 @@ function maskInk({pixels,width,height,separateColor,coverage}) {
             const index=y*width+x;
             const dark=gray[index]+Math.max(10,local*.055)<local;
             const saturation=chroma?.[index]||0;
+            if (tinted&&dark&&saturation<=105&&gray[index]<local-24) tinted[index]=1;
             if (saturation>=28 || saturation>=12 && (chroma[index-1]>=28||chroma[index+1]>=28||
                 chroma[index-width]>=28||chroma[index+width]>=28)) {
                 if ((dark||saturation>=45&&gray[index]+3<local)&&!(coverage?.[index]&2)) {
@@ -49,11 +51,13 @@ function maskInk({pixels,width,height,separateColor,coverage}) {
             }
         }
     }
-    return {ink,colors,structure};
+    return {ink,colors,structure,tinted};
 }
 
-function straightRuns(ink,width,height) {
-    const minimum=Math.max(18,Math.round(Math.max(width,height)*.004));
+function straightRuns(ink,width,height,long=false) {
+    const size=Math.max(width,height);
+    const minimum=Math.max(18,Math.round(size*(long?.033:.004)));
+    const radius=Math.max(5,Math.round(size*.00125));
     const paths=[];
     for (const horizontal of [true,false]) {
         const [length,rows]=horizontal?[width,height]:[height,width];
@@ -65,6 +69,10 @@ function straightRuns(ink,width,height) {
             let start=0,end=-2;
             function finish() {
                 if (end-start+1<minimum) return;
+                if (row>=radius&&row<rows-radius&&[.25,.5,.75].every(fraction=>{
+                    const column=Math.round(start+(end-start)*fraction);
+                    return ink[at(column,row-radius)]&&ink[at(column,row+radius)];
+                })) return;
                 const match=last.find(run=>Math.abs(run.start-start)<=3&&Math.abs(run.end-end)<=3);
                 current.push(match?{...match,last:row}:{start,end,first:row,last:row});
             }
@@ -83,7 +91,7 @@ function straightRuns(ink,width,height) {
         }
     }
     return paths.sort((a,b)=>Math.hypot(b.points[1].x-b.points[0].x,b.points[1].y-b.points[0].y)-
-        Math.hypot(a.points[1].x-a.points[0].x,a.points[1].y-a.points[0].y)).slice(0,1000);
+        Math.hypot(a.points[1].x-a.points[0].x,a.points[1].y-a.points[0].y)).slice(0,long?500:1600);
 }
 
 function measuredInk(points,pixels,width) {
@@ -223,10 +231,11 @@ function pathsFromSkeleton(ink,width,height,pixels=null) {
 
 self.onmessage=({data})=>{
     try {
-        const {ink,colors,structure}=maskInk(data);
+        const {ink,colors,structure,tinted}=maskInk(data);
         thin(ink,data.width,data.height);
         const drawing=pathsFromSkeleton(ink,data.width,data.height);
         if (structure) drawing.straight=straightRuns(structure,data.width,data.height);
+        if (tinted) drawing.tinted=straightRuns(tinted,data.width,data.height,true);
         if (colors) {
             thin(colors,data.width,data.height);
             const layer=pathsFromSkeleton(colors,data.width,data.height,data.pixels);

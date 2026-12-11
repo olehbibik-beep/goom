@@ -229,8 +229,8 @@ export async function readPdf(file,choosePage) {
         const [operators,text]=await Promise.all([page.getOperatorList(props),page.getTextContent()]);
         const {drawing,hasPlanImage}=pageDrawing(view,operators,text,pdf.OPS);
         const pathLimitReached=drawing.warnings.has('drobné čáry v předloze');
-        const scanLimit=drawing.paths.length&&!hasPlanImage&&!pathLimitReached?1800:4200;
-        const scale=Math.min(scanLimit/Math.max(view.width,view.height),Math.sqrt(12000000/(view.width*view.height)));
+        const scanLimit=drawing.paths.length&&!hasPlanImage&&!pathLimitReached?1800:5600;
+        const scale=Math.min(scanLimit/Math.max(view.width,view.height),Math.sqrt(20000000/(view.width*view.height)));
         const preview=page.getViewport({scale});
         const canvas=pdfCanvas(preview);
         await page.render({...props,canvasContext:canvas.getContext('2d'),viewport:preview}).promise;
@@ -259,6 +259,14 @@ export async function readPdf(file,choosePage) {
                 }
             }
         }
-        return {canvas,scanCanvas,coverage,drawing,width:view.width*25.4/72,origin:{x:0,y:0},page:index};
+        let overview, overviewCoverage;
+        if (scanCanvas&&scanLimit>4200) {
+            const overviewView=page.getViewport({scale:Math.min(4200/Math.max(view.width,view.height),
+                Math.sqrt(12000000/(view.width*view.height)))});
+            overview=pdfCanvas(overviewView);
+            await page.render({...props,canvasContext:overview.getContext('2d'),viewport:overviewView}).promise;
+            if (drawing.paths.length) overviewCoverage=vectorCoverage(overviewView,drawing);
+        }
+        return {canvas,scanCanvas,coverage,overview,overviewCoverage,drawing,width:view.width*25.4/72,origin:{x:0,y:0},page:index};
     } finally { await task.destroy(); }
 }

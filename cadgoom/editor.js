@@ -1,19 +1,20 @@
-import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging,
-    MAX_COORDINATE, nearestWall, noteFrame, placementConflicts, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=22';
-import {freeOpening, openingEdge, swingHit} from './construction.js?v=22';
-import {drawDaylight} from './daylight.js?v=22';
-import {dimensionPoints, drawPlan, drawingBounds, pathInView} from './render.js?v=22';
-import {selectionRect, selectShapes} from './selection.js?v=22';
-import {findSnap} from './snap.js?v=22';
-import {renderPrintSheet} from './print.js?v=22';
-import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=22';
-import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=22';
-import {drawingTypes, importDrawing} from './drawing-import.js?v=22';
+import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isBoundRoom, isOpening, isOpeningSpan, isSwinging,
+    MAX_COORDINATE, MAX_SHAPES, nearestWall, noteFrame, placementConflicts, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=23';
+import {freeOpening, openingEdge, swingHit} from './construction.js?v=23';
+import {drawDaylight} from './daylight.js?v=23';
+import {dimensionPoints, drawPlan, drawingBounds, pathInView,roomArea} from './render.js?v=23';
+import {selectionRect, selectShapes} from './selection.js?v=23';
+import {findSnap} from './snap.js?v=23';
+import {renderPrintSheet} from './print.js?v=23';
+import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=23';
+import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=23';
+import {drawingTypes, importDrawing} from './drawing-import.js?v=23';
 import {OriginalPlan} from './original-plan.js?v=20';
 import {loadOriginal, originalDataUrl, originalFromDataUrl, SOURCE_FILE_LIMIT, storeOriginal} from './source-storage.js?v=14';
-import {withCadScale} from './drawing-scale.js?v=22';
+import {withCadScale} from './drawing-scale.js?v=23';
 import {isColorInk} from './import-ink.js?v=19';
-import {pdfRooms,traceRoom} from './room-layout.js?v=22';
+import {traceRoom,updatePdfRoomShapes} from './room-layout.js?v=23';
+import {containsPoint} from './enclosure.js?v=12';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -35,6 +36,7 @@ const cadScaleInput = byId('cad-scale-value');
 const drawingFile = byId('background-file');
 const sourceView = byId('source-view');
 const roomToggle = byId('pdf-rooms');
+const layerSelect = byId('pdf-layer');
 const renderLoading = byId('render-loading');
 const storeKey = 'goom-cadgoom-draft-v1';
 const themeKey = 'goom-cadgoom-theme';
@@ -141,9 +143,15 @@ function recoverDimensions(candidate) {
 function recover() {
     try {
         const draft = JSON.parse(localStorage.getItem(storeKey));
-        if (validatePlan(draft)) return recoverDimensions(draft);
+        if (validatePlan(draft)) return recoverDimensions(restorePdfRooms(draft));
     } catch { /* Open an empty project if the browser draft cannot be read. */ }
     return blankPlan();
+}
+
+function restorePdfRooms(project) {
+    if (project.background?.source?.type!=='pdf'||project.pdfLayer!=null) return project;
+    return {...project,pdfLayer:'building',colorLayerHidden:true,
+        shapes:updatePdfRoomShapes(project.shapes,project.background,MAX_SHAPES,true)};
 }
 
 let plan = recover();
@@ -207,15 +215,35 @@ function isColorShape(shape) {
     return shape.layer==='pdf-color'||source?.type==='pdf'&&shape.sourceId===source.id&&isColorInk(shape.ink);
 }
 
+function layerOf(shape) {
+    if (isColorShape(shape)) return 'color';
+    if (shape.layer==='pdf-detail'||(shape.sourceId===plan.background?.source?.id&&shape.sourceId&&
+        ['line','polyline','note'].includes(shape.kind))) return 'detail';
+    return 'building';
+}
+
+const workLayer=()=>plan.background?.source?.type==='pdf'?(plan.pdfLayer??'building'):null;
+
+function editableShapes() {
+    const layer=workLayer();
+    const visible=displayedShapes();
+    return layer?visible.filter(shape=>layerOf(shape)===layer):visible;
+}
+
 function displayedShapes(shapes=plan.shapes) {
     const bg=plan.background;
     const id=bg?.mode==='original'&&bg.source?.id;
     const hidden=plan.colorLayerHidden;
-    if (!id&&!hidden) return shapes;
+    const layer=workLayer();
+    if (!id&&!hidden&&!layer) return shapes;
     const cached=originalViews.get(shapes);
-    if (cached&&cached.id===id&&cached.hidden===hidden&&cached.source===bg?.source) return cached.shapes;
-    const visible=shapes.filter(shape=>(!id||shape.sourceId!==id)&&(!hidden||!isColorShape(shape)));
-    originalViews.set(shapes,{id,hidden,source:bg?.source,shapes:visible});
+    if (cached&&cached.id===id&&cached.hidden===hidden&&cached.layer===layer&&cached.source===bg?.source) return cached.shapes;
+    const visible=shapes.filter(shape=>{
+        if (id&&shape.sourceId===id) return false;
+        const group=layerOf(shape);
+        return (!hidden||group!=='color')&&(!layer||group==='building'||group===layer);
+    });
+    originalViews.set(shapes,{id,hidden,layer,source:bg?.source,shapes:visible});
     return visible;
 }
 
@@ -227,9 +255,10 @@ function updateBackground() {
     for (const button of sourceView.querySelectorAll('[data-source-mode]')) button.hidden=!bg?.source;
     byId('cad-scale').hidden=!bg?.source;
     byId('cad-scale').title=bg?.estimatedScale?'Přibližné měřítko PDF · nastavte skutečnou délku':'Nastavit skutečné rozměry výkresu';
-    byId('pdf-colors').hidden=byId('remove-pdf-colors').hidden=!hasColors;
-    byId('pdf-colors').setAttribute('aria-pressed',String(!plan.colorLayerHidden));
     roomToggle.hidden=bg?.source?.type!=='pdf'||bg.mode==='original';
+    layerSelect.hidden=roomToggle.hidden;
+    layerSelect.value=workLayer()??'building';
+    byId('remove-pdf-colors').hidden=!hasColors||layerSelect.hidden||workLayer()!=='color';
     for (const button of sourceView.querySelectorAll('[data-source-mode]')) {
         button.setAttribute('aria-pressed',String(bg?.mode===button.dataset.sourceMode));
     }
@@ -254,7 +283,7 @@ function refreshPlan() {
     projectName.value = plan.name;
     byId('undo').disabled = !past.length;
     byId('redo').disabled = !future.length;
-    selectedIds = new Set(displayedShapes().filter(item=>selectedIds.has(item.id)).map(item=>item.id));
+    selectedIds = new Set(editableShapes().filter(item=>selectedIds.has(item.id)).map(item=>item.id));
     byId('empty-project-key').hidden = plan.shapes.length > 0 || Boolean(plan.background);
     renderProperties();
     renderBackgroundProperties();
@@ -268,6 +297,13 @@ function commit(next) {
     if (!validatePlan(next)) {
         notify('Prvek má neplatný rozměr, nebo by zasahoval do jiného otvoru.');
         return false;
+    }
+    if (next.background?.source?.type==='pdf'&&next.background.source.id===plan.background?.source?.id&&next.shapes!==plan.shapes) {
+        const affectsRooms=shape=>shape.kind==='wall'||isOpeningSpan(shape)||(shape.kind==='room'&&!isBoundRoom(shape))||shape.symbol==='squareColumn';
+        const before=plan.shapes.filter(affectsRooms), after=next.shapes.filter(affectsRooms);
+        if (before.length!==after.length||before.some((shape,i)=>shape!==after[i])) {
+            next={...next,shapes:updatePdfRoomShapes(next.shapes,next.background,MAX_SHAPES,true)};
+        }
     }
     past.push(plan);
     if (past.length > 50) past.shift();
@@ -297,6 +333,11 @@ function reflectHistory(source, target) {
 
 function setTool(type) {
     tool = type;
+    if (workLayer()&&workLayer()!=='building'&&['wall','room','door','window','gate','wicket','erase'].includes(type)) {
+        plan={...plan,pdfLayer:'building',colorLayerHidden:true};
+        selectedIds=new Set();
+        refreshPlan();
+    }
     anchor = null;
     anchorLink = null;
     pendingErase = null;
@@ -383,7 +424,8 @@ function updateZoomDisplay() {
 function fit() {
     viewFitted=true;
     const sourceOnly=plan.background?.mode==='original'&&plan.background.source;
-    const bounds=drawingBounds(sourceOnly?[]:plan.shapes,plan.background);
+    const building=workLayer()==='building'&&plan.background?.mode==='edit'?displayedShapes():[];
+    const bounds=building.length?drawingBounds(building):drawingBounds(sourceOnly?[]:plan.shapes,plan.background);
     if (!bounds) {
         camera.scale = baseScale;
         camera.x = drawingWidth / 2;
@@ -529,7 +571,7 @@ function redraw() {
         : provisionalShape(anchor,pointer.at,pointer.link)));
     const visible = preview ? [...shapes, preview] : shapes;
     const structure=['wall','room'].includes(preview?.kind)?visible:shapes;
-    const rooms=pdfRooms(structure,bg);
+    const rooms=shapes.filter(isBoundRoom);
     if (!roomToggle.hidden) {
         const label=rooms.length?`Místnosti (${rooms.length})`:'Místnosti';
         if (roomToggle.textContent!==label) roomToggle.textContent=label;
@@ -539,7 +581,7 @@ function redraw() {
     if (showPdfRooms) {
         ctx.save();
         ctx.fillStyle=theme==='light'||theme==='mono'?'#178bb220':'#65d9ff22';
-        for (const room of rooms) {traceRoom(ctx,room);ctx.fill('evenodd');}
+        for (const room of rooms) {traceRoom(ctx,{points:room.vertices});ctx.fill('evenodd');}
         ctx.restore();
     }
     drawDaylight(ctx,visible,daylight.valueAsNumber/100,theme,structure,bg);
@@ -603,6 +645,7 @@ function eraseOffset(wall,raw) {
 }
 
 function eraseClick(raw) {
+    if (workLayer()&&workLayer()!=='building') return;
     if (pendingErase) {
         const {wall,offset}=pendingErase;
         const range=eraseRange(wall,offset,eraseOffset(wall,raw));
@@ -635,7 +678,7 @@ function drawSnapMarker({at,type},theme) {
 
 function hitShape(raw) {
     const threshold = 10 / camera.scale;
-    const shapes=displayedShapes();
+    const shapes=editableShapes();
     const area={left:raw.x,right:raw.x,top:raw.y,bottom:raw.y};
     let nearestPath=null, nearestDistance=threshold;
     for (let i=shapes.length-1;i>=0;i--) {
@@ -678,12 +721,14 @@ function hitShape(raw) {
             const {w,h,cos,sin}=fixtureFrame(shape),dx=raw.x-shape.a.x,dy=raw.y-shape.a.y;
             if (Math.abs(dx*cos+dy*sin)<w/2 && Math.abs(-dx*sin+dy*cos)<h/2) return shape;
         }
-        if (shape.kind === 'room' && shape.title
+        if (shape.kind === 'room' && !isBoundRoom(shape) && shape.title
             && Math.abs((shape.a.x + shape.b.x) / 2 - raw.x) < shape.title.length * 65
             && Math.abs((shape.a.y + shape.b.y) / 2 - raw.y) < 145) return shape;
     }
-    const wall = nearestWall(plan.shapes, raw, threshold);
-    return wall ? plan.shapes.find(item => item.id === wall.host) : nearestPath;
+    const wall = nearestWall(shapes, raw, threshold);
+    return wall ? shapes.find(item => item.id === wall.host) : nearestPath??shapes.filter(shape=>isBoundRoom(shape)&&
+        raw.x>=shape.a.x&&raw.x<=shape.b.x&&raw.y>=shape.a.y&&raw.y<=shape.b.y&&containsPoint(shape.vertices,raw))
+        .sort((a,b)=>roomArea(a)-roomArea(b))[0];
 }
 
 function addShape(shape) {
@@ -691,7 +736,10 @@ function addShape(shape) {
         notify('Toto místo už je obsazené. Zvolte jiné umístění.');
         return null;
     }
-    const item = {...shape, id:crypto.randomUUID()};
+    const layer=workLayer();
+    const item = {...shape,id:crypto.randomUUID(),...(layer&&layer!=='building'?{
+        layer:layer==='color'?'pdf-color':'pdf-detail',sourceId:plan.background.source.id,
+        ...(layer==='color'&&!shape.ink?{ink:'#be2b65'}:{})}:{} )};
     selectedIds = new Set([item.id]);
     if (commit({...plan, shapes:[...plan.shapes,item]})) return item;
     setSelection([]);
@@ -792,6 +840,7 @@ function drawClick(raw, shift) {
 }
 
 function handlesFor(shape, shapes) {
+    if (isBoundRoom(shape)) return [];
     const center = edge=>({x:(edge.a.x+edge.b.x)/2,y:(edge.a.y+edge.b.y)/2});
     if (shape.kind==='wall') return [{kind:'a',at:shape.a},{kind:'b',at:shape.b},{kind:'thickness',at:center(shape)}];
     if (shape.kind==='room') return [{kind:'a',at:shape.a},{kind:'b',at:shape.b},
@@ -811,7 +860,7 @@ function handleAt(raw, kind, hovered=undefined) {
     if (selectedIds.size>1) return null;
     if (hovered===undefined) hovered=hitShape(raw)||null;
     const candidates=new Set([plan.shapes.find(shape=>shape.id===singleSelection()),hovered,
-        ...plan.shapes.filter(shape=>shape.kind==='window')].filter(Boolean));
+        ...editableShapes().filter(shape=>shape.kind==='window')].filter(Boolean));
     for (const shape of candidates) {
         const handle=handlesFor(shape,plan.shapes).find(handle=>(!kind||handle.kind===kind)&&distance(handle.at,raw)<9/camera.scale);
         if (handle) return {...handle,shape};
@@ -895,7 +944,7 @@ function updateGroupMoving(raw) {
     const {dx,dy}=movement(raw,drag.raw);
     if (!dx&&!dy) { moving=null; return; }
     const shapes=plan.shapes.map(shape=>{
-        if (!selectedIds.has(shape.id)) return shape;
+        if (!selectedIds.has(shape.id)||isBoundRoom(shape)) return shape;
         if (!isOpening(shape)) return translateShape(shape,dx,dy);
         if (selectedIds.has(shape.host)) return shape;
         const edge=openingEdge(plan.shapes,shape),{direction}=frame(edge.a,edge.b);
@@ -1006,7 +1055,8 @@ canvas.addEventListener('pointerdown', event => {
             drag={id:event.pointerId,screen,shape:hit,raw,group:true};
         } else {
             setSelection([hit.id]);
-            drag={id:event.pointerId,screen,shape:hit,raw,handle:handle?.kind};
+            drag=isBoundRoom(hit)?{id:event.pointerId,screen,raw,frame:true,clickedRoom:hit.id}
+                :{id:event.pointerId,screen,shape:hit,raw,handle:handle?.kind};
         }
     } else {
         cursor = {raw,shift:event.shiftKey};
@@ -1039,7 +1089,7 @@ function finishDrag(event) {
         if (drag.frame) {
             const end=canvasPoint(event);
             const ids=distance(drag.screen,end)>3
-                ?selectShapes(displayedShapes(),selectionRect(drag.raw,worldAt(end))):new Set();
+                ?selectShapes(editableShapes(),selectionRect(drag.raw,worldAt(end))):new Set(drag.clickedRoom?[drag.clickedRoom]:[]);
             if (drag.additive) for (const id of selectedIds) ids.add(id);
             setSelection(ids,false);
             if (ids.size) notify(`Vybrané prvky: ${ids.size}`);
@@ -1088,7 +1138,7 @@ function splitPolyline({id,sourceId,weight,ink,layer,dash,...path}) {
         ? {id:crypto.randomUUID(),kind:'line',a,b,sourceId,weight,ink,layer,dash} : null);
     const lines=segments.filter(Boolean);
     if (lines.length<2) return;
-    if (plan.shapes.length+lines.length-1>5000) {
+    if (plan.shapes.length+lines.length-1>MAX_SHAPES) {
         notify('Rozdělením by byl překročen limit prvků ve výkresu.');
         return;
     }
@@ -1109,7 +1159,7 @@ function splitPolyline({id,sourceId,weight,ink,layer,dash,...path}) {
 }
 
 function copySelected() {
-    clipboard = plan.shapes.filter(shape=>selectedIds.has(shape.id)||selectedIds.has(shape.host));
+    clipboard = plan.shapes.filter(shape=>!isBoundRoom(shape)&&(selectedIds.has(shape.id)||selectedIds.has(shape.host)));
     pasteCount = 0;
     notify(`Zkopírované prvky: ${clipboard.length}`);
 }
@@ -1135,7 +1185,7 @@ function pasteOpening(shapes,opening) {
 }
 
 function pasteSelection() {
-    if (plan.shapes.length+clipboard.length>5000) {
+    if (plan.shapes.length+clipboard.length>MAX_SHAPES) {
         notify('Vložením by byl překročen limit prvků ve výkresu.');
         return;
     }
@@ -1262,6 +1312,13 @@ function renderProperties() {
         return;
     }
     const patch = (key, value) => replaceShape({...editing,[key]:value});
+    if (isBoundRoom(editing)) {
+        const area=document.createElement('output');
+        area.textContent=`${plan.background?.estimatedScale?'≈ ':''}${number.format(roomArea(editing))} m²`;
+        properties.append(field('Název místnosti',editing.title,{type:'text'},value=>patch('title',value.trim())),
+            area,action('Odstranit místnost',removeSelected,'remove'));
+        return;
+    }
     if (isOpening(editing)) {
         properties.append(field('Šířka (mm)', editing.width, {min:200,max:10000}, value => patch('width',value)));
         properties.append(field('Pozice (mm)', Math.round(editing.offset), {min:1}, value => patch('offset',value)));
@@ -1406,7 +1463,7 @@ async function openProject(file) {
             source.id=id;
             next.shapes=next.shapes.map(shape=>shape.sourceId===previousId?{...shape,sourceId:id}:shape);
         }
-        replacePlan(next);
+        replacePlan(restorePdfRooms(next));
         notify('Výkres byl otevřen.');
     } catch { notify('Soubor se nepodařilo otevřít. Vyberte platný výkres .cadgoom.'); }
 }
@@ -1470,7 +1527,8 @@ async function importBackground(file) {
             const removedIds=new Set(plan.shapes.filter(shape=>shape.sourceId===replacedSource).map(shape=>shape.id));
             return plan.shapes.filter(shape=>!removedIds.has(shape.id)&&!removedIds.has(shape.host));
         };
-        const result=await importDrawing(file,5000-retainedShapes().length,choosePdfPage);
+        const pdf=/\.pdf$/i.test(file.name);
+        const result=await importDrawing(file,(pdf?MAX_SHAPES-240:5000)-retainedShapes().length,choosePdfPage);
         if (token!==backgroundIO || !result) { if (token===backgroundIO) notify(''); return; }
         const {shapes,background,page,warnings,traced,reference,walls,openings,columns,suggested,repaired,junctions,sheetScaleUncertain}=result;
         if (!shapes.length && !background) throw Error('Soubor neobsahuje podporovanou 2D geometrii.');
@@ -1485,7 +1543,10 @@ async function importBackground(file) {
         }
         const kept=background?retainedShapes():plan.shapes;
         const first=!kept.length;
-        if (commit({...plan,shapes:[...shapes,...kept],background:background||plan.background})) {
+        const imported=[...shapes,...kept];
+        const next=page?{...plan,pdfLayer:'building',colorLayerHidden:true,shapes:updatePdfRoomShapes(imported,background,MAX_SHAPES,true),background}
+            :{...plan,shapes:imported,background:background||plan.background};
+        if (commit(next)) {
             if (first) {
                 const bounds=drawingBounds(shapes,background);
                 if (Math.max(bounds.right-bounds.left,bounds.bottom-bounds.top)<1800) byId('grid-step').value='5';
@@ -1498,12 +1559,14 @@ async function importBackground(file) {
             const openingSummary=openings?` Dveře a okna: ${number.format(openings)}.`:'';
             const suggestionSummary=suggested?` Navržené dveře: ${number.format(suggested)}.`:'';
             const columnSummary=columns?` Sloupy: ${number.format(columns)}.`:'';
+            const rooms=next.shapes.filter(isBoundRoom).length;
+            const roomSummary=rooms?` Místnosti: ${number.format(rooms)}.`:'';
             const scaleSummary=background?.estimatedScale?' Přibližné měřítko PDF · upřesněte v nabídce Měřítko.'
                 :sheetScaleUncertain?' Ověřte skutečné rozměry v nabídce Měřítko.':'';
             const wallSummary=walls?` Stěny: ${number.format(walls)}.`:'';
             const repairSummary=(junctions?` Napojené stěny: ${number.format(junctions)}.`:'')+
                 (repaired?` Navázané čáry: ${number.format(repaired)}.`:'');
-            const summary=parts+wallSummary+columnSummary+openingSummary+suggestionSummary+repairSummary+scaleSummary;
+            const summary=parts+wallSummary+columnSummary+openingSummary+roomSummary+suggestionSummary+repairSummary+scaleSummary;
             notify(warnings.length?`${summary} ${warnings.slice(0,5).join(', ')}.`:summary);
         }
     } catch (error) { if (token===backgroundIO) notify(`Výkres nelze otevřít. ${error.message}`.slice(0,300)); }
@@ -1532,7 +1595,7 @@ async function exportDrawing(format) {
     const includeBackground = format === 'svg';
     const picture=includeBackground?await outputOriginal():null;
     if (snapshot!==plan) return;
-    const shapes=includeBackground?displayedShapes():plan.shapes.filter(shape=>!plan.colorLayerHidden||!isColorShape(shape));
+    const shapes=includeBackground||workLayer()?displayedShapes():plan.shapes.filter(shape=>!plan.colorLayerHidden||!isColorShape(shape));
     const bounds = drawingBounds(shapes,includeBackground&&!plan.background?.hidden?plan.background:null);
     if (!bounds) {
         notify(format === 'dxf' ? 'DXF potřebuje vektorové prvky výkresu.' : 'Výkres je prázdný.');
@@ -1711,9 +1774,9 @@ roomToggle.onclick=()=>{
     showPdfRooms=!showPdfRooms;
     queueDraw();
 };
-byId('pdf-colors').onclick=()=>{
+layerSelect.onchange=()=>{
     const unchanged=cleanPlan===plan;
-    plan={...plan,colorLayerHidden:!plan.colorLayerHidden,background:editableBackground()};
+    plan={...plan,pdfLayer:layerSelect.value,colorLayerHidden:layerSelect.value!=='color',background:editableBackground()};
     if (unchanged) cleanPlan=plan;
     setTool('select');
     refreshPlan();
@@ -1721,7 +1784,7 @@ byId('pdf-colors').onclick=()=>{
 };
 byId('remove-pdf-colors').onclick=()=>{
     const shapes=plan.shapes.filter(shape=>!isColorShape(shape));
-    if (shapes.length!==plan.shapes.length&&commit({...plan,shapes,background:editableBackground()})) {
+    if (shapes.length!==plan.shapes.length&&commit({...plan,shapes,pdfLayer:'building',colorLayerHidden:true,background:editableBackground()})) {
         setTool('select');
         canvas.focus({preventScroll:true});
     }

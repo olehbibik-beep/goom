@@ -1,5 +1,5 @@
-import {distance, FIXTURES, fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging, noteFrame, point, wallEdges} from './geometry.js?v=20';
-import {freeOpening, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=22';
+import {cross,distance,FIXTURES,fixtureFrame,frame,isBoundRoom,isOpening,isOpeningSpan,isSwinging,noteFrame,point,wallEdges} from './geometry.js?v=23';
+import {freeOpening, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=23';
 
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
@@ -31,6 +31,8 @@ export function dimensionPoints(shape) {
 }
 
 export function roomArea(shape) {
+    if (isBoundRoom(shape)) return Math.abs(shape.vertices.reduce((sum,at,i)=>
+        sum+cross(at,shape.vertices[(i+1)%shape.vertices.length]),0))/2e6;
     const width = Math.max(0,shape.b.x-shape.a.x-shape.thickness);
     const height = Math.max(0,shape.b.y-shape.a.y-shape.thickness);
     return width*height/1e6;
@@ -208,6 +210,10 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumL
     ctx.save();
     ctx.lineWidth = lineWidth;
     ctx.lineJoin = 'round';
+    for (const shape of shapes) if (isBoundRoom(shape)&&isSelected(shape.id)) {
+        ctx.fillStyle=theme==='dark'||theme==='blueprint'?'#65d9ff30':'#178bb230';
+        fillPolygon(ctx,shape.vertices);
+    }
     if (!outlineOnly) for (const part of parts) {
         if (!part.half) continue;
         ctx.fillStyle=isSelected(part.wall.shape.id)?colors.selectedWall:colors.wall;
@@ -279,8 +285,8 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumL
             ctx.restore();
         }
         if (shape.kind === 'room' && shape.title) {
-            const x = (shape.a.x + shape.b.x) / 2;
-            const y = (shape.a.y + shape.b.y) / 2;
+            const x = shape.roomPoint?.x??(shape.a.x + shape.b.x) / 2;
+            const y = shape.roomPoint?.y??(shape.a.y + shape.b.y) / 2;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.font = '225px sans-serif';

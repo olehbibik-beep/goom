@@ -1,6 +1,6 @@
-import {fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging, noteFrame, point, polylineEdges} from './geometry.js?v=20';
-import {freeOpening, openingEdge, swingLeaves, wallParts} from './construction.js?v=22';
-import {dimensionPoints} from './render.js?v=22';
+import {fixtureFrame, frame, isBoundRoom, isOpening, isOpeningSpan, isSwinging, noteFrame, point, polylineEdges} from './geometry.js?v=23';
+import {freeOpening, openingEdge, swingLeaves, wallParts} from './construction.js?v=23';
+import {dimensionPoints} from './render.js?v=23';
 
 export function selectionRect(a,b) {
     return {left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),top:Math.min(a.y,b.y),bottom:Math.max(a.y,b.y)};
@@ -74,6 +74,9 @@ export function selectShapes(shapes,rect) {
         else if (shape.kind==='dimension') {
             const [a,b]=dimensionPoints(shape);
             hit=lineIntersects(a,b,rect)||lineIntersects(shape.a,a,rect)||lineIntersects(shape.b,b,rect);
+        } else if (isBoundRoom(shape)) {
+            const {x,y}=shape.roomPoint;
+            hit=x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom;
         } else if (shape.kind==='room'&&shape.title) {
             hit=textIntersects({x:(shape.a.x+shape.b.x)/2,y:(shape.a.y+shape.b.y)/2},shape.title,rect);
         } else if (isOpening(shape)) {

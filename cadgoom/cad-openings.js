@@ -429,8 +429,13 @@ export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=fa
                 projectOntoEdge(point(window.a,vector(window.a,window.b),.5),other).distance<.5/scale)) accept(window);
         }
     }
+    const doorWidths=result.filter(opening=>opening.kind==='doorSpan').map(opening=>distance(opening.a,opening.b)).sort((a,b)=>a-b);
+    const largestPlausible=doorWidths.length>=3?doorWidths[Math.floor(doorWidths.length/2)]*2.25:high;
     for (const candidate of possible) {
-        if (!result.some(other=>distance(other.a,candidate.a)<low*.18&&distance(other.b,candidate.b)<low*.18)) accept(candidate);
+        if (suggest&&distance(candidate.a,candidate.b)>largestPlausible) continue;
+        if (!result.some(other=>distance(other.a,candidate.a)<low*.18&&distance(other.b,candidate.b)<low*.18)) {
+            accept(suggest?{...candidate,suggested:false}:candidate);
+        }
     }
     if (suggest) {
         if (drawing.straight?.length) orientPdfDoors(result,drawing.straight,scale);

@@ -1,7 +1,7 @@
-import {dot, frame, point} from './geometry.js?v=20';
-import {interval, openingEdge, wallParts} from './construction.js?v=22';
+import {dot, frame, isBoundRoom, point} from './geometry.js?v=23';
+import {interval, openingEdge, wallParts} from './construction.js?v=23';
 import {containsPoint, enclosedFaces} from './enclosure.js?v=12';
-import {pdfRooms,roomAt,traceRoom} from './room-layout.js?v=22';
+import {pdfRooms,roomAt,traceRoom} from './room-layout.js?v=23';
 
 function depthAt(parts,mid,normal,side) {
     const distance=5000;
@@ -22,7 +22,7 @@ export function drawDaylight(ctx, shapes, amount, theme = 'dark', structure = sh
     const pdfId=background?.source?.type==='pdf'&&background.source.id;
     const windows = shapes.filter(shape=>shape.kind==='window'||(pdfId&&shape.kind==='windowSpan'&&shape.sourceId===pdfId));
     if (!windows.length) return;
-    const rooms = structure.filter(shape=>shape.kind==='room');
+    const rooms = structure.filter(shape=>shape.kind==='room'&&!isBoundRoom(shape));
     const parts = wallParts(structure,true);
     if (!parts.length) return;
     const faces=pdfId?[]:enclosedFaces(parts);
