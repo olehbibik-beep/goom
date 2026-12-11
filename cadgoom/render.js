@@ -1,5 +1,5 @@
-import {distance, FIXTURES, fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging, noteFrame, point, wallEdges} from './geometry.js?v=14';
-import {freeOpening, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=18';
+import {distance, FIXTURES, fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging, noteFrame, point, wallEdges} from './geometry.js?v=20';
+import {freeOpening, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=20';
 
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},
@@ -201,7 +201,7 @@ export function pathInView(shape,view,pad) {
 }
 
 export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumLine = 0, theme = 'light', outlineOnly = false,
-    colorLandscape = theme!=='mono', view = null} = {}) {
+    colorLandscape = theme!=='mono', colorMarks=theme!=='mono', view = null} = {}) {
     const colors = palettes[theme] || palettes.light;
     const isSelected = id => selected === id || (selected instanceof Set && selected.has(id));
     const parts = wallParts(shapes);
@@ -209,6 +209,7 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumL
     ctx.lineWidth = lineWidth;
     ctx.lineJoin = 'round';
     if (!outlineOnly) for (const part of parts) {
+        if (!part.half) continue;
         ctx.fillStyle=isSelected(part.wall.shape.id)?colors.selectedWall:colors.wall;
         fillPolygon(ctx,part.corners);
     }
@@ -220,7 +221,7 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumL
         if (!pathInView(shape,view,Math.max(lineWidth,shape.weight??0))) continue;
         const highlighted=isSelected(shape.id);
         ctx.lineWidth=!highlighted&&shape.weight!=null?Math.max(.02,minimumLine,shape.weight):lineWidth;
-        const ink=shape.ink&&theme!=='mono'&&!['#000000','#808080','#ffffff'].includes(shape.ink)?shape.ink:colors.ink;
+        const ink=shape.ink&&colorMarks&&!['#000000','#808080','#ffffff'].includes(shape.ink)?shape.ink:colors.ink;
         ctx.strokeStyle = ctx.fillStyle = highlighted ? colors.selection : ink;
         if (isOpening(shape)) {
             const edge = openingEdge(shapes,shape);
@@ -229,11 +230,19 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumL
         }
         if (isOpeningSpan(shape)) {
             const opening=freeOpening(shape);
-            renderOpening(ctx,shape,opening,shape.thickness??Math.min(200,opening.width*.22),highlighted,colors);
+            ctx.save();
+            if (shape.suggested) ctx.setLineDash([ctx.lineWidth*3,ctx.lineWidth*2]);
+            const palette=shape.suggested?{...colors,ink:['dark','blueprint'].includes(theme)?'#f2b85c':'#8c4f00'}:colors;
+            renderOpening(ctx,shape,opening,shape.thickness??Math.min(200,opening.width*.22),highlighted,palette);
+            ctx.restore();
             continue;
         }
-        if (shape.kind === 'line') stroke(ctx, [shape.a, shape.b]);
-        if (shape.kind==='polyline') stroke(ctx,[shape.a,...shape.vertices,...(shape.closed?[shape.a]:[])]);
+        if (shape.kind==='line'||shape.kind==='polyline') {
+            if (shape.dash) ctx.setLineDash(shape.dash);
+            if (shape.kind==='line') stroke(ctx,[shape.a,shape.b]);
+            else stroke(ctx,[shape.a,...shape.vertices,...(shape.closed?[shape.a]:[])]);
+            if (shape.dash) ctx.setLineDash([]);
+        }
         if (shape.kind==='barrier') {
             const {direction,normal}=frame(shape.a,shape.b);
             stroke(ctx,[point(shape.a,normal,-72),point(shape.b,normal,-72),point(shape.b,normal,72),

@@ -1,5 +1,5 @@
-import {addNote, addPath, curvePoints, mapPoint, MAX_IMPORTED_VERTICES, newDrawing} from './import-geometry.js?v=18';
-import {isColorInk} from './import-ink.js?v=19';
+import {addNote, addPath, curvePoints, mapPoint, MAX_IMPORTED_VERTICES, newDrawing} from './import-geometry.js?v=20';
+import {isChromatic,isColorInk} from './import-ink.js?v=19';
 
 const pdfBase=new URL('../pzts/vendor/pdfjs/legacy/build/',import.meta.url);
 export async function openPdf(file) {
@@ -44,7 +44,7 @@ function collectPaths(drawing) {
     const heap=[];
     let vertices=0, order=0;
     return {
-        add(points,closed,weight,ink) {
+        add(points,closed,weight,ink,dash) {
             let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
             for (const {x,y} of points) {
                 left=Math.min(left,x); top=Math.min(top,y);
@@ -59,7 +59,7 @@ function collectPaths(drawing) {
                 return;
             }
             let index=heap.length;
-            const item={points,closed,weight,ink,score,order:order++};
+            const item={points,closed,weight,ink,dash,score,order:order++};
             heap.push(item);
             vertices+=points.length;
             while (index>0) {
@@ -86,8 +86,10 @@ function collectPaths(drawing) {
             }
         },
         finish() {
-            for (const {points,closed,weight,ink} of heap.sort((a,b)=>a.order-b.order)) {
+            for (const {points,closed,weight,ink,dash} of heap.sort((a,b)=>a.order-b.order)) {
+                const before=drawing.paths.length;
                 addPath(drawing,points,closed,weight,ink);
+                if (dash&&drawing.paths.length>before) drawing.paths.at(-1).dash=dash;
             }
         }
     };
@@ -99,20 +101,24 @@ function pageDrawing(view,operators,text,OPS) {
     const stack=[];
     let current=matrix;
     let lineWidth=1;
-    let strokeInk, fillInk, rasterArea=0, largestImage=0;
+    let strokeInk, fillInk, dashPattern, rasterArea=0, largestImage=0;
     const imageOps=new Set([OPS.paintImageXObject,OPS.paintInlineImageXObject,OPS.paintJpegXObject,
         OPS.paintImageXObjectRepeat,OPS.paintInlineImageXObjectGroup].filter(Number.isInteger));
     for (const [i,op] of operators.fnArray.entries()) {
         const args=operators.argsArray[i];
         if (op===OPS.save || op===OPS.paintFormXObjectBegin || op===OPS.beginGroup) {
-            stack.push({current,lineWidth,strokeInk,fillInk});
+            stack.push({current,lineWidth,strokeInk,fillInk,dashPattern});
             const local=op===OPS.paintFormXObjectBegin?args?.[0]:op===OPS.beginGroup?args?.[0]?.matrix:null;
             if (local?.length===6) current=current.multiply(new DOMMatrix(local));
         } else if (op===OPS.restore || op===OPS.paintFormXObjectEnd || op===OPS.endGroup) {
-            ({current,lineWidth,strokeInk,fillInk}=stack.pop()||{current:matrix,lineWidth:1});
+            ({current,lineWidth,strokeInk,fillInk,dashPattern}=stack.pop()||{current:matrix,lineWidth:1});
         }
         else if (op===OPS.transform) current=current.multiply(new DOMMatrix(args));
         else if (op===OPS.setLineWidth) lineWidth=args[0];
+        else if (op===OPS.setDash) {
+            const dash=Array.from(args?.[0]||[]);
+            dashPattern=dash.length<=16&&dash.some(length=>length>0)&&dash.every(length=>Number.isFinite(length)&&length>=0)?dash:null;
+        }
         else if (op===OPS.setStrokeRGBColor) strokeInk=typeof args?.[0]==='string'&&/^#[a-f\d]{6}$/i.test(args[0])?args[0]:undefined;
         else if (op===OPS.setFillRGBColor) fillInk=typeof args?.[0]==='string'&&/^#[a-f\d]{6}$/i.test(args[0])?args[0]:undefined;
         else if (imageOps.has(op)) {
@@ -129,9 +135,10 @@ function pageDrawing(view,operators,text,OPS) {
                 const pageFrame=!stroked&&points.length<=5&&points.some(p=>p.x<=.02*view.width)
                     && points.some(p=>p.x>=.98*view.width)&&points.some(p=>p.y<=.02*view.height)
                     && points.some(p=>p.y>=.98*view.height);
-                const weight=stroked?Math.abs(lineWidth)*Math.sqrt(Math.abs(current.a*current.d-current.b*current.c)):null;
+                const factor=Math.sqrt(Math.abs(current.a*current.d-current.b*current.c));
+                const weight=stroked?Math.abs(lineWidth)*factor:null;
                 if (!pageFrame) paths.add(points,closed||[OPS.closeStroke,OPS.closeFillStroke,OPS.closeEOFillStroke].includes(paint),
-                    weight,stroked?strokeInk:fillInk);
+                    weight,stroked?strokeInk:fillInk,stroked&&dashPattern?.map(length=>length*factor));
             });
         }
     }
@@ -141,7 +148,9 @@ function pageDrawing(view,operators,text,OPS) {
         const height=Math.hypot(local.c,local.d), length=Math.hypot(local.a,local.b)||1;
         const mid=(item.width||0)/2;
         const at={x:local.e+local.a/length*mid+local.c*.3,y:local.f+local.b/length*mid+local.d*.3};
+        const before=drawing.notes.length;
         addNote(drawing,item.str,at,height,Math.atan2(local.b,local.a)*180/Math.PI);
+        if (drawing.notes.length>before) drawing.notes.at(-1).paintWidth=item.width;
     }
     paths.finish();
     const area=view.width*view.height;
@@ -155,6 +164,31 @@ function pdfCanvas(view) {
     return canvas;
 }
 
+function colorText(canvas,scale,notes) {
+    if (!notes.length) return;
+    const {width,height}=canvas;
+    const {data}=canvas.getContext('2d').getImageData(0,0,width,height);
+    for (const note of notes) {
+        const w=Math.min(width,note.paintWidth*scale), h=Math.min(height,note.height*scale);
+        if (!(w>1&&h>1)) continue;
+        const angle=note.angle*Math.PI/180, cos=Math.cos(angle), sin=Math.sin(angle);
+        const step=Math.max(1,Math.sqrt(w*h/1500));
+        let colored=0, neutral=0, best, strength=0;
+        for (let y=-h*.42;y<h*.42;y+=step) for (let x=-w/2;x<w/2;x+=step) {
+            const px=Math.round(note.at.x*scale+x*cos-y*sin), py=Math.round(note.at.y*scale+x*sin+y*cos);
+            if (px<0||py<0||px>=width||py>=height) continue;
+            const offset=(py*width+px)*4;
+            const rgb=[data[offset],data[offset+1],data[offset+2]];
+            if (data[offset+3]<180||Math.min(...rgb)>218) continue;
+            if (!isChromatic(...rgb)) { neutral++; continue; }
+            colored++;
+            const spread=Math.max(...rgb)-Math.min(...rgb);
+            if (spread>strength) { best=rgb; strength=spread; }
+        }
+        if (colored>=4&&colored>=neutral*2) note.ink='#'+best.map(channel=>channel.toString(16).padStart(2,'0')).join('');
+    }
+}
+
 function vectorCoverage(preview,drawing) {
     const coverage=pdfCanvas(preview);
     const ctx=coverage.getContext('2d');
@@ -162,11 +196,12 @@ function vectorCoverage(preview,drawing) {
     ctx.globalCompositeOperation='lighter';
     ctx.lineJoin=ctx.lineCap='round';
     const pixel=1/preview.scale;
-    for (const {points,closed,weight,ink} of drawing.paths) {
+    for (const {points,closed,weight,ink,dash} of drawing.paths) {
         const [first,...rest]=points;
         if (rest.length===1&&Math.hypot(rest[0].x-first.x,rest[0].y-first.y)<6*pixel) continue;
         ctx.strokeStyle=isColorInk(ink)?'#00ff00':'#ff0000';
         ctx.lineWidth=Math.max(.5*pixel,weight||0)+1.4*pixel;
+        ctx.setLineDash(dash||[]);
         ctx.beginPath();
         ctx.moveTo(first.x,first.y);
         for (const at of rest) ctx.lineTo(at.x,at.y);
@@ -199,6 +234,7 @@ export async function readPdf(file,choosePage) {
         const preview=page.getViewport({scale});
         const canvas=pdfCanvas(preview);
         await page.render({...props,canvasContext:canvas.getContext('2d'),viewport:preview}).promise;
+        colorText(canvas,scale,drawing.notes);
         let scanCanvas, coverage;
         if (pathLimitReached) {
             scanCanvas=canvas;

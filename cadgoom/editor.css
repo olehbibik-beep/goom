@@ -90,6 +90,7 @@ main:is([data-theme=light],[data-theme=mono]) .workspace-whale { opacity: .12; f
 #source-view button { padding:5px 9px; font-size:12px; color:#e4e6ed; background:transparent; }
 #source-view button:hover { background:#383d45; }
 #source-view [aria-pressed=true] { background:#424952; color:#fff; }
+#source-view { flex-wrap:wrap; max-width:calc(100% - 20px); }
 #render-loading { position:absolute; inset:0; z-index:2; display:grid; place-items:center; background:#14171ac9; pointer-events:none; }
 #render-loading span { width:104px; aspect-ratio:1.22; mask:url('../Logo.png') center / contain no-repeat; background:linear-gradient(112deg,#9aa5ab 26%,#eff8ff 48%,#9aa5ab 68%) 100% center / 240% 100%; animation:whale-glint 1.65s ease-in-out infinite; }
 @keyframes whale-glint { 0%,22% { background-position:100% center; } 80%,100% { background-position:0 center; } }
@@ -211,6 +212,7 @@ dialog form { display: flex; justify-content: end; }
     .toolbar-actions button { width: 22px; }
 }
 @page { size: A4 landscape; margin: 12mm; background:#fff; }
+@page cad-a3 { size: A3 landscape; margin: 12mm; background:#fff; }
 @media print {
     :root, body { background:#fff; color:#000; color-scheme:light; }
     body { display:block; height:auto; margin:0; overflow:visible; border-radius:0; box-shadow:none; }
@@ -219,6 +221,9 @@ dialog form { display: flex; justify-content: end; }
     #print-sheet h1 { margin:0 0 5mm; font-size:14pt; }
     #print-sheet > svg { display:block; width:100%; height:167mm; break-inside:avoid; stroke:none; }
     #print-sheet[data-legend] > svg { height:calc(147mm - var(--legend-rows) * 6.5mm); }
+    #print-sheet[data-format=a3] { page:cad-a3; }
+    #print-sheet[data-format=a3] > svg { height:254mm; }
+    #print-sheet[data-format=a3][data-legend] > svg { height:calc(234mm - var(--legend-rows) * 6.5mm); }
     .room-legend { width:100%; margin-top:4mm; border-spacing:0; text-align:left; font-size:9pt; }
     .room-legend-title { font-size:11pt; padding-bottom:2mm; }
     .room-legend th, .room-legend td { padding:1mm 2mm; overflow-wrap:anywhere; }

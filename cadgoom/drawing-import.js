@@ -1,14 +1,16 @@
-import {editableShapes, sourceBounds} from './import-geometry.js?v=18';
+import {editableShapes, sourceBounds} from './import-geometry.js?v=20';
 import {runImportWorker} from './import-worker-client.js?v=12';
 import {readCad} from './cad-import.js?v=14';
 import {makeCadReference} from './cad-reference.js?v=15';
-import {recognizeCadOpenings} from './cad-openings.js?v=18';
+import {recognizeCadOpenings} from './cad-openings.js?v=20';
 import {recognizeCadWalls} from './cad-walls.js?v=18';
-import {readPdf} from './pdf-import.js?v=19';
+import {readPdf} from './pdf-import.js?v=20';
 import {readSvg} from './svg-import.js?v=12';
-import {MAX_COORDINATE} from './geometry.js?v=14';
 import {isColorInk} from './import-ink.js?v=19';
 import {bridgePdfGaps} from './pdf-continuity.js?v=19';
+import {recognizePdfStructure,suggestPdfDoorGaps} from './pdf-structure.js?v=20';
+import {scaleDrawingShapes} from './drawing-scale.js?v=20';
+import {distance,frame,MAX_COORDINATE,point} from './geometry.js?v=20';
 
 export const drawingTypes='.pdf,.dwg,.dxf,.svg,.png,.jpg,.jpeg,.webp,.bmp,.gif';
 
@@ -53,21 +55,49 @@ function previewData(source) {
 function openingShapes(openings,origin,scale,weight) {
     const local=at=>({x:(at.x-origin.x)*scale,y:(at.y-origin.y)*scale});
     return openings.map(({a,b,thickness,...opening})=>({...opening,id:crypto.randomUUID(),a:local(a),b:local(b),
-        weight,...(thickness?{thickness:thickness*scale}:{})}));
+        weight,...(thickness!=null?{thickness:thickness*scale}:{})}));
 }
 
 const isMark=path=>path.colorLayer||isColorInk(path.ink);
 
+function standardizeWindows(openings,scale,capacity) {
+    const windows=openings.filter(shape=>shape.kind==='windowSpan');
+    if (windows.length<2||capacity<windows.length*2) return [];
+    const uniform=Math.min(...windows.map(shape=>distance(shape.a,shape.b)));
+    const infill=[];
+    for (const window of windows) {
+        const {direction,length}=frame(window.a,window.b);
+        const trim=(length-uniform)/2;
+        if (trim<.015/scale) continue;
+        const start=point(window.a,direction,trim), end=point(window.b,direction,-trim);
+        const thickness=window.thickness;
+        infill.push({a:window.a,b:start,thickness},{a:end,b:window.b,thickness});
+        window.a=start;
+        window.b=end;
+    }
+    return infill;
+}
+
 function buildingElements(drawing,{width,height,scale,origin,limit,weight,traced,splitColors}) {
-    const paths=splitColors?drawing.paths.filter(path=>!isMark(path)):drawing.paths;
-    const {openings,removed}=recognizeCadOpenings({...drawing,paths},{width,height,scale,limit:Math.min(500,limit),traced});
+    const paths=splitColors?drawing.paths.filter(path=>!isMark(path)&&!path.dash):drawing.paths;
+    const {openings,removed}=recognizeCadOpenings({...drawing,paths},{width,height,scale,limit:Math.min(500,limit),traced,suggest:splitColors});
     const outlines=paths.filter(path=>!removed.has(path));
     const bridges=splitColors?bridgePdfGaps(outlines,drawing.paths.filter(isMark),openings,scale):[];
     const {walls,removed:wallPaths}=recognizeCadWalls(outlines,{width,height,scale,limit:Math.min(550,limit-openings.length)});
+    const extra=splitColors?recognizePdfStructure(outlines.filter(path=>!wallPaths.has(path)),bridges,walls,scale,
+        Math.min(550,limit-walls.length-openings.length)):{columns:[],thinWalls:[],removed:new Set()};
+    walls.push(...extra.thinWalls);
+    if (splitColors) walls.push(...standardizeWindows(openings,scale,limit-walls.length-openings.length-extra.columns.length));
+    if (splitColors) openings.push(...suggestPdfDoorGaps(walls,outlines,openings,scale,
+        Math.min(80,limit-walls.length-openings.length-extra.columns.length)));
     const converted=openingShapes(openings,origin,scale,weight*1.25);
     for (const path of wallPaths) removed.add(path);
+    for (const path of extra.removed) removed.add(path);
     converted.push(...openingShapes(walls.map(wall=>({...wall,kind:'wall'})),origin,scale,weight));
-    return {converted,removed,bridges,walls:walls.length,openings:openings.length};
+    converted.push(...extra.columns.map(column=>({id:crypto.randomUUID(),kind:'fixture',symbol:'squareColumn',
+        a:{x:(column.a.x-origin.x)*scale,y:(column.a.y-origin.y)*scale},rotation:column.rotation,size:1,
+        columnWidth:column.columnWidth*scale})));
+    return {converted,removed,bridges,walls:walls.length,openings:openings.length,columns:extra.columns.length};
 }
 
 function importCadDrawing(file,{drawing,scale},limit) {
@@ -130,11 +160,12 @@ export async function importDrawing(file,limit,choosePage) {
     }
     const {drawing,scale,origin}=result;
     const weight=Math.min(5,width/5500);
-    const {converted,removed,bridges,walls,openings}=canvas&&drawing.paths.length
+    const {converted,removed,bridges,walls,openings,columns}=canvas&&drawing.paths.length
         ? buildingElements(drawing,{scale,origin,width,height:width*canvas.height/canvas.width,limit,weight,traced,splitColors:Boolean(page)})
         : {converted:[],removed:new Set(),bridges:[],walls:0,openings:0};
     let paths=drawing.paths.filter(path=>!removed.has(path));
-    const options={scale,origin,minimumLength:canvas?.055:1,defaultWeight:traced?weight:null};
+    const options={scale,origin,minimumLength:canvas?.055:1,defaultWeight:traced?weight:null,
+        layerFor:page?path=>isMark(path)?'pdf-color':undefined:null};
     let budget=limit-converted.length;
     const repairs=editableShapes({...drawing,paths:bridges,notes:[]},{...options,limit:Math.min(350,budget)});
     budget-=repairs.length;
@@ -151,5 +182,13 @@ export async function importDrawing(file,limit,choosePage) {
     const mode=shapes.length?'edit':'original';
     const background=canvas?{data:previewData(canvas),ratio:canvas.width/canvas.height,
         name:file.name,a:{x:0,y:0},width,opacity:.65,mode,hidden:mode==='edit'}:null;
-    return {shapes,background,page,traced,walls,openings,repaired:repairs.length,warnings:[...drawing.warnings]};
+    const factor=page?Math.min(100,MAX_COORDINATE/Math.max(width,width/background.ratio)):1;
+    if (page) Object.assign(background,{width:width*factor,modelScale:factor,estimatedScale:true});
+    const scaled=page?scaleDrawingShapes(shapes,factor,background.a):shapes;
+    if (page) for (const shape of scaled) {
+        if (shape.thickness>1200) shape.thickness=1200;
+        if (shape.weight>1200) shape.weight=1200;
+    }
+    return {shapes:scaled,background,page,traced,walls,openings,columns,suggested:converted.filter(shape=>shape.suggested).length,
+        repaired:repairs.length,warnings:[...drawing.warnings]};
 }

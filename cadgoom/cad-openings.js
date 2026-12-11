@@ -1,7 +1,7 @@
 import {cross, distance, dot, frame, point, vector} from './geometry.js?v=14';
 
-function quarterArc(path,traced) {
-    if (path.closed||path.points.length<(traced?4:5)) return null;
+function quarterArc(path,traced,loose=false) {
+    if (path.closed||path.points.length<(loose?3:traced?4:5)) return null;
     const points=path.points, a=points[0], b=points.at(-1), middle=points[Math.floor(points.length/2)];
     const u=vector(a,middle),v=vector(a,b), denominator=2*cross(u,v);
     if (Math.abs(denominator)<1e-8) return null;
@@ -50,10 +50,11 @@ function hasJamb(near,at,direction,tolerance,span,excluded) {
         && Math.abs(dot(frame(line.a,line.b).direction,direction))<.2);
 }
 
-function doorCandidate(arc,near,traced) {
+function doorCandidate(arc,near,traced,suggest) {
     const {a,b,pivot,radius,path}=arc;
     const arcPaths=path.parts||[path];
     const gap=radius*(traced?.17:.11);
+    let proposal;
     for (const [jamb,tip] of [[a,b],[b,a]]) {
         const leaf=near(pivot,gap).filter(line=>!arcPaths.includes(line.path)&&distance(otherEnd(line,pivot),tip)<gap)
             .sort((l,r)=>distance(otherEnd(l,pivot),tip)-distance(otherEnd(r,pivot),tip))[0];
@@ -64,11 +65,13 @@ function doorCandidate(arc,near,traced) {
             && sign*dot(vector(at,otherEnd(line,at)),direction)>line.length*.96);
         const jambAt=at=>hasJamb(near,at,direction,gap,radius,ignored);
         const supported=wallAt(jamb,1)||jambAt(jamb);
-        if (leaf ? !supported&&!jambAt(pivot) : !supported||!wallAt(pivot,-1)) continue;
-        return {kind:'doorSpan',a:pivot,b:jamb,side:Math.sign(cross(direction,vector(pivot,tip)))||1,hinge:1,
-            paths:[...arcPaths,...(leaf&&standalone(leaf)?[leaf.path]:[])]};
+        const opening={kind:'doorSpan',a:pivot,b:jamb,side:Math.sign(cross(direction,vector(pivot,tip)))||1,hinge:1};
+        if (leaf ? supported||jambAt(pivot) : supported&&wallAt(pivot,-1)) {
+            return {...opening,paths:[...arcPaths,...(leaf&&standalone(leaf)?[leaf.path]:[])]};
+        }
+        if (suggest&&(leaf||supported||wallAt(pivot,-1))) proposal??={...opening,suggested:true,paths:arcPaths};
     }
-    return null;
+    return proposal;
 }
 
 function windowCandidate(line,near) {
@@ -134,27 +137,44 @@ function fragmentedArcs(segments,low,high,accept) {
     }
 }
 
-export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=false}) {
-    const result=[], used=new Set();
-    if (limit<=0) return {openings:result,removed:used};
+export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=false,suggest=false}) {
+    const result=[], possible=[], used=new Set(), removed=new Set();
+    if (limit<=0) return {openings:result,removed};
     // A flattened sheet has drawing coordinates much smaller than full-size model space.
     const sheet=Math.max(width,height)<2000;
     const low=(sheet?3:480)/scale, high=(sheet?32:2600)/scale;
-    const {segments,near}=segmentIndex(drawing.paths,high/2,low);
+    const detectionLow=sheet&&suggest?1.1/scale:low;
+    const {segments,near}=segmentIndex(drawing.paths,high/2,detectionLow);
     function accept(candidate) {
         if (!candidate||result.length>=limit||candidate.paths.some(path=>used.has(path))) return false;
         const {paths,...opening}=candidate;
         paths.forEach(path=>used.add(path));
+        if (!opening.suggested) paths.forEach(path=>removed.add(path));
         result.push(opening);
         return true;
     }
+    function consider(arc,traced,approximate=false) {
+        const candidate=doorCandidate(arc,near,traced,suggest);
+        if (candidate&&(candidate.suggested||approximate||arc.radius<low)) {
+            if (possible.length<150) possible.push({...candidate,suggested:true});
+            return false;
+        }
+        return accept(candidate);
+    }
     for (const path of drawing.paths) {
         const arc=quarterArc(path,traced);
-        if (arc&&arc.radius>=low&&arc.radius<=high) accept(doorCandidate(arc,near,traced));
+        if (arc&&arc.radius>=detectionLow&&arc.radius<=high) consider(arc,traced);
+        else if (suggest) {
+            const rough=quarterArc(path,true,true);
+            if (rough&&rough.radius>=detectionLow&&rough.radius<=high) consider(rough,true,true);
+        }
     }
-    fragmentedArcs(segments.filter(segment=>!used.has(segment.path)),low,high,arc=>accept(doorCandidate(arc,near,true)));
+    fragmentedArcs(segments.filter(segment=>!used.has(segment.path)),detectionLow,high,arc=>consider(arc,true));
     for (const line of segments) {
         if (standalone(line)&&line.length>=low&&line.length<=high&&!used.has(line.path)) accept(windowCandidate(line,near));
     }
-    return {openings:result,removed:used};
+    for (const candidate of possible) {
+        if (!result.some(other=>distance(other.a,candidate.a)<low*.18&&distance(other.b,candidate.b)<low*.18)) accept(candidate);
+    }
+    return {openings:result,removed};
 }

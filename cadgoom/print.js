@@ -1,5 +1,5 @@
-import {drawDaylight} from './daylight.js?v=12';
-import {drawPlan, drawingBounds, roomArea} from './render.js?v=18';
+import {drawDaylight} from './daylight.js?v=20';
+import {drawPlan, drawingBounds, roomArea} from './render.js?v=20';
 
 const areaFormat = new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:2});
 
@@ -53,7 +53,7 @@ export function renderPrintSheet(sheet,plan,floor,amount,drawUnderlay,wallFill) 
     drawUnderlay(target);
     drawDaylight(target,plan.shapes,amount,'mono');
     const lineWidth=Math.min(12,Math.max(.15,Math.max(target.canvas.width,target.canvas.height)*.002));
-    drawPlan(target,plan.shapes,{theme:'mono',outlineOnly:!wallFill,colorLandscape:true,lineWidth});
+    drawPlan(target,plan.shapes,{theme:'mono',outlineOnly:!wallFill,colorLandscape:true,colorMarks:true,lineWidth});
     printWatermark(target);
     const title = document.createElement('h1');
     title.textContent = `${plan.name} · ${floor}`;

@@ -111,7 +111,8 @@ export function isOpeningSpan(shape) { return ['doorSpan','windowSpan','gateSpan
 
 export function fixtureFrame(shape) {
     const item=FIXTURES[shape.symbol], angle=shape.rotation*Math.PI/180;
-    return {w:item.width*shape.size,h:item.height*shape.size,cos:Math.cos(angle),sin:Math.sin(angle)};
+    return {w:(shape.columnWidth??item.width)*shape.size,h:(shape.columnWidth??item.height)*shape.size,
+        cos:Math.cos(angle),sin:Math.sin(angle)};
 }
 
 function fixtureOverlaps(first,second) {
@@ -171,7 +172,7 @@ const validBackground = value => typeof value.name === 'string' && validPoint(va
     && Number.isFinite(value.width) && value.width >= 1 && value.width <= MAX_COORDINATE
     && Number.isFinite(value.ratio) && value.ratio > 0 && value.ratio <= 100
     && Number.isFinite(value.opacity) && value.opacity >= 0.05 && value.opacity <= 1
-    && (value.modelScale==null || (value.source?.type==='cad'&&Number.isFinite(value.modelScale)
+    && (value.modelScale==null || (value.source&&Number.isFinite(value.modelScale)
         && value.modelScale>=.0001&&value.modelScale<=100000))
     && typeof value.data === 'string' && value.data.length <= FILE_SIZE_LIMIT
     && (value.source?.type==='cad'&&value.data==='' || /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value.data))
@@ -181,6 +182,7 @@ const validBackground = value => typeof value.name === 'string' && validPoint(va
 
 export function validatePlan(plan) {
     if (plan?.format !== 'CADGOOM' || plan.version !== 1 || !title(plan.name)
+        || (plan.colorLayerHidden!=null&&typeof plan.colorLayerHidden!=='boolean')
         || !Array.isArray(plan.shapes) || plan.shapes.length > 5000
         || (plan.background != null && !validBackground(plan.background))) return false;
     const ids = new Set();
@@ -188,6 +190,9 @@ export function validatePlan(plan) {
         if (!shape || typeof shape.id !== 'string' || !shape.id || ids.has(shape.id)) return false;
         if (shape.weight!=null && (!Number.isFinite(shape.weight)||shape.weight<0||shape.weight>1200)) return false;
         if (shape.ink!=null&&(typeof shape.ink!=='string'||!/^#[0-9a-f]{6}$/i.test(shape.ink))) return false;
+        if (shape.layer!=null&&shape.layer!=='pdf-color') return false;
+        if (shape.dash!=null&&(!Array.isArray(shape.dash)||shape.dash.length>16||
+            !shape.dash.some(length=>length>0)||shape.dash.some(length=>!Number.isFinite(length)||length<0))) return false;
         ids.add(shape.id);
         if (shape.gaps!=null && (!Array.isArray(shape.gaps) || shape.gaps.length>5000
             || !['wall','room'].includes(shape.kind) || shape.gaps.some(gap=>!gap || !Number.isInteger(gap.edge)
@@ -195,7 +200,7 @@ export function validatePlan(plan) {
                 || gap.from<0 || gap.to>1 || gap.from>=gap.to))) return false;
         switch (shape.kind) {
             case 'wall':
-                if (!segment(shape)||!Number.isFinite(shape.thickness)||shape.thickness<.05||shape.thickness>1200) return false;
+                if (!segment(shape)||!Number.isFinite(shape.thickness)||shape.thickness<0||shape.thickness>1200) return false;
                 break;
             case 'room':
                 if (!segment(shape) || shape.b.x - shape.a.x < 100 || shape.b.y - shape.a.y < 100
@@ -209,6 +214,7 @@ export function validatePlan(plan) {
             case 'barrier': if (!segment(shape)) return false; break;
             case 'gateSpan': case 'wicketSpan': case 'doorSpan': case 'windowSpan':
                 if (!segment(shape) || ![1,-1].includes(shape.side) || ![1,-1].includes(shape.hinge)
+                    || (shape.suggested!=null&&(shape.kind!=='doorSpan'||typeof shape.suggested!=='boolean'))
                     || (shape.thickness!=null&&(!Number.isFinite(shape.thickness)||shape.thickness<=0||shape.thickness>1200))
                     || (shape.fixedLeaf!=null&&(shape.kind!=='doorSpan'||typeof shape.fixedLeaf!=='boolean'))) return false;
                 break;
@@ -216,7 +222,9 @@ export function validatePlan(plan) {
             case 'fixture':
                 if (!validPoint(shape.a) || !Object.hasOwn(FIXTURES,shape.symbol)
                     || !Number.isFinite(shape.rotation) || shape.rotation < 0 || shape.rotation >= 360 || !Number.isFinite(shape.size)
-                    || shape.size < .3 || shape.size > 4) return false;
+                    || shape.size < .3 || shape.size > 4
+                    || (shape.columnWidth!=null&&(shape.symbol!=='squareColumn'||!Number.isFinite(shape.columnWidth)
+                        ||shape.columnWidth<.05||shape.columnWidth>MAX_COORDINATE))) return false;
                 break;
             case 'dimension':
                 if (!validPoint(shape.a) || !validPoint(shape.b) || !Number.isFinite(shape.extension) || Math.abs(shape.extension)>MAX_COORDINATE

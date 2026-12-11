@@ -1,4 +1,4 @@
-import {clamp, cross, distance, dot, frame, isOpening, isOpeningSpan, point, vector, wallEdges, wallGaps} from './geometry.js?v=18';
+import {clamp, cross, distance, dot, frame, isOpening, isOpeningSpan, point, segmentCrossings, vector, wallEdges, wallGaps} from './geometry.js?v=20';
 
 const geometry = new WeakMap();
 const solidGeometry = new WeakMap();
@@ -14,13 +14,14 @@ export function planWalls(shapes) {
 export function parallelCut(wall,span) {
     if (Math.abs(dot(wall.normal,span.normal))<.99999) return null;
     const a=vector(wall.a,span.a), b=vector(wall.a,span.b);
-    if (Math.max(Math.abs(dot(a,wall.normal)),Math.abs(dot(b,wall.normal)))>=wall.half+span.half-.02) return null;
+    if (Math.max(Math.abs(dot(a,wall.normal)),Math.abs(dot(b,wall.normal)))>=Math.max(.02,wall.half+span.half-.02)) return null;
     const first=dot(a,wall.direction), last=dot(b,wall.direction);
     const lo=clamp(Math.min(first,last),0,wall.length), hi=clamp(Math.max(first,last),0,wall.length);
     return hi-lo>precision?[lo,hi]:null;
 }
 
 function joinedCorners(first,second) {
+    if (!first.part.half||!second.part.half) return;
     const turn=cross(first.along,second.along);
     if (Math.abs(turn)<1e-8) return;
     const left=point(first.at,first.side,first.part.half);
@@ -68,7 +69,7 @@ export function wallParts(shapes, sealOpenings = false) {
             normal:host.normal,half:host.half
         };
     });
-    const imported=sealOpenings?[]:shapes.filter(shape=>shape.sourceId&&isOpeningSpan(shape)).map(shape=>{
+    const imported=sealOpenings?[]:shapes.filter(shape=>shape.sourceId&&isOpeningSpan(shape)&&!shape.suggested).map(shape=>{
         const {normal,length}=frame(shape.a,shape.b);
         return {...shape,normal,half:(shape.thickness??Math.min(200,length*.22))/2};
     });
@@ -105,6 +106,10 @@ export function wallParts(shapes, sealOpenings = false) {
 
 // Clip a parametric line to a convex wall span, including its mitered ends.
 export function interval(a,b,part) {
+    if (!part.half) {
+        const hits=segmentCrossings({a,b},part).map(([time])=>time);
+        return hits.length?[Math.min(...hits),Math.max(...hits)]:null;
+    }
     const motion=vector(a,b);
     let lo=0, hi=1;
     for (const [i,start] of part.corners.entries()) {
@@ -122,6 +127,7 @@ export function interval(a,b,part) {
 }
 
 export function wallOutline(part, parts) {
+    if (!part.half) return [[part.a,part.b]];
     if (part.outline) return part.outline;
     const bounds = corners => ({
         left:Math.min(...corners.map(p=>p.x)),right:Math.max(...corners.map(p=>p.x)),

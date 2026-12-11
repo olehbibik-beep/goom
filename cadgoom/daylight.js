@@ -1,5 +1,5 @@
-import {dot, frame, point} from './geometry.js?v=12';
-import {interval, openingEdge, wallParts} from './construction.js?v=18';
+import {dot, frame, point} from './geometry.js?v=20';
+import {interval, openingEdge, wallParts} from './construction.js?v=20';
 import {containsPoint, enclosedFaces} from './enclosure.js?v=12';
 
 function depthAt(parts,mid,normal,side) {

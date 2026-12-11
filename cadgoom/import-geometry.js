@@ -68,7 +68,7 @@ export function sourceBounds(drawing) {
 }
 
 export function editableShapes(drawing,{scale=1,origin=sourceBounds(drawing),limit=5000,ranked=false,used=null,defaultWeight=null,
-    minimumLength=1}={}) {
+    minimumLength=1,layerFor=null}={}) {
     const convert=p=>({x:(p.x-origin.x)*scale,y:(p.y-origin.y)*scale});
     const within=p=>Math.abs(p.x)<=MAX_COORDINATE&&Math.abs(p.y)<=MAX_COORDINATE;
     const shapes=[];
@@ -87,17 +87,21 @@ export function editableShapes(drawing,{scale=1,origin=sourceBounds(drawing),lim
         for (let i=0;i<points.length-1;i+=1024) {
             const [a,...vertices]=points.slice(i,i+1025);
             const weight=Number.isFinite(path.weight)?Math.min(1200,path.weight*scale):defaultWeight;
-            const shape={id:crypto.randomUUID(),a,...(weight!=null?{weight}:{}),...(path.ink?{ink:path.ink}:{})};
+            const layer=layerFor?.(path);
+            const shape={id:crypto.randomUUID(),a,...(weight!=null?{weight}:{}),...(path.ink?{ink:path.ink}:{}),
+                ...(layer?{layer}:{}),...(path.dash?{dash:path.dash.map(length=>length*scale)}:{})};
             if (vertices.length===1 && distance(a,vertices[0])>=1) shapes.push({...shape,kind:'line',b:vertices[0]});
             else if (vertices.length) shapes.push({...shape,kind:'polyline',vertices,closed:path.closed&&!split});
         }
         if (shapes.length>start) used?.add(path);
     }
-    for (const {text,at,height,angle,ink} of drawing.notes) {
+    for (const note of drawing.notes) {
+        const {text,at,height,angle,ink}=note;
+        const layer=layerFor?.(note);
         if (shapes.length>=limit) { drawing.warnings.add('limit prvků'); break; }
         const a=convert(at);
         if (within(a)) shapes.push({id:crypto.randomUUID(),kind:'note',a,text,height:Math.max(1,Math.min(100000,height*scale)),
-            angle:angle%360,...(ink?{ink}:{})});
+            angle:angle%360,...(ink?{ink}:{}),...(layer?{layer}:{})});
     }
     return shapes;
 }

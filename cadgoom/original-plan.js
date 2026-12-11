@@ -1,4 +1,4 @@
-import {openPdf} from './pdf-import.js?v=19';
+import {openPdf} from './pdf-import.js?v=20';
 import {loadOriginal} from './source-storage.js?v=14';
 import {paintCadReference,readCadReference} from './cad-reference.js?v=15';
 

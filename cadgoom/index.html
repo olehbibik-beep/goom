@@ -6,7 +6,7 @@
     <meta name="description" content="CADGOOM je 2D editor půdorysů. Kreslete stěny, místnosti, dveře a okna, přidávejte kóty a exportujte do DXF nebo SVG.">
     <link rel="canonical" href="https://goom.cz/cadgoom/">
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
-    <link rel="stylesheet" href="editor.css?v=15">
+    <link rel="stylesheet" href="editor.css?v=20">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
@@ -69,6 +69,8 @@
                     <button type="button" data-source-mode="edit">Úpravy</button>
                     <button type="button" data-source-mode="overlay">Překrytí</button>
                     <button type="button" id="cad-scale" title="Nastavit skutečné rozměry výkresu" hidden>Měřítko</button>
+                    <button type="button" id="pdf-colors" title="Zobrazit nebo skrýt barevnou vrstvu PDF" aria-pressed="true" hidden>Barvy</button>
+                    <button type="button" id="remove-pdf-colors" title="Odstranit barevnou vrstvu PDF" hidden>Odebrat barvy</button>
                 </div>
                 <div id="render-loading" role="status" aria-label="Zpracovávám výkres" hidden><span></span></div>
                 <span id="scale-mark" aria-hidden="true"></span>
@@ -144,6 +146,7 @@
                 <button type="button" id="save-project" data-menu-icon="save">Uložit</button>
                 <button type="button" id="open-export" data-menu-icon="exportFile">Export</button>
                 <button type="button" id="print-plan" data-menu-icon="print">Tisk</button>
+                <button type="button" id="print-plan-a3" data-menu-icon="print">Tisk A3</button>
             </div>
         </div>
     </dialog>
@@ -179,6 +182,6 @@
     <article id="print-sheet"></article>
     <script src="../pzts/svg-context.js?v=20261202-menu-controls"></script>
     <script src="../pzts/dxf-context.js?v=20261202-menu-controls"></script>
-    <script type="module" src="editor.js?v=19"></script>
+    <script type="module" src="editor.js?v=20"></script>
 </body>
 </html>
