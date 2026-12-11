@@ -2,6 +2,7 @@
 const EPS_CATALOG=[
   {
     "type": "panel",
+    "abbreviation": "EPS",
     "code": "EPS",
     "kind": "control",
     "labels": [
@@ -14,6 +15,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_smoke",
+    "abbreviation": "OH",
     "code": "S",
     "kind": "detector",
     "labels": [
@@ -26,6 +28,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_heat",
+    "abbreviation": "TH",
     "code": "T",
     "kind": "detector",
     "labels": [
@@ -38,6 +41,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_heat_rise",
+    "abbreviation": "DTH",
     "code": "ΔT",
     "kind": "detector",
     "labels": [
@@ -50,6 +54,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_multi",
+    "abbreviation": "MH",
     "code": "ST",
     "kind": "detector",
     "labels": [
@@ -62,6 +67,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_co",
+    "abbreviation": "MHCO",
     "code": "CO",
     "kind": "detector",
     "labels": [
@@ -74,6 +80,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_flame_ir",
+    "abbreviation": "IHP",
     "code": "IR",
     "kind": "flame",
     "labels": [
@@ -86,6 +93,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_flame_uv",
+    "abbreviation": "UHP",
     "code": "UV",
     "kind": "flame",
     "labels": [
@@ -98,6 +106,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_flame_dual",
+    "abbreviation": "KHP",
     "code": "IU",
     "kind": "flame",
     "labels": [
@@ -110,6 +119,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_beam_tx",
+    "abbreviation": "LKHV",
     "code": "TX",
     "kind": "beam",
     "labels": [
@@ -122,6 +132,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_beam_rx",
+    "abbreviation": "LKHP",
     "code": "RX",
     "kind": "beam",
     "labels": [
@@ -134,6 +145,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_beam_reflector",
+    "abbreviation": "OLH",
     "code": "R",
     "kind": "beam",
     "labels": [
@@ -146,6 +158,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_aspirating",
+    "abbreviation": "NKH",
     "code": "ASD",
     "kind": "detector",
     "labels": [
@@ -158,6 +171,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_duct",
+    "abbreviation": "PKH",
     "code": "DUCT",
     "kind": "detector",
     "labels": [
@@ -170,6 +184,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_linear_heat",
+    "abbreviation": "LTH",
     "code": "LHD",
     "kind": "detector",
     "labels": [
@@ -182,6 +197,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_manual",
+    "abbreviation": "T",
     "code": "M",
     "kind": "manual",
     "labels": [
@@ -194,6 +210,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_sounder",
+    "abbreviation": "APS",
     "code": "SIR",
     "kind": "signal",
     "labels": [
@@ -206,6 +223,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_beacon",
+    "abbreviation": "OPS",
     "code": "VAD",
     "kind": "signal",
     "labels": [
@@ -218,6 +236,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_sounder_beacon",
+    "abbreviation": "AOS",
     "code": "AV",
     "kind": "signal",
     "labels": [
@@ -230,6 +249,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_voice",
+    "abbreviation": "RHP",
     "code": "VA",
     "kind": "signal",
     "labels": [
@@ -242,6 +262,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_remote_indicator",
+    "abbreviation": "PI",
     "code": "LED",
     "kind": "signal",
     "labels": [
@@ -254,6 +275,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_input",
+    "abbreviation": "VMM",
     "code": "IN",
     "kind": "module",
     "labels": [
@@ -266,6 +288,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_output",
+    "abbreviation": "VŘM",
     "code": "OUT",
     "kind": "module",
     "labels": [
@@ -278,6 +301,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_io",
+    "abbreviation": "VVM",
     "code": "I/O",
     "kind": "module",
     "labels": [
@@ -290,6 +314,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_relay",
+    "abbreviation": "RM",
     "code": "REL",
     "kind": "module",
     "labels": [
@@ -302,6 +327,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_isolator",
+    "abbreviation": "IZS",
     "code": "ISO",
     "kind": "module",
     "labels": [
@@ -314,6 +340,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_psu",
+    "abbreviation": "NZ",
     "code": "PSU",
     "kind": "control",
     "labels": [
@@ -326,6 +353,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_repeater",
+    "abbreviation": "OP",
     "code": "REP",
     "kind": "control",
     "labels": [
@@ -338,6 +366,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_door_holder",
+    "abbreviation": "PM",
     "code": "DH",
     "kind": "actuator",
     "labels": [
@@ -350,6 +379,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_damper",
+    "abbreviation": "PK",
     "code": "FD",
     "kind": "actuator",
     "labels": [
@@ -362,6 +392,7 @@ const EPS_CATALOG=[
   },
   {
     "type": "eps_extinguishing",
+    "abbreviation": "ŘZH",
     "code": "EXT",
     "kind": "actuator",
     "labels": [
