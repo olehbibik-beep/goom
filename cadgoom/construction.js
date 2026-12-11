@@ -1,4 +1,4 @@
-import {clamp, cross, distance, dot, frame, isOpening, isOpeningSpan, point, segmentCrossings, vector, wallEdges, wallGaps} from './geometry.js?v=20';
+import {clamp, cross, distance, dot, frame, isOpening, isOpeningSpan, point, segmentCrossings, vector, wallEdges, wallGaps} from './geometry.js?v=22';
 
 const geometry = new WeakMap();
 const solidGeometry = new WeakMap();
@@ -12,9 +12,10 @@ export function planWalls(shapes) {
 
 // Project a cut through layers of the same wall, including reversed wall axes.
 export function parallelCut(wall,span) {
-    if (Math.abs(dot(wall.normal,span.normal))<.99999) return null;
+    const tolerance=span.cutTolerance??0;
+    if (Math.abs(dot(wall.normal,span.normal))<(tolerance?.985:.99999)) return null;
     const a=vector(wall.a,span.a), b=vector(wall.a,span.b);
-    if (Math.max(Math.abs(dot(a,wall.normal)),Math.abs(dot(b,wall.normal)))>=Math.max(.02,wall.half+span.half-.02)) return null;
+    if (Math.max(Math.abs(dot(a,wall.normal)),Math.abs(dot(b,wall.normal)))>=Math.max(.02,wall.half+span.half+tolerance-.02)) return null;
     const first=dot(a,wall.direction), last=dot(b,wall.direction);
     const lo=clamp(Math.min(first,last),0,wall.length), hi=clamp(Math.max(first,last),0,wall.length);
     return hi-lo>precision?[lo,hi]:null;

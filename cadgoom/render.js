@@ -1,5 +1,5 @@
 import {distance, FIXTURES, fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging, noteFrame, point, wallEdges} from './geometry.js?v=20';
-import {freeOpening, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=20';
+import {freeOpening, openingEdge, swingLeaves, wallOutline, wallParts} from './construction.js?v=22';
 
 const palettes = {
     light: {ink:'#253942', wall:'#c9d3d4', glass:'#247685', selection:'#087b74', selectedWall:'#a4d6ce'},

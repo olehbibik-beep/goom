@@ -215,6 +215,7 @@ export function validatePlan(plan) {
             case 'gateSpan': case 'wicketSpan': case 'doorSpan': case 'windowSpan':
                 if (!segment(shape) || ![1,-1].includes(shape.side) || ![1,-1].includes(shape.hinge)
                     || (shape.suggested!=null&&(shape.kind!=='doorSpan'||typeof shape.suggested!=='boolean'))
+                    || (shape.cutTolerance!=null&&(!Number.isFinite(shape.cutTolerance)||shape.cutTolerance<0||shape.cutTolerance>MAX_COORDINATE))
                     || (shape.thickness!=null&&(!Number.isFinite(shape.thickness)||shape.thickness<=0||shape.thickness>1200))
                     || (shape.fixedLeaf!=null&&(shape.kind!=='doorSpan'||typeof shape.fixedLeaf!=='boolean'))) return false;
                 break;

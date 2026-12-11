@@ -1,9 +1,24 @@
-import {drawDaylight} from './daylight.js?v=20';
-import {drawPlan, drawingBounds, roomArea} from './render.js?v=20';
+import {drawDaylight} from './daylight.js?v=22';
+import {drawPlan, drawingBounds, roomArea} from './render.js?v=22';
 
 const areaFormat = new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:2});
 
 class PrintPlanContext extends SVGPlanContext {
+    clip() {
+        const id=`print-room-${this.elements.length}`;
+        this.elements.push(`<defs><clipPath id="${id}"><path d="${this.escape(this.path)}" ${this.transformAttribute()} clip-rule="evenodd"/></clipPath></defs>`,
+            `<g clip-path="url(#${id})">`);
+        this.stack.at(-1).roomClip=true;
+    }
+
+    restore() {
+        if (this.stack.at(-1)?.roomClip) {
+            this.elements.push('</g>');
+            delete this.stack.at(-1).roomClip;
+        }
+        super.restore();
+    }
+
     createLinearGradient(x1,y1,x2,y2) {
         const id = `print-daylight-${this.elements.length}`;
         const stops = [];
@@ -45,13 +60,13 @@ function roomLegend(rooms,floor) {
     return table;
 }
 
-export function renderPrintSheet(sheet,plan,floor,amount,drawUnderlay,wallFill) {
+export function renderPrintSheet(sheet,plan,floor,amount,drawUnderlay,wallFill,outlineSource=plan.background) {
     const bounds = drawingBounds(plan.shapes,plan.background);
     if (!bounds) return false;
     const target = new PrintPlanContext(Math.ceil(bounds.right-bounds.left),Math.ceil(bounds.bottom-bounds.top));
     target.translate(-bounds.left,-bounds.top);
     drawUnderlay(target);
-    drawDaylight(target,plan.shapes,amount,'mono');
+    drawDaylight(target,plan.shapes,amount,'mono',plan.shapes,outlineSource);
     const lineWidth=Math.min(12,Math.max(.15,Math.max(target.canvas.width,target.canvas.height)*.002));
     drawPlan(target,plan.shapes,{theme:'mono',outlineOnly:!wallFill,colorLandscape:true,colorMarks:true,lineWidth});
     printWatermark(target);

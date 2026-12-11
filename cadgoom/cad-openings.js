@@ -231,7 +231,7 @@ function orientPdfDoors(openings,straight,scale) {
     }
 }
 
-function windowCandidate(line,near) {
+function windowCandidate(line,near,rasterPdf=false) {
     const {a,b,length,path}=line, {direction,normal}=frame(a,b);
     const tolerance=length*.085;
     const neighbors=near(a,length*.23).filter(other=>standalone(other)&&other.path!==path&&Math.abs(other.length/length-1)<.07)
@@ -246,9 +246,77 @@ function windowCandidate(line,near) {
     const right=neighbors.find(item=>item.offset>0&&Math.abs(item.offset+pair.offset)<length*.035);
     const paths=[path,pair.other.path,right.other.path];
     const ignored=new Set(paths);
-    if (!hasJamb(near,a,direction,tolerance+right.offset,length,ignored)
-        ||!hasJamb(near,b,direction,tolerance+right.offset,length,ignored)) return null;
+    const jambs=hasJamb(near,a,direction,tolerance+right.offset,length,ignored)&&
+        hasJamb(near,b,direction,tolerance+right.offset,length,ignored);
+    if (!jambs&&(!rasterPdf||!path.raster||!pair.other.path.raster||!right.other.path.raster||
+        Math.abs(pair.offset+right.offset)>length*.025||
+        wallEnds(a,b,near,tolerance+right.offset,ignored)<2)) return null;
     return {kind:'windowSpan',a,b,side:1,hinge:1,thickness:right.offset/.32,paths};
+}
+
+function rasterWindow(line,near,scale) {
+    const {a,b,length,path}=line, {direction,normal}=frame(a,b);
+    const tolerance=.40/scale;
+    for (const peer of near(a,.83/scale)) {
+        if (peer.path===path||!standalone(peer)||Math.abs(peer.length/length-1)>.11) continue;
+        const far=otherEnd(peer,a), nearEnd=far===peer.a?peer.b:peer.a;
+        const first=vector(a,nearEnd), last=vector(b,far);
+        const offset=(dot(first,normal)+dot(last,normal))/2;
+        if (Math.abs(offset)<.26/scale||Math.abs(offset)>.69/scale||
+            Math.abs(dot(first,normal)-dot(last,normal))>.15/scale||
+            Math.max(Math.abs(dot(first,direction)),Math.abs(dot(last,direction)))>tolerance) continue;
+        const start=point(a,normal,offset/2), end=point(b,normal,offset/2), mid=point(start,direction,length/2);
+        const points=new Set(near(mid,length*.54));
+        const glass=[];
+        for (const edge of points) {
+            if (edge.path===path||edge.path===peer.path||edge.length<length*.14) continue;
+            const delta=[edge.a,edge.b].map(at=>vector(start,at));
+            if (delta.some(at=>Math.abs(dot(at,normal))>Math.abs(offset)*.34)) continue;
+            const [lo,hi]=delta.map(at=>dot(at,direction)).sort((l,r)=>l-r);
+            if (lo< -tolerance||hi>length+tolerance) continue;
+            glass.push({edge,lo:Math.max(lo,0),hi:Math.min(hi,length)});
+        }
+        let covered=0, stop=0;
+        for (const {lo,hi} of glass.sort((l,r)=>l.lo-r.lo)) {
+            covered+=Math.max(0,hi-Math.max(lo,stop));
+            stop=Math.max(stop,hi);
+        }
+        if (covered<length*.58) continue;
+        const replaced=new Set([path,peer.path,...glass.filter(({edge})=>standalone(edge)).map(({edge})=>edge.path)]);
+        if (wallEnds(start,end,near,.79/scale,replaced)<2) continue;
+        return {kind:'windowSpan',a:start,b:end,side:1,hinge:1,thickness:Math.abs(offset),paths:[...replaced]};
+    }
+    return null;
+}
+
+function partialRasterSwing(threshold,near,scale) {
+    const radius=threshold.length, tolerance=Math.max(.21/scale,radius*.16);
+    for (const [pivot,jamb] of [[threshold.a,threshold.b],[threshold.b,threshold.a]]) {
+        const {direction,normal}=frame(pivot,jamb);
+        const candidates=near(jamb,tolerance).filter(edge=>edge.path.raster&&!edge.path.closed&&edge.path.points.length>=3&&
+            edge.path.points.length<=14&&(distance(edge.path.points[0],jamb)<=tolerance||distance(edge.path.points.at(-1),jamb)<=tolerance));
+        for (const leaf of near(pivot,tolerance)) {
+            if (leaf.path===threshold.path||Math.abs(leaf.length-radius)>tolerance) continue;
+            const tip=vector(pivot,otherEnd(leaf,pivot)), side=Math.sign(dot(tip,normal));
+            if (!side||Math.abs(dot(tip,direction))>tolerance) continue;
+            for (const {path} of candidates) {
+                if (path===leaf.path) continue;
+                const ordered=distance(path.points[0],jamb)<distance(path.points.at(-1),jamb)?path.points:[...path.points].reverse();
+                let angle=-.2;
+                if (!ordered.every(at=>{
+                    const radial=vector(pivot,at);
+                    const turn=Math.atan2(dot(radial,normal)*side,dot(radial,direction));
+                    const valid=Math.abs(distance(pivot,at)-radius)<=tolerance&&turn>=angle-.08&&turn<=1.78;
+                    angle=turn;
+                    return valid;
+                })||angle<.93) continue;
+                const leafLength=leaf.path.points.slice(1).reduce((sum,at,i)=>sum+distance(at,leaf.path.points[i]),0);
+                return {kind:'doorSpan',a:pivot,b:jamb,side,hinge:1,paths:[threshold.path,path,
+                    ...(leafLength-leaf.length<=tolerance?[leaf.path]:[])]};
+            }
+        }
+    }
+    return null;
 }
 
 function fragmentedArcs(segments,low,high,accept,pdf=false) {
@@ -300,7 +368,7 @@ export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=fa
     // A flattened sheet has drawing coordinates much smaller than full-size model space.
     const sheet=Math.max(width,height)<2000;
     const low=(sheet?3:480)/scale, high=(sheet?32:2600)/scale;
-    const detectionLow=sheet&&suggest?1.1/scale:low;
+    const detectionLow=sheet&&suggest ? .95/scale : low;
     const {segments,near}=segmentIndex(drawing.paths,high/2,detectionLow);
     function accept(candidate) {
         if (!candidate||result.length>=limit||candidate.paths.some(path=>used.has(path))) return false;
@@ -325,7 +393,7 @@ export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=fa
     if (suggest) {
         const candidates=[];
         for (const leaf of segments) {
-            if (!standalone(leaf)||leaf.length<1.35/scale||leaf.length>12/scale||used.has(leaf.path)) continue;
+            if (!standalone(leaf)||leaf.length<1.05/scale||leaf.length>12/scale||used.has(leaf.path)) continue;
             const door=segmentedDoor(leaf,near,scale);
             if (door) candidates.push(door);
         }
@@ -342,10 +410,24 @@ export function recognizeCadOpenings(drawing,{scale,width,height,limit,traced=fa
     }
     fragmentedArcs(segments.filter(segment=>!used.has(segment.path)),detectionLow,high,arc=>consider(arc,true),suggest);
     if (suggest) for (const path of drawing.paths) {
-        if (!used.has(path)) accept(tracedDoor(path,near,1.35/scale,12/scale,.21/scale));
+        if (!used.has(path)) accept(tracedDoor(path,near,1.05/scale,12/scale,.21/scale));
+    }
+    if (suggest&&traced) for (const edge of segments) {
+        if (edge.path.raster&&standalone(edge)&&edge.length>=1.05/scale&&edge.length<=5/scale&&!used.has(edge.path)) {
+            accept(partialRasterSwing(edge,near,scale));
+        }
     }
     for (const line of segments) {
-        if (standalone(line)&&line.length>=low&&line.length<=high&&!used.has(line.path)) accept(windowCandidate(line,near));
+        if (standalone(line)&&line.length>=low&&line.length<=high&&!used.has(line.path)) accept(windowCandidate(line,near,suggest));
+    }
+    if (suggest&&drawing.straight?.length) {
+        const scanned=segmentIndex([...drawing.paths,...drawing.straight],high/2,detectionLow);
+        for (const line of segments) {
+            if (!line.path.raster||!standalone(line)||line.length<2.8/scale||line.length>18/scale||used.has(line.path)) continue;
+            const window=rasterWindow(line,scanned.near,scale);
+            if (window&&!result.some(other=>other.kind==='windowSpan'&&
+                projectOntoEdge(point(window.a,vector(window.a,window.b),.5),other).distance<.5/scale)) accept(window);
+        }
     }
     for (const candidate of possible) {
         if (!result.some(other=>distance(other.a,candidate.a)<low*.18&&distance(other.b,candidate.b)<low*.18)) accept(candidate);

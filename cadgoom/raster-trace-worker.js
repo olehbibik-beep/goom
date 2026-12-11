@@ -25,7 +25,7 @@ function maskInk({pixels,width,height,separateColor,coverage}) {
         for (let x=0;x<width;x++) total[(y+1)*stride+x+1]=total[y*stride+x+1]+(row+=gray[y*width+x]);
     }
     const ink=new Uint8Array(gray.length);
-    const structure=coverage&&new Uint8Array(gray.length);
+    const structure=separateColor&&new Uint8Array(gray.length);
     let colors;
     const radius=Math.max(7,Math.round(Math.max(width,height)/65));
     for (let y=2;y<height-2;y++) {
@@ -53,7 +53,7 @@ function maskInk({pixels,width,height,separateColor,coverage}) {
 }
 
 function straightRuns(ink,width,height) {
-    const minimum=Math.max(22,Math.round(Math.max(width,height)*.006));
+    const minimum=Math.max(18,Math.round(Math.max(width,height)*.004));
     const paths=[];
     for (const horizontal of [true,false]) {
         const [length,rows]=horizontal?[width,height]:[height,width];

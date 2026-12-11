@@ -1,18 +1,19 @@
 import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTURES, fixtureFrame, frame, isOpening, isOpeningSpan, isSwinging,
-    MAX_COORDINATE, nearestWall, noteFrame, placementConflicts, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=20';
-import {freeOpening, openingEdge, swingHit} from './construction.js?v=20';
-import {drawDaylight} from './daylight.js?v=20';
-import {dimensionPoints, drawPlan, drawingBounds, pathInView} from './render.js?v=20';
-import {selectionRect, selectShapes} from './selection.js?v=20';
-import {findSnap} from './snap.js?v=20';
-import {renderPrintSheet} from './print.js?v=20';
-import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=20';
-import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=20';
-import {drawingTypes, importDrawing} from './drawing-import.js?v=21';
+    MAX_COORDINATE, nearestWall, noteFrame, placementConflicts, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=22';
+import {freeOpening, openingEdge, swingHit} from './construction.js?v=22';
+import {drawDaylight} from './daylight.js?v=22';
+import {dimensionPoints, drawPlan, drawingBounds, pathInView} from './render.js?v=22';
+import {selectionRect, selectShapes} from './selection.js?v=22';
+import {findSnap} from './snap.js?v=22';
+import {renderPrintSheet} from './print.js?v=22';
+import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=22';
+import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=22';
+import {drawingTypes, importDrawing} from './drawing-import.js?v=22';
 import {OriginalPlan} from './original-plan.js?v=20';
 import {loadOriginal, originalDataUrl, originalFromDataUrl, SOURCE_FILE_LIMIT, storeOriginal} from './source-storage.js?v=14';
-import {withCadScale} from './drawing-scale.js?v=20';
+import {withCadScale} from './drawing-scale.js?v=22';
 import {isColorInk} from './import-ink.js?v=19';
+import {pdfRooms,traceRoom} from './room-layout.js?v=22';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('plan');
@@ -33,6 +34,7 @@ const cadScaleDialog = byId('cad-scale-dialog');
 const cadScaleInput = byId('cad-scale-value');
 const drawingFile = byId('background-file');
 const sourceView = byId('source-view');
+const roomToggle = byId('pdf-rooms');
 const renderLoading = byId('render-loading');
 const storeKey = 'goom-cadgoom-draft-v1';
 const themeKey = 'goom-cadgoom-theme';
@@ -44,6 +46,7 @@ const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 2});
 const camera = {x: 0, y: 0, scale: baseScale};
 const defaults = {thickness: 200, door: 900, gate: 3000, wicket: 1000};
 let fixedDoorLeaf = false;
+let showPdfRooms = false;
 const themes = {dark:'Tmavý',light:'Světlý',mono:'Černobílý',blueprint:'Modrotisk'};
 const gridModes = ['coarse','fine','off'];
 const gridLabels = {coarse:'Hrubá mřížka',fine:'Jemná mřížka',off:'Mřížka vypnuta'};
@@ -226,6 +229,7 @@ function updateBackground() {
     byId('cad-scale').title=bg?.estimatedScale?'Přibližné měřítko PDF · nastavte skutečnou délku':'Nastavit skutečné rozměry výkresu';
     byId('pdf-colors').hidden=byId('remove-pdf-colors').hidden=!hasColors;
     byId('pdf-colors').setAttribute('aria-pressed',String(!plan.colorLayerHidden));
+    roomToggle.hidden=bg?.source?.type!=='pdf'||bg.mode==='original';
     for (const button of sourceView.querySelectorAll('[data-source-mode]')) {
         button.setAttribute('aria-pressed',String(bg?.mode===button.dataset.sourceMode));
     }
@@ -524,7 +528,21 @@ function redraw() {
         ? {kind:'fixture',id:'preview',a:pointer.at,symbol:fixtureSymbol,size:1,rotation:fixtureRotation}
         : provisionalShape(anchor,pointer.at,pointer.link)));
     const visible = preview ? [...shapes, preview] : shapes;
-    drawDaylight(ctx,visible,daylight.valueAsNumber/100,theme,['wall','room'].includes(preview?.kind)?visible:shapes);
+    const structure=['wall','room'].includes(preview?.kind)?visible:shapes;
+    const rooms=pdfRooms(structure,bg);
+    if (!roomToggle.hidden) {
+        const label=rooms.length?`Místnosti (${rooms.length})`:'Místnosti';
+        if (roomToggle.textContent!==label) roomToggle.textContent=label;
+        roomToggle.disabled=!rooms.length;
+        roomToggle.setAttribute('aria-pressed',String(showPdfRooms&&rooms.length>0));
+    }
+    if (showPdfRooms) {
+        ctx.save();
+        ctx.fillStyle=theme==='light'||theme==='mono'?'#178bb220':'#65d9ff22';
+        for (const room of rooms) {traceRoom(ctx,room);ctx.fill('evenodd');}
+        ctx.restore();
+    }
+    drawDaylight(ctx,visible,daylight.valueAsNumber/100,theme,structure,bg);
     drawPlan(ctx, visible, {selected:preview?.id || selectedIds,lineWidth:1.8/camera.scale,minimumLine:.55/camera.scale,theme,
         outlineOnly:!wallFill,view});
     if (pendingErase) drawErasePreview(cursor?.raw);
@@ -1542,7 +1560,7 @@ async function printDrawing(filled,format='a4') {
     const floor = document.querySelector('.floor-name').textContent.trim();
     const visible={...plan,shapes:displayedShapes(),
         background:plan.background?.hidden&&plan.background.source?.type!=='cad'?null:plan.background};
-    if (!renderPrintSheet(printSheet,visible,floor,daylight.valueAsNumber/100,target=>renderUnderlay(target,undefined,null,picture),filled)) {
+    if (!renderPrintSheet(printSheet,visible,floor,daylight.valueAsNumber/100,target=>renderUnderlay(target,undefined,null,picture),filled,plan.background)) {
         notify('Výkres je prázdný.');
         return;
     }
@@ -1689,6 +1707,10 @@ function editableBackground() {
     const bg=plan.background;
     return bg?.source?.type==='pdf'&&bg.mode!=='edit'?{...bg,mode:'edit',hidden:true}:bg;
 }
+roomToggle.onclick=()=>{
+    showPdfRooms=!showPdfRooms;
+    queueDraw();
+};
 byId('pdf-colors').onclick=()=>{
     const unchanged=cleanPlan===plan;
     plan={...plan,colorLayerHidden:!plan.colorLayerHidden,background:editableBackground()};

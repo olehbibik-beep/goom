@@ -2,15 +2,15 @@ import {editableShapes, sourceBounds} from './import-geometry.js?v=20';
 import {runImportWorker} from './import-worker-client.js?v=12';
 import {readCad} from './cad-import.js?v=14';
 import {makeCadReference} from './cad-reference.js?v=15';
-import {recognizeCadOpenings} from './cad-openings.js?v=21';
+import {recognizeCadOpenings} from './cad-openings.js?v=22';
 import {recognizeCadWalls} from './cad-walls.js?v=21';
 import {readPdf} from './pdf-import.js?v=20';
 import {readSvg} from './svg-import.js?v=12';
 import {isColorInk} from './import-ink.js?v=19';
 import {bridgePdfGaps} from './pdf-continuity.js?v=19';
 import {recognizePdfStructure,suggestPdfDoorGaps} from './pdf-structure.js?v=20';
-import {recoverPdfRooms} from './pdf-rooms.js?v=21';
-import {scaleDrawingShapes} from './drawing-scale.js?v=20';
+import {recoverPdfRooms} from './pdf-rooms.js?v=22';
+import {scaleDrawingShapes} from './drawing-scale.js?v=22';
 import {distance,frame,MAX_COORDINATE,point} from './geometry.js?v=20';
 
 export const drawingTypes='.pdf,.dwg,.dxf,.svg,.png,.jpg,.jpeg,.webp,.bmp,.gif';
@@ -36,7 +36,7 @@ async function traceCanvas(source,separateColor,coverage) {
     const {data:pixels}=source.getContext('2d').getImageData(0,0,width,height);
     const buffers=[pixels.buffer];
     if (coverage) buffers.push(coverage.buffer);
-    const drawing=await runImportWorker(new URL('./raster-trace-worker.js?v=21',import.meta.url),
+    const drawing=await runImportWorker(new URL('./raster-trace-worker.js?v=22',import.meta.url),
         {width,height,pixels,separateColor,coverage},buffers,'Rozpoznání čar',75000);
     return {drawing,width};
 }
@@ -53,21 +53,22 @@ function previewData(source) {
     return canvas.toDataURL('image/jpeg',.92);
 }
 
-function openingShapes(openings,origin,scale,weight) {
+function openingShapes(openings,origin,scale,weight,pdf=false) {
     const local=at=>({x:(at.x-origin.x)*scale,y:(at.y-origin.y)*scale});
     return openings.map(({a,b,thickness,...opening})=>({...opening,id:crypto.randomUUID(),a:local(a),b:local(b),
-        weight,...(thickness!=null?{thickness:thickness*scale}:{})}));
+        weight,...(thickness!=null?{thickness:thickness*scale}:{}),...(pdf?{cutTolerance:.45}:{})}));
 }
 
 const isMark=path=>path.colorLayer||isColorInk(path.ink);
 
 function standardizeWindows(openings,scale,capacity) {
-    const windows=openings.filter(shape=>shape.kind==='windowSpan');
+    const windows=openings.filter(shape=>shape.kind==='windowSpan').sort((a,b)=>distance(a.a,a.b)-distance(b.a,b.b));
     if (windows.length<2||capacity<windows.length*2) return [];
-    const uniform=Math.min(...windows.map(shape=>distance(shape.a,shape.b)));
+    let uniform=0;
     const infill=[];
     for (const window of windows) {
         const {direction,length}=frame(window.a,window.b);
+        if (length>uniform*1.4) uniform=length;
         const trim=(length-uniform)/2;
         if (trim<.015/scale) continue;
         const start=point(window.a,direction,trim), end=point(window.b,direction,-trim);
@@ -95,7 +96,7 @@ function buildingElements(drawing,{width,height,scale,origin,limit,weight,traced
         ...(drawing.straight||[])],
         walls,extra.columns,openings,bridges,scale,Math.min(450,limit-walls.length-openings.length-extra.columns.length)):
         {walls,removed:[],bridges,junctions:0};
-    const converted=openingShapes(openings,origin,scale,weight*1.25);
+    const converted=openingShapes(openings,origin,scale,weight*1.25,splitColors);
     for (const path of wallPaths) removed.add(path);
     for (const path of extra.removed) removed.add(path);
     for (const path of structure.removed) removed.add(path);

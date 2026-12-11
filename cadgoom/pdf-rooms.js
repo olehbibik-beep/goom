@@ -13,26 +13,21 @@ export function spansOpening(edge,opening,tolerance) {
 function straightEdge(path,unit) {
     if (path.closed||path.points.length>24) return null;
     const a=path.points[0], b=path.points.at(-1), axis=frame(a,b);
-    if (axis.length<3.1*unit||path.points.some(at=>projectOntoEdge(at,{a,b}).distance>.16*unit)) return null;
+    if (axis.length<(path.structural?1.55:3.1)*unit||path.points.some(at=>projectOntoEdge(at,{a,b}).distance>.16*unit)) return null;
     return {a,b,thickness:0,path};
 }
 
-function visibleEdges(edge,openings,unit) {
+function wallEvidence(edge,openings,unit) {
     const axis=frame(edge.a,edge.b);
-    const cuts=openings.filter(opening=>spansOpening(edge,opening,.34*unit)).map(opening=>
-        [opening.a,opening.b].map(at=>dot(vector(edge.a,at),axis.direction)).sort((a,b)=>a-b));
-    if (!cuts.length) return [edge];
-    if (!edge.path.structural) return [];
-    const pieces=[];
-    let start=0;
-    for (const [from,to] of [...cuts,[axis.length,axis.length]].sort((a,b)=>a[0]-b[0])) {
-        if (from-start>1.3*unit) pieces.push({...edge,a:point(edge.a,axis.direction,start),b:point(edge.a,axis.direction,from)});
-        start=Math.max(start,to);
-    }
-    return pieces;
+    return openings.every(opening=>{
+        if (!spansOpening(edge,opening,.32*unit)) return true;
+        if (!edge.path.structural) return false;
+        const [from,to]=[opening.a,opening.b].map(at=>dot(vector(edge.a,at),axis.direction)).sort((a,b)=>a-b);
+        return Math.max(from,axis.length-to)>1.3*unit;
+    });
 }
 
-function columnSides(column) {
+export function columnSides(column) {
     const angle=column.rotation*Math.PI/180, half=column.columnWidth/2;
     const axis={x:Math.cos(angle),y:Math.sin(angle)}, normal={x:-axis.y,y:axis.x};
     const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>point(point(column.a,axis,x*half),normal,y*half));
@@ -87,11 +82,11 @@ function repairedEnds(edges,columns,openings,unit) {
     });
 }
 
-function areaOf(face) {
+export function areaOf(face) {
     return face.reduce((sum,p,i)=>sum+cross(p,face[(i+1)%face.length]),0)/2;
 }
 
-function openingLinks(openings,edges,unit) {
+export function openingLinks(openings,edges,unit) {
     const joins=[];
     for (const opening of openings) {
         if (opening.suggested) continue;
@@ -101,9 +96,10 @@ function openingLinks(openings,edges,unit) {
             let nearest=.58*unit, best;
             for (const edge of edges) {
                 const wall=frame(edge.a,edge.b);
-                if (Math.abs(dot(axis.direction,wall.direction))<.97) continue;
                 const hit=projectOntoEdge(at,edge);
-                const distance=Math.max(0,hit.distance-(edge.thickness??0)/2);
+                const parallel=Math.abs(dot(axis.direction,wall.direction))>=.97;
+                if (!parallel&&hit.distance>.26*unit) continue;
+                const distance=Math.max(0,hit.distance-(edge.half??(edge.thickness??0)/2));
                 if (distance>=nearest||hit.distance>1.8*unit) continue;
                 nearest=distance;
                 best=point(edge.a,wall.direction,hit.offset);
@@ -120,30 +116,31 @@ export function recoverPdfRooms(paths,walls,columns,openings,bridges,scale,limit
     const overlapsWall=edge=>solid.some(wall=>(wall.thickness||0)>0&&
         Math.abs(dot(frame(edge.a,edge.b).direction,wall.direction))>.997&&
         [edge.a,edge.b].every(at=>projectOntoEdge(at,wall).distance<wall.thickness/2+.19*unit));
-    const candidates=paths.flatMap(path=>{
-        const edge=straightEdge(path,unit);
-        return edge&&!overlapsWall(edge)?visibleEdges(edge,openings,unit):[];
-    })
+    const candidates=paths.map(path=>straightEdge(path,unit)).filter(edge=>edge&&!overlapsWall(edge)&&wallEvidence(edge,openings,unit))
         .sort((a,b)=>distance(b.a,b.b)-distance(a.a,a.b)).slice(0,950);
     const usableBridges=bridges.filter(path=>!openings.some(opening=>spansOpening({a:path.points[0],b:path.points[1]},opening,.55*unit)));
-    const connections=usableBridges.map(path=>({a:path.points[0],b:path.points[1],thickness:0}));
+    const connections=usableBridges.map(path=>({a:path.points[0],b:path.points[1],thickness:0,path}));
     const joined=repairedEnds([...walls,...candidates],columns,openings,unit);
     const sides=columns.flatMap(columnSides);
     const outlines=[...joined,...connections,...sides,...openingLinks(openings,joined,unit)];
     const faces=enclosedFaces(outlines).filter(face=>areaOf(face)>19*unit*unit);
     const removed=new Set(), accepted=[];
-    for (const [i,edge] of joined.slice(walls.length).entries()) {
+    const possible=[...joined.slice(walls.length),...connections], measuredEdges=[...candidates,...connections];
+    for (const [i,edge] of possible.entries()) {
         if (accepted.length>=limit) break;
         const {direction,normal,length}=frame(edge.a,edge.b);
-        const mid=point(edge.a,direction,length/2);
-        const left=point(mid,normal,.22*unit),right=point(mid,normal,-.22*unit);
-        if (!faces.some(face=>containsPoint(face,left)!==containsPoint(face,right))) continue;
-        accepted.push(candidates[i]);
+        const onRoom=[.22,.5,.78].some(fraction=>{
+            const mid=point(edge.a,direction,length*fraction);
+            const left=point(mid,normal,.22*unit), right=point(mid,normal,-.22*unit);
+            return faces.some(face=>containsPoint(face,left)!==containsPoint(face,right));
+        });
+        if (!onRoom) continue;
+        accepted.push(measuredEdges[i]);
         removed.add(edge.path);
     }
     const measured=[...walls,...accepted];
     const final=repairedEnds(measured,columns,openings,unit);
     const junctions=final.filter((wall,i)=>wall.a!==measured[i].a||wall.b!==measured[i].b).length;
     const recovered=final.map(({path,...wall})=>wall);
-    return {walls:recovered,removed,bridges:usableBridges,junctions};
+    return {walls:recovered,removed,bridges:usableBridges.filter(path=>!removed.has(path)),junctions};
 }
