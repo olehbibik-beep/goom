@@ -304,7 +304,7 @@ function getDeviceAnnotationLayout(target, device, size) {
 }
 
 function drawEpsAbbreviation(target,device,size,theme) {
-    const text={eps_smoke:'OH',eps_heat:'TH'}[device.type];
+    const text={eps_smoke:'OH',eps_heat:'TH'}[device.type]||EPS_CATALOG.find(item=>item.type===device.type)?.code;
     if(!text)return;
     const mask=getCableSymbolMask(device),unit=size/28;
     const angle=(device.rotation||0)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
