@@ -2,13 +2,13 @@ import {blankPlan, canPlaceOpening, clamp, distance, dot, FILE_SIZE_LIMIT, FIXTU
     MAX_COORDINATE, MAX_SHAPES, nearestWall, noteFrame, placementConflicts, point, polylineEdges, projectOntoEdge, samplePlan, validatePlan, wallEdges} from './geometry.js?v=23';
 import {freeOpening, openingEdge, swingHit} from './construction.js?v=23';
 import {drawDaylight} from './daylight.js?v=23';
-import {dimensionPoints, drawPlan, drawingBounds, pathInView,roomArea} from './render.js?v=23';
+import {dimensionPoints, drawPlan, drawingBounds, pathInView,roomArea} from './render.js?v=25';
 import {selectionRect, selectShapes} from './selection.js?v=23';
 import {findSnap} from './snap.js?v=23';
-import {renderPrintSheet} from './print.js?v=23';
+import {renderPrintSheet} from './print.js?v=25';
 import {erasePoint, eraseRange, eraseSpan, eraseWallAt} from './wall-eraser.js?v=23';
 import {dimensionLink, remapDimensionLinks, syncDimensions} from './dimensions.js?v=23';
-import {drawingTypes, importDrawing} from './drawing-import.js?v=24';
+import {drawingTypes, importDrawing} from './drawing-import.js?v=25';
 import {OriginalPlan} from './original-plan.js?v=20';
 import {loadOriginal, originalDataUrl, originalFromDataUrl, SOURCE_FILE_LIMIT, storeOriginal} from './source-storage.js?v=14';
 import {withCadScale} from './drawing-scale.js?v=23';
@@ -228,7 +228,7 @@ const workLayer=()=>plan.background?.source?.type==='pdf'?(plan.pdfLayer??'build
 function editableShapes() {
     const layer=workLayer();
     const visible=displayedShapes();
-    return layer?visible.filter(shape=>layerOf(shape)===layer):visible;
+    return layer?visible.filter(shape=>layerOf(shape)===layer||(layer==='building'&&layerOf(shape)==='detail')):visible;
 }
 
 function displayedShapes(shapes=plan.shapes) {
@@ -242,7 +242,7 @@ function displayedShapes(shapes=plan.shapes) {
     const visible=shapes.filter(shape=>{
         if (id&&shape.sourceId===id) return false;
         const group=layerOf(shape);
-        return (!hidden||group!=='color')&&(!layer||group==='building'||group===layer);
+        return (!hidden||group!=='color')&&(!layer||group==='building'||group==='detail'||group===layer);
     });
     originalViews.set(shapes,{id,hidden,layer,source:bg?.source,shapes:visible});
     return visible;
@@ -1267,6 +1267,23 @@ function doorReplacementAction(shapes) {
     });
 }
 
+function textReplacementField(shapes) {
+    if (!shapes.length||shapes.some(shape=>!['line','polyline'].includes(shape.kind))) return null;
+    return field('Nahradit textem','',{type:'text'},value=>{
+        const text=value.trim();
+        if (!text) return;
+        const points=shapes.flatMap(shape=>[shape.a,...(shape.vertices??[shape.b])]);
+        const bounds=points.reduce((box,at)=>({left:Math.min(box.left,at.x),right:Math.max(box.right,at.x),
+            top:Math.min(box.top,at.y),bottom:Math.max(box.bottom,at.y)}),{left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity});
+        const ids=new Set(shapes.map(shape=>shape.id));
+        const sourceId=shapes[0].sourceId;
+        const note={id:crypto.randomUUID(),kind:'note',text,a:{x:(bounds.left+bounds.right)/2,y:(bounds.top+bounds.bottom)/2},
+            height:Math.max(1,bounds.bottom-bounds.top),angle:0,...(sourceId?{sourceId}:{}),
+            ...(shapes[0].layer?{layer:shapes[0].layer}:{}),...(shapes[0].ink?{ink:shapes[0].ink}:{})};
+        if (commit({...plan,shapes:[...plan.shapes.filter(shape=>!ids.has(shape.id)),note]})) setSelection([note.id]);
+    });
+}
+
 function doorStyles(fixed,change) {
     const choices=document.createElement('div');
     choices.className='door-styles';
@@ -1290,6 +1307,8 @@ function renderProperties() {
         byId('property-title').textContent=`Vybrané prvky: ${selectedIds.size}`;
         const replace=doorReplacementAction(plan.shapes.filter(item=>selectedIds.has(item.id)));
         if (replace) properties.append(replace);
+        const text=textReplacementField(plan.shapes.filter(item=>selectedIds.has(item.id)));
+        if (text) properties.append(text);
         properties.append(action('Odstranit vybrané prvky',removeSelected,'remove'));
         return;
     }
@@ -1376,6 +1395,8 @@ function renderProperties() {
         if (editing.kind === 'dimension') properties.append(field('Odsazení (mm)', editing.extension, {}, value => patch('extension',value)));
     }
     if (editing.kind==='polyline') properties.append(action('Rozdělit na úsečky',()=>splitPolyline(editing)));
+    const text=textReplacementField([editing]);
+    if (text) properties.append(text);
     const replace=doorReplacementAction([editing]);
     if (replace) properties.append(replace);
     properties.append(action('Odstranit prvek', removeSelected, 'remove'));

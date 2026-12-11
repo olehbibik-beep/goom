@@ -148,7 +148,7 @@ function importCadDrawing(file,{drawing,scale},limit) {
     const warnings=[...drawing.warnings];
     if (!boundsOK) return {shapes,warnings};
     const reference=makeCadReference(drawing,origin,scale,used,removed);
-    const background={data:'',name:file.name,a:{x:0,y:0},width,ratio:width/height,opacity:.65,mode:'edit',hidden:true};
+    const background={data:'',name:file.name,a:{x:0,y:0},width,ratio:width/height,opacity:.65,mode:'original',hidden:false};
     const sheetScaleUncertain=Math.max(width,height)<2000&&drawing.paths.length>=100;
     return {shapes,warnings,background,reference,walls,openings,sheetScaleUncertain};
 }
@@ -222,7 +222,7 @@ export async function importDrawing(file,limit,choosePage) {
     }
     const shapes=editableShapes({...drawing,paths},{...options,limit:budget,ranked:paths.length>budget});
     shapes.push(...repairs,...converted,...marks);
-    const mode=shapes.length?'edit':'original';
+    const mode='original';
     const background=canvas?{data:previewData(canvas),ratio:canvas.width/canvas.height,
         name:file.name,a:{x:0,y:0},width,opacity:.65,mode,hidden:mode==='edit'}:null;
     const doorWidths=converted.filter(shape=>shape.kind==='doorSpan').map(shape=>distance(shape.a,shape.b)).sort((a,b)=>a-b);

@@ -226,7 +226,9 @@ export function drawPlan(ctx, shapes, {selected = null, lineWidth = 12, minimumL
     for (const shape of shapes) {
         if (!pathInView(shape,view,Math.max(lineWidth,shape.weight??0))) continue;
         const highlighted=isSelected(shape.id);
-        ctx.lineWidth=!highlighted&&shape.weight!=null?Math.max(.02,minimumLine,shape.weight):lineWidth;
+        const sourceStroke=shape.sourceId&&['line','polyline'].includes(shape.kind);
+        ctx.lineWidth=sourceStroke?Math.max(.02,minimumLine,Math.min(shape.weight??lineWidth*.55,lineWidth*.65)):
+            !highlighted&&shape.weight!=null?Math.max(.02,minimumLine,shape.weight):lineWidth;
         const ink=shape.ink&&colorMarks&&!['#000000','#808080','#ffffff'].includes(shape.ink)?shape.ink:colors.ink;
         ctx.strokeStyle = ctx.fillStyle = highlighted ? colors.selection : ink;
         if (isOpening(shape)) {

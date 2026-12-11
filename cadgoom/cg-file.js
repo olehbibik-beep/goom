@@ -1,5 +1,5 @@
 import {validatePlan} from './geometry.js?v=23';
-import {drawingBounds,drawPlan} from './render.js?v=23';
+import {drawingBounds,drawPlan} from './render.js?v=25';
 import {readSvg} from './svg-import.js?v=12';
 
 export async function readCg(file,Context) {
