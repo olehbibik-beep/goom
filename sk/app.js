@@ -128,6 +128,20 @@ loopSelect.addEventListener('change', (e) => {
 const deviceSizeSlider = document.getElementById('deviceSizeSlider');
 if (deviceSizeSlider) deviceSizeSlider.addEventListener('input', requestRedraw);
 
+function updateRouteWidthButton() {
+    const button=document.getElementById('btnRouteWidth');
+    const value=getRouteWidthScale(floors[currentFloorIndex]);
+    button.textContent=value+'×';
+    button.title=tr('Tloušťka tras')+': '+value+'×';
+    button.setAttribute('aria-label',button.title);
+}
+document.getElementById('btnRouteWidth').onclick=()=>{
+    const floor=floors[currentFloorIndex];
+    if (!isSystemReady||!floor||window.isGoomReadOnly?.()) return;
+    floor.routeWidthScale=getRouteWidthScale(floor)%3+1;
+    updateRouteWidthButton();saveStateToHistory();triggerAutoSave();requestRedraw();
+};
+
 const pirToggle = document.getElementById('togglePirCoverage');
 function isPirCoverageVisible() {
     return pirToggle?.getAttribute('aria-pressed') !== 'false';
@@ -1339,6 +1353,7 @@ function changeFloor() {
     window.refreshMobileViewer?.();
     
     updateConnectionButton();
+    updateRouteWidthButton();
 
     centerCurrentFloor(); activeDeviceIds.clear(); requestRedraw(); triggerAutoSave();
 }

@@ -57,7 +57,7 @@ function makeProjectLegendEntry(symbol, icons = customDeviceIcons) {
     const shapes = typeof sanitizeIconShapes === 'function' ? sanitizeIconShapes(icons[type]) : [];
     if (cadSymbol) {
         const name = typeof deviceBriefName === 'function' ? deviceBriefName(symbol) : type;
-        return {type, cadSymbol: true, label: name + ' · CAD', shapes};
+        return {type, cadSymbol: true, label: name, shapes};
     }
     const label = typeof toolbarMenuTypes === 'undefined' ? null : toolbarMenuTypes.find(item => item.type === type)?.title;
     return {type, label: label || (typeof deviceBriefName === 'function' ? deviceBriefName(symbol) : type), shapes};
@@ -105,7 +105,7 @@ function projectLegendLayout(floor) {
         && cached.iconsReady === iconsReady && cached.toolbarReady === toolbarReady && cached.icons === customDeviceIcons) return cached;
     const entries = getProjectLegendEntries(floor, symbols, order);
     ctx.save(); ctx.font = '13px sans-serif';
-    const labels = entries.map(entry => tr(entry.label));
+    const labels = entries.map(entry => tr(entry.label).replace(/\s*·\s*CAD\s*$/i,''));
     const width = Math.max(170, ...labels.map(label => 56 + ctx.measureText(label).width));
     ctx.restore();
     const shapes = entries.map(entry => iconsReady ? sanitizeIconShapes(entry.shapes) : []);

@@ -33,6 +33,7 @@ function sanitizeFloors(floorDataArray) {
             addressReservations: mergeAddressReservations(Array.isArray(f.addressReservations) ? f.addressReservations : []),
             applicationReservations:f.applicationReservations||{},
             showConnections: f.showConnections !== false,
+            routeWidthScale: getRouteWidthScale(f),
             wallThreshold: Number.isFinite(f.wallThreshold) ? Math.min(255, Math.max(0, f.wallThreshold)) : 100,
             pirRangePixels: 300,
             planTheme: ['original','light','cartoon'].includes(f.planTheme) ? f.planTheme : 'dark',
@@ -109,6 +110,7 @@ function saveStateToHistory() {
             name: f.name, imgData: f.imgData, legend: f.legend ? JSON.parse(JSON.stringify(f.legend)) : null, foreignLegends:f.foreignLegends||[],
             addressReservations: f.addressReservations, applicationReservations:{...(f.applicationReservations||{}),[APP_PRODUCT]:f.addressReservations||[]},
             devices: JSON.parse(JSON.stringify(f.devices)), cables: JSON.parse(JSON.stringify(f.cables)), showConnections: f.showConnections,
+            routeWidthScale: getRouteWidthScale(f),
             wallThreshold: f.wallThreshold, pirRangePixels: f.pirRangePixels,
             planTheme: f.planTheme, satellite: f.satellite, vectorPlan: f.vectorPlan, pdfSource: f.pdfSource, rasterSource: f.rasterSource, pdfPage: f.pdfPage, sourceName: f.sourceName
         })),
@@ -134,7 +136,7 @@ async function restoreState(state) {
     floors = await loadFloorsImages(state.fData);
     currentFloorIndex = state.currentFloorIndex;
     if (typeof refreshCustomDeviceIcons === 'function') refreshCustomDeviceIcons();
-    isSystemReady = true; updateProjectLegendButton(); requestRedraw(); triggerAutoSave();
+    isSystemReady = true; updateProjectLegendButton(); updateRouteWidthButton(); requestRedraw(); triggerAutoSave();
 }
 
 function initDB() {
@@ -181,6 +183,7 @@ function getProjectDataPayload() {
             foreignLegends:f.foreignLegends||[],
             addressReservations: f.addressReservations,
             showConnections: f.showConnections, wallThreshold: f.wallThreshold, pirRangePixels: f.pirRangePixels,
+            routeWidthScale: getRouteWidthScale(f),
             planTheme: f.planTheme, satellite: f.satellite, vectorPlan: f.vectorPlan, pdfSource: f.pdfSource, rasterSource: f.rasterSource, pdfPage: f.pdfPage, sourceName: f.sourceName
         }))
     };

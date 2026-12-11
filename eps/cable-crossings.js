@@ -176,7 +176,7 @@ function getCablePaintPlan(floor,minimumWidth=0) {
             cable,from,to,points:getCableRoute(cable,from,to),
             fromMask:getCableSymbolMask(from),toMask:getCableSymbolMask(to),
             fromSize:symbolSize(from),toSize:symbolSize(to),
-            width:Math.max(minimumWidth,(cable.kind==='trunk'?getTrunkRouteStyle(cable).width:4)*getRouteWidthScale(floor))
+            width:Math.max(minimumWidth,(cable.kind==='trunk'?getTrunkRouteStyle(cable).width:4)*getRouteWidthFactor(floor))
         });
     }
     const signature = routes.map(({cable,from,to,points,fromMask,toMask,fromSize,toSize,width}) => [

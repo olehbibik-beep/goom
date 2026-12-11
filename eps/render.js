@@ -532,7 +532,7 @@ function drawFloorData(ctx, floor, skipSelection = false, theme = getPlanTheme(f
     updateTrunkJunctions(floor);
     if (floor.showConnections) {
         const devicesById=new Map(floor.devices.map(device=>[device.id,device]));
-        const cablePaint=getCablePaintPlan(floor,isExporting||skipSelection?0:2/Math.max(.01,scale));
+        const cablePaint=getCablePaintPlan(floor,isExporting||skipSelection?0:2*getRouteWidthFactor(floor)/Math.max(.01,scale));
         let animatedRoutes=!isExporting&&!skipSelection&&!planReducedMotion.matches&&activeDeviceIds.size<=maxAnimatedSelection
             ? maxAnimatedRoutes : 0;
         const drawCable = c => {
@@ -550,8 +550,8 @@ function drawFloorData(ctx, floor, skipSelection = false, theme = getPlanTheme(f
                 const isTrunk=c.kind==='trunk';
                 const trunkStyle=isTrunk?getTrunkRouteStyle(c):null;
                 const color=trunkStyle?.color??((!isOwnPlanEntity(c)&&c.routeColor)||cableRouteColor(d1,d2));
-                const routeWidth=(trunkStyle?.width??4)*getRouteWidthScale(floor);
-                const lineWidth=isExporting||skipSelection?routeWidth:Math.max(routeWidth,2/Math.max(.01,scale));
+                const routeWidth=(trunkStyle?.width??4)*getRouteWidthFactor(floor);
+                const lineWidth=isExporting||skipSelection?routeWidth:Math.max(routeWidth,2*getRouteWidthFactor(floor)/Math.max(.01,scale));
                 const points=cablePaint.byCableId.get(c.id);
                 const animate=animatedRoutes>0&&points?.length>1&&(
                     selectedTool==='cableTool'||activeDeviceIds.has(d1.id)||activeDeviceIds.has(d2.id)||

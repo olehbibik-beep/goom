@@ -95,7 +95,7 @@ function nearestTrunkPoint(floor, point, allowed = null, magnet = false) {
         const t = Math.max(0, Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / (dx * dx + dy * dy || 1)));
         const x = from.x + dx * t, y = from.y + dy * t;
         const distance = Math.hypot(x - point.x, y - point.y);
-        if (magnet && distance > getTrunkRouteStyle(cable).width * getRouteWidthScale(floor) / 2 + 11 / scale) continue;
+        if (magnet && distance > getTrunkRouteStyle(cable).width * getRouteWidthFactor(floor) / 2 + 11 / scale) continue;
         if (!best || distance < best.distance) best = { cable, from, to, t, x, y, distance };
     }
     return best;
