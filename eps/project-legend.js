@@ -136,9 +136,12 @@ function drawProjectLegend(target, floor, editing, theme) {
         if (entry.type === 'trunkTool') {
             drawDevice(target, {type:entry.type,x:0,y:0}, true, theme, {baseSize:14,defaultIcon:true});
         } else if (shapes.length) {
+            target.save();
             target.scale(.075, .075); target.translate(-200, -200);
             shapes.forEach(shape => drawEditorShape(target, shape, theme));
+            target.restore();
         } else drawDevice(target, {type:entry.type, cadSymbol:entry.cadSymbol, x:0, y:0}, true, theme, {baseSize:10, defaultIcon:true});
+        drawEpsAbbreviation(target,{type:entry.type,x:0,y:0},shapes.length?10.5:10,theme);
         target.restore();
         target.fillStyle = theme === 'dark' ? '#f4f4f5' : '#171719';
         target.font = '13px sans-serif'; target.textAlign = 'left'; target.textBaseline = 'middle';

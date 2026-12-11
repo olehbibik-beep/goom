@@ -60,9 +60,9 @@
             if (window.goomProduct === 'CCTV') scripts.splice(scripts.indexOf('state'), 0, 'cctv');
             const updatedAuthScripts = new Set(['app', 'modal-ui', 'mobile-viewer', 'firebase-auth', 'account-profile']);
             const revisedPlanScripts = new Set(['shared-project', 'infrastructure-tools', 'project-legend', 'render', 'app', 'tablet-tools']);
-            const revisedRouteScripts = new Set(['engine','storage','infrastructure-tools','cable-crossings','render','app']);
+            const revisedRouteScripts = new Set(['engine','storage','infrastructure-tools','cable-crossings','render','app','project-legend']);
             const loadEditorScripts = names => Promise.all(names.map(name => loadScript(
-                `${name}.js?v=${revisedRouteScripts.has(name) ? "20261211-eps-routes" : ['plan-renderer','drawing-files','app'].includes(name) ? "20261211-mono" : revisedPlanScripts.has(name) ? "20261209-trunk-delete" : (name === "account-profile" || name === "firebase-auth") ? "20261208-single-provider" : updatedAuthScripts.has(name) ? "20261207-account" : version}`, true)));
+                `${name}.js?v=${revisedRouteScripts.has(name) ? "20261211-eps-labels" : ['plan-renderer','drawing-files','app'].includes(name) ? "20261211-mono" : revisedPlanScripts.has(name) ? "20261209-trunk-delete" : (name === "account-profile" || name === "firebase-auth") ? "20261208-single-provider" : updatedAuthScripts.has(name) ? "20261207-account" : version}`, true)));
             const iconEditor = scripts.indexOf('icon-editor');
             // Ordered classic scripts fetch in parallel without changing dependency order.
             await loadEditorScripts(scripts.slice(0, iconEditor));

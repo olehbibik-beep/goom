@@ -303,6 +303,24 @@ function getDeviceAnnotationLayout(target, device, size) {
     return {prefix,number,name,left,middle,width,nameWidth,fontSize,labelScale,padding,prefixWidth,gap};
 }
 
+function drawEpsAbbreviation(target,device,size,theme) {
+    const text={eps_smoke:'OH',eps_heat:'TH'}[device.type];
+    if(!text)return;
+    const mask=getCableSymbolMask(device),unit=size/28;
+    const angle=(device.rotation||0)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+    const corners=mask?[[mask.minX,mask.minY],[mask.maxX+1,mask.minY],[mask.maxX+1,mask.maxY+1],[mask.minX,mask.maxY+1]]
+        .map(([x,y])=>({x:(x-mask.width/2)*unit,y:(y-mask.width/2)*unit})): [{x:-size,y:-size},{x:size,y:size}];
+    const right=Math.max(...corners.map(p=>p.x*cos-p.y*sin));
+    const top=Math.min(...corners.map(p=>p.x*sin+p.y*cos));
+    const gap=2*size/14;
+    target.save();
+    target.textAlign='left';target.textBaseline='bottom';
+    target.font=`600 ${8*(1+size/14)/2}px sans-serif`;
+    target.fillStyle=theme==='dark'?'#f4f4f5':'#171719';
+    target.fillText(text,device.x+right+gap,device.y+top-gap);
+    target.restore();
+}
+
 function drawDeviceAnnotations(target, device, size, theme) {
     target.save();
     const label = getDeviceAnnotationLayout(target,device,size);
@@ -502,7 +520,10 @@ function drawDevice(ctx, dev, skipSelection = false, theme = 'dark', options = {
     }
     ctx.restore(); 
 
-    if (!options.skipLabels) drawDeviceAnnotations(ctx,dev,baseSize,theme);
+    if (!options.skipLabels) {
+        if(!options.defaultIcon)drawEpsAbbreviation(ctx,dev,baseSize,theme);
+        drawDeviceAnnotations(ctx,dev,baseSize,theme);
+    }
 }
 
 function drawFloorData(ctx, floor, skipSelection = false, theme = getPlanTheme(floor)) {
