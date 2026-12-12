@@ -1909,7 +1909,7 @@ for (const dialog of [projectMenu,fixturesDialog,byId('export-dialog')]) {
     });
 }
 window.addEventListener('keydown', event => {
-    if (byId('export-dialog').open || projectMenu.open || fixturesDialog.open || pdfPageDialog.open || cadScaleDialog.open) return;
+    if (document.querySelector('dialog[open]')) return;
     const key = event.key.toLowerCase();
     if (key==='shift') updateShift(true);
     if (key==='escape') {

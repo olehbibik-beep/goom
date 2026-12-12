@@ -188,14 +188,14 @@ dialog form { display: flex; justify-content: end; }
     .local-status span { display: none; }
 }
 @media (max-width: 640px) {
-    .topbar { min-height: 49px; gap: 5px; padding-inline: 5px; }
+    .topbar { min-height: 49px; gap: 5px; padding: 0 5px 4px; flex-wrap:wrap; }
     .arrow-tab { width: 37px; height: 43px; padding: 0 0 6px; border-radius: 0 0 8px 8px; }
     .menu-logo-button { width: 28px; }
     .menu-logo-button img { width: 21px; height: 21px; }
     .app-name { font-size: 12px; }
     #project-name { flex: 1; }
     .local-status { display: none; }
-    .toolbar-actions { gap: 0; }
+    .toolbar-actions { gap: 0; flex-basis:100%; justify-content:flex-end; }
     .toolbar-actions button { width: 27px; }
     .toolbar-actions svg { width: 17px; height: 17px; }
     #daylight-slider { width: 41px; margin-right: 1px; }
