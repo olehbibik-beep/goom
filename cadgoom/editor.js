@@ -1909,6 +1909,7 @@ for (const dialog of [projectMenu,fixturesDialog,byId('export-dialog')]) {
     });
 }
 window.addEventListener('keydown', event => {
+    if (!window.isCadgoomAuthenticated?.()) return;
     if (document.querySelector('dialog[open]')) return;
     const key = event.key.toLowerCase();
     if (key==='shift') updateShift(true);

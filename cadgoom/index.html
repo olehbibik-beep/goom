@@ -8,11 +8,21 @@
     <link rel="icon" type="image/png" href="Logosite.png?v=1">
     <link rel="stylesheet" href="../account-provider-ui.css?v=20261208-auth-tiles">
     <link rel="stylesheet" href="../site-account.css?v=20261208-auth-tiles">
-    <link rel="stylesheet" href="editor.css?v=27">
+    <link rel="stylesheet" href="editor.css?v=28">
     <title>CADGOOM · Editor půdorysů</title>
 </head>
 <body>
-    <header class="toolbar">
+    <section id="account-entry" aria-labelledby="account-entry-title">
+        <div class="account-entry-card">
+            <img src="../Logo.png" alt="">
+            <h1 id="account-entry-title">CADGOOM</h1>
+            <p>Přihlaste se ke svému účtu GooM.</p>
+            <button type="button" id="enter-cadgoom">Přihlásit se</button>
+            <p id="entry-status" role="status">Ověřování přihlášení…</p>
+            <a href="../">Zpět na GooM</a>
+        </div>
+    </section>
+    <header class="toolbar" data-editor-part hidden inert>
         <div class="topbar">
             <button type="button" class="arrow-tab" id="toggle-tools" aria-controls="tool-palette" aria-expanded="true" aria-label="Zobrazit nebo skrýt nástroje" title="Zobrazit / skrýt nástroje">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9 6 9-6"/></svg>
@@ -66,7 +76,7 @@
             </div>
         </div>
     </header>
-    <main data-theme="dark">
+    <main data-theme="dark" data-editor-part hidden inert>
         <section class="workspace" aria-label="Výkres">
             <div id="drawing">
                 <img class="workspace-whale" src="../Logo.png" alt="">
@@ -131,7 +141,7 @@
             </section>
         </aside>
     </main>
-    <footer class="statusbar">
+    <footer class="statusbar" data-editor-part hidden inert>
         <div class="status-left">
             <span id="coordinates" aria-hidden="true"></span>
             <span id="hint" role="status"></span>
@@ -200,7 +210,7 @@
     <script defer src="../seznam-auth-config.js?v=20261208-seznam"></script>
     <script defer src="../seznam-auth.js?v=20261208-seznam"></script>
     <script defer src="../auth-providers.js?v=20261208-auth-tiles"></script>
-    <script defer src="../site-account.js?v=20261208-auth-tiles"></script>
-    <script type="module" src="editor.js?v=27"></script>
+    <script defer src="../site-account.js?v=20261212-account-entry"></script>
+    <script defer src="account-entry.js?v=28"></script>
 </body>
 </html>

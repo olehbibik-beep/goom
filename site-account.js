@@ -127,6 +127,30 @@ window.renderGoomAccountBadge = (target, account) => {
         return auth;
     }
 
+    function sessionTimeout(promise) {
+        let timer;
+        return Promise.race([promise,new Promise((_,reject)=>{
+            timer=setTimeout(()=>reject(Object.assign(new Error('Session verification timed out'),{code:'auth/timeout'})),12000);
+        })]).finally(()=>clearTimeout(timer));
+    }
+    window.ensureGoomSiteAccount = async () => {
+        const auth=await sessionTimeout(watchAuth());
+        let unsubscribe;
+        try {
+            const user=await sessionTimeout(new Promise((resolve,reject)=>{
+                unsubscribe=auth.onAuthStateChanged(resolve,reject);
+            }));
+            if(!user)return null;
+            await sessionTimeout((async()=>{await user.reload();await user.getIdToken(true);})());
+            return auth.currentUser?.uid===user.uid?auth.currentUser:null;
+        } catch(error) {
+            if(['auth/user-disabled','auth/user-not-found','auth/user-token-expired','auth/invalid-user-token'].includes(error?.code)) {
+                await sessionTimeout(auth.signOut()).catch(()=>{});
+            }
+            throw error;
+        } finally { unsubscribe?.(); }
+    };
+
     window.openGoomSiteLogin = () => {
         if (dialog.open) return;
         status.textContent = '';

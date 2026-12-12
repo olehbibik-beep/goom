@@ -12,6 +12,14 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+#account-entry { position:fixed; inset:0; display:grid; place-items:center; padding:20px; background:#1c1c1f; }
+.account-entry-card { width:min(340px,100%); text-align:center; }
+.account-entry-card>img { width:80px; opacity:.8; }
+.account-entry-card h1 { margin:12px 0; font-size:26px; }
+.account-entry-card p { color:var(--muted); }
+.account-entry-card button { background:var(--accent); color:#172f3b; font-weight:700; padding:10px 24px; }
+.account-entry-card a { display:block; margin-top:12px; color:#b5c8d0; font-size:12px; }
+#entry-status:empty { display:none; }
 body { margin: 8px; height: calc(100dvh - 16px); display: grid; grid-template: auto minmax(0, 1fr) 32px / minmax(0, 1fr); overflow: hidden; border-radius: 10px; background: #1c1c1f; box-shadow: 0 2px 6px #0005; }
 button, select, input { font: inherit; color: inherit; }
 button, select { cursor: pointer; }
