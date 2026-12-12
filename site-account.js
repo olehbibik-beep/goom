@@ -192,7 +192,11 @@ window.renderGoomAccountBadge = (target, account) => {
     signOutButton.addEventListener('click',async () => {
         signOutButton.disabled = true;
         signOutError.textContent = '';
-        try { await (await watchAuth()).signOut(); signInButton.focus({preventScroll:true}); }
+        try {
+            await (await watchAuth()).signOut();
+            window.dispatchEvent(new Event('goom:account-signed-out'));
+            signInButton.focus({preventScroll:true});
+        }
         catch { signOutError.textContent = labels()[5]; }
         finally { signOutButton.disabled = false; }
     });
