@@ -22,6 +22,8 @@
   <script src="/polish.js?v=20261208-seznam" defer></script>
   <link rel="stylesheet" href="styles.css?v=20261125-trunk-12">
   <link rel="stylesheet" href="launch.css?v=20261204-cadgoom-import-2">
+  <link rel="stylesheet" href="hero-history.css?v=20261212-history">
+  <script defer src="hero-history.js?v=20261212-history"></script>
   <link rel="stylesheet" href="community.css?v=20261128-community-23">
   <link rel="stylesheet" href="features.css?v=20261201-showcase-35">
   <link rel="stylesheet" href="tutorials.css?v=20261209-project-tools">
@@ -59,7 +61,7 @@
       <video id="heroVideo" class="hero-video" data-src="/introsite.mp4" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
       <div class="hero-shade" aria-hidden="true"></div>
       <canvas id="heroDots" aria-hidden="true"></canvas>
-      <div class="hero-copy"><p class="eyebrow"><span class="status-dot"></span><span data-i18n="eyebrow">Bezpečnostní systémy. Přímo v prohlížeči.</span></p>
+      <div class="hero-copy hero-split"><div class="hero-launch-column"><p class="eyebrow"><span class="status-dot"></span><span data-i18n="eyebrow">Bezpečnostní systémy. Přímo v prohlížeči.</span></p>
         <h1><span data-i18n="hero1">Od výkresu</span><br><span class="accent" data-i18n="hero2">k projektu.</span></h1>
         <p class="hero-description" data-i18n="heroDescription">Zabezpečení, požární signalizace, kamery i datové sítě. Rozmístěte prvky, propojte trasy a připravte přehledný podklad pro realizaci.</p>
         <div class="hero-actions">
@@ -67,9 +69,21 @@
 <a class="button editor-launch editor-launch-eps" href="/eps/" data-editor="eps"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2c2 5 7 6 7 12a7 7 0 0 1-14 0c0-3 2-5 3-7 1 2 2 3 2 5 2-3 3-6 2-10Z"/></svg></span><span><strong>EPS</strong><small data-i18n="openEps">Otevřít EPS</small></span><span class="launch-arrow" aria-hidden="true">↗</span></a>
           <a class="button button-secondary editor-launch" href="/cctv/" data-editor="cctv"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 6 14-3 4 9-14 3Z"/><path d="m7 15 2 4h8m-5-5 1 5m4-16 3 9"/></svg></span><span><strong>CCTV</strong><small data-i18n="openCctv">Otevřít CCTV</small></span><span class="launch-arrow" aria-hidden="true">↗</span></a>
 <a class="button editor-launch editor-launch-sk" href="/sk/" data-editor="sk"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="2" width="8" height="6" rx="1"/><path d="M12 8v6M4 14h16M4 14v3m8-3v3m8-3v3"/><rect x="1" y="17" width="6" height="5" rx="1"/><rect x="9" y="17" width="6" height="5" rx="1"/><rect x="17" y="17" width="6" height="5" rx="1"/></svg></span><span><strong>SK</strong><small data-i18n="openSk">Datové sítě a internet</small></span><span class="launch-arrow" aria-hidden="true">↗</span></a>
+          <a class="button editor-launch editor-launch-cad" href="/cadgoom/" data-editor="cadgoom"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V4h16v16H4Zm0-6h9V4m0 10h7M8 4v3m-4 3h3m10 10v-3"/></svg></span><span><strong>CADGOOM</strong><small data-hero-cad-copy>Půdorysy a úpravy plánů</small></span><span class="launch-arrow" aria-hidden="true">↗</span></a>
         </div>
-        <div class="hero-formats" aria-label="Formáty"><span><svg class="hero-feature-icon" aria-hidden="true"><use href="#file-dxf"/></svg><b>DWG / DXF</b> <small data-i18n="importExport">Import / export</small></span><span><svg class="hero-feature-icon" aria-hidden="true"><use href="#file-svg"/></svg><b>SVG</b> <small data-i18n="vectorExport">Vektorový export</small></span><span><svg class="hero-feature-icon" aria-hidden="true"><use href="#account-sso"/></svg><b>SSO</b> <small data-i18n="oneAccount">Jeden účet. Oba editory.</small></span></div>
+        <div class="hero-formats" aria-label="Formáty"><span><svg class="hero-feature-icon" aria-hidden="true"><use href="#file-dxf"/></svg><b>DWG / DXF</b> <small data-i18n="importExport">Import / export</small></span><span><svg class="hero-feature-icon" aria-hidden="true"><use href="#file-svg"/></svg><b>SVG</b> <small data-i18n="vectorExport">Vektorový export</small></span><span><svg class="hero-feature-icon" aria-hidden="true"><use href="#account-sso"/></svg><b>SSO</b> <small data-hero-account-copy>Jeden účet pro všechny editory.</small></span></div>
         <p class="hero-note" data-i18n="heroNote">Základní práce zdarma. Pro pro cloud a vlastní pracovní nástroje.</p>
+        </div>
+        <aside class="hero-history" aria-labelledby="history-heading">
+          <div class="history-top"><span id="history-heading">Nápady, na kterých stavíme</span><button type="button" id="history-pause" aria-pressed="false" aria-label="Pozastavit střídání příběhů" title="Pozastavit střídání příběhů"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button></div>
+          <article id="history-story" aria-live="off">
+            <div class="history-date"><time id="history-year" datetime="1853">1853</time><span id="history-field">PZTS</span></div>
+            <h2 id="history-title">Elektrický zabezpečovací alarm</h2>
+            <p id="history-description">Získal patent na elektromagnetický alarm, který při otevření dveří nebo okna spustil zvonek.</p>
+            <div class="history-credit"><p id="history-name">Augustus R. Pope</p><div><span id="history-role">Vynálezce</span><a id="history-source" href="https://patents.google.com/patent/US9802A/en" target="_blank" rel="noopener noreferrer">Zdroj ↗</a></div></div>
+          </article>
+          <nav class="history-years" aria-label="Vybrat příběh"><button type="button" data-history-index="0" aria-current="true">1853</button><button type="button" data-history-index="1">1890</button><button type="button" data-history-index="2">1963</button><button type="button" data-history-index="3">1966</button><button type="button" data-history-index="4">1969</button></nav>
+        </aside>
       </div>
       <button id="heroMotion" class="motion-toggle" type="button" aria-label="Pozastavit pozadí" aria-pressed="false" hidden><svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12M16 6v12"/></svg><svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7Z"/></svg></button>
     </section>
