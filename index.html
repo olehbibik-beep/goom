@@ -22,8 +22,8 @@
   <script src="/polish.js?v=20261208-seznam" defer></script>
   <link rel="stylesheet" href="styles.css?v=20261125-trunk-12">
   <link rel="stylesheet" href="launch.css?v=20261204-cadgoom-import-2">
-  <link rel="stylesheet" href="hero-history.css?v=20261212-history">
-  <script defer src="hero-history.js?v=20261212-history"></script>
+  <link rel="stylesheet" href="hero-history.css?v=20261212-history-static">
+  <script defer src="hero-history.js?v=20261212-history-static"></script>
   <link rel="stylesheet" href="community.css?v=20261128-community-23">
   <link rel="stylesheet" href="features.css?v=20261201-showcase-35">
   <link rel="stylesheet" href="tutorials.css?v=20261209-project-tools">
@@ -75,14 +75,13 @@
         <p class="hero-note" data-i18n="heroNote">Základní práce zdarma. Pro pro cloud a vlastní pracovní nástroje.</p>
         </div>
         <aside class="hero-history" aria-labelledby="history-heading">
-          <div class="history-top"><span id="history-heading">Nápady, na kterých stavíme</span><button type="button" id="history-pause" aria-pressed="false" aria-label="Pozastavit střídání příběhů" title="Pozastavit střídání příběhů"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button></div>
+          <div class="history-top"><span id="history-heading">Nápady, na kterých stavíme</span></div>
           <article id="history-story" aria-live="off">
             <div class="history-date"><time id="history-year" datetime="1853">1853</time><span id="history-field">PZTS</span></div>
             <h2 id="history-title">Elektrický zabezpečovací alarm</h2>
             <p id="history-description">Získal patent na elektromagnetický alarm, který při otevření dveří nebo okna spustil zvonek.</p>
             <div class="history-credit"><p id="history-name">Augustus R. Pope</p><div><span id="history-role">Vynálezce</span><a id="history-source" href="https://patents.google.com/patent/US9802A/en" target="_blank" rel="noopener noreferrer">Zdroj ↗</a></div></div>
           </article>
-          <nav class="history-years" aria-label="Vybrat příběh"><button type="button" data-history-index="0" aria-current="true">1853</button><button type="button" data-history-index="1">1890</button><button type="button" data-history-index="2">1963</button><button type="button" data-history-index="3">1966</button><button type="button" data-history-index="4">1969</button></nav>
         </aside>
       </div>
       <button id="heroMotion" class="motion-toggle" type="button" aria-label="Pozastavit pozadí" aria-pressed="false" hidden><svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12M16 6v12"/></svg><svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7Z"/></svg></button>

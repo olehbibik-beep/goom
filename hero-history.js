@@ -35,22 +35,22 @@
             pl:['Dom pod nadzorem wideo','Wspólnie opatentowali domowy system bezpieczeństwa łączący kamerę, monitor i komunikację dwukierunkową.','Autorzy patentu']}
     ];
     const copy={
-        cs:['Nápady, na kterých stavíme','Zdroj ↗','Pozastavit střídání příběhů','Spustit střídání příběhů','Vybrat příběh','Půdorysy a úpravy plánů','Jeden účet pro všechny editory.'],
-        en:['Ideas we build on','Source ↗','Pause the stories','Play the stories','Choose a story','Floor plans and drawing edits','One account for every editor.'],
-        de:['Ideen, auf denen wir aufbauen','Quelle ↗','Geschichten anhalten','Geschichten fortsetzen','Geschichte wählen','Grundrisse und Planbearbeitung','Ein Konto für alle Editoren.'],
-        ru:['Идеи, на которых мы строим','Источник ↗','Приостановить смену историй','Продолжить смену историй','Выбрать историю','Планы помещений и правка чертежей','Один аккаунт для всех редакторов.'],
-        pl:['Pomysły, na których budujemy','Źródło ↗','Wstrzymaj historie','Wznów historie','Wybierz historię','Rzuty i edycja planów','Jedno konto do wszystkich edytorów.']
+        cs:['Nápady, na kterých stavíme','Zdroj ↗','Půdorysy a úpravy plánů','Jeden účet pro všechny editory.'],
+        en:['Ideas we build on','Source ↗','Floor plans and drawing edits','One account for every editor.'],
+        de:['Ideen, auf denen wir aufbauen','Quelle ↗','Grundrisse und Planbearbeitung','Ein Konto für alle Editoren.'],
+        ru:['Идеи, на которых мы строим','Источник ↗','Планы помещений и правка чертежей','Один аккаунт для всех редакторов.'],
+        pl:['Pomysły, na których budujemy','Źródło ↗','Rzuty i edycja planów','Jedno konto do wszystkich edytorów.']
     };
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)'),pause=document.getElementById('history-pause');
-    const buttons=[...root.querySelectorAll('[data-history-index]')];
-    let active=0,manualPause=false,hover=false,focus=false,visible=true,timer;
-    function schedule(){
-        clearTimeout(timer);
-        if(!manualPause&&!reduced.matches&&!hover&&!focus&&visible&&!document.hidden)timer=setTimeout(()=>show(active+1),12000);
-    }
+    // Keep one story throughout a visit; a reload chooses a different one when storage is available.
+    const storageKey='goom-hero-story-v1';
+    let previous;
+    try{previous=sessionStorage.getItem(storageKey);}catch{}
+    const choices=stories.filter(story=>story.year!==previous);
+    const story=choices[Math.floor(Math.random()*choices.length)];
+    try{sessionStorage.setItem(storageKey,story.year);}catch{}
     function render(){
         const lang=copy[document.documentElement.lang]?document.documentElement.lang:'cs',labels=copy[lang];
-        const story=stories[active],[title,description,role]=story[lang];
+        const [title,description,role]=story[lang];
         root.style.setProperty('--history-accent',story.accent);
         document.getElementById('history-heading').textContent=labels[0];
         const year=document.getElementById('history-year');year.textContent=story.year;year.dateTime=story.year;
@@ -60,27 +60,9 @@
         document.getElementById('history-name').textContent=story.name;
         document.getElementById('history-role').textContent=role;
         const source=document.getElementById('history-source');source.href=story.source;source.textContent=labels[1];
-        pause.title=pause.ariaLabel=labels[manualPause?3:2];pause.setAttribute('aria-pressed',String(manualPause));
-        pause.querySelector('path').setAttribute('d',manualPause?'m9 5 10 7-10 7Z':'M8 5v14M16 5v14');
-        root.querySelector('.history-years').setAttribute('aria-label',labels[4]);
-        buttons.forEach((button,index)=>{button.setAttribute('aria-current',String(index===active));button.setAttribute('aria-label',stories[index].year+' — '+stories[index][lang][0]);});
-        document.querySelector('[data-hero-cad-copy]').textContent=labels[5];
-        document.querySelector('[data-hero-account-copy]').textContent=labels[6];
+        document.querySelector('[data-hero-cad-copy]').textContent=labels[2];
+        document.querySelector('[data-hero-account-copy]').textContent=labels[3];
     }
-    function show(index){active=(index+stories.length)%stories.length;render();schedule();}
-    buttons.forEach((button,index)=>button.addEventListener('click',()=>show(index)));
-    root.querySelector('.history-years').addEventListener('keydown',event=>{
-        if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
-        event.preventDefault();
-        show(event.key==='Home'?0:event.key==='End'?stories.length-1:active+(event.key==='ArrowRight'?1:-1));buttons[active].focus();
-    });
-    pause.addEventListener('click',()=>{manualPause=!manualPause;render();schedule();});
-    root.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse'){hover=true;schedule();}});
-    root.addEventListener('pointerleave',()=>{hover=false;schedule();});
-    root.addEventListener('focusin',()=>{focus=true;schedule();});
-    root.addEventListener('focusout',event=>{focus=root.contains(event.relatedTarget);schedule();});
-    document.addEventListener('visibilitychange',schedule);reduced.addEventListener('change',schedule);
-    new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule();},{threshold:.1}).observe(root);
-    new MutationObserver(()=>{render();schedule();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-    render();schedule();
+    new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+    render();
 })();
